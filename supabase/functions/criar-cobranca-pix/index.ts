@@ -85,17 +85,19 @@ Deno.serve(async (req: Request) => {
     }
     pagamentoId = novoPagamento;
 
-    // Use an already-active key from the merchant's Asaas account.
+    // addressKey expects the Pix key value, not the Asaas key-record ID.
     const keys = await asaas("/pix/addressKeys?offset=0&limit=100", apiKey, apiBase);
-    const activeKey = Array.isArray(keys?.data) ? keys.data.find((key: { id?: string; status?: string }) => key?.status === "ACTIVE" && key?.id) : null;
-    if (!activeKey?.id) throw new Error("Não encontramos uma chave Pix ativa na conta Asaas. Verifique a chave cadastrada.");
+    const activeKey = Array.isArray(keys?.data)
+      ? keys.data.find((key: { key?: string; status?: string }) => key?.status === "ACTIVE" && key?.key)
+      : null;
+    if (!activeKey?.key) throw new Error("Não encontramos uma chave Pix ativa na conta Asaas. Verifique a chave cadastrada.");
 
     // Static QR: no payer/customer registration is required. It is fixed-value,
     // single-use and expires after 24 hours. Asaas creates the payment on receipt.
     const qr = await asaas("/pix/qrCodes/static", apiKey, apiBase, {
       method: "POST",
       body: JSON.stringify({
-        addressKey: activeKey.id,
+        addressKey: activeKey.key,
         description: "Ofício do Motor - Plano " + (plano === "completo" ? "Completo" : "Básico"),
         value: Number(planoDb.preco),
         format: "ALL",
