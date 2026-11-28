@@ -34,7 +34,6 @@ export default function CobrancaCliente() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [copiado, setCopiado] = useState(false)
-  const [documento, setDocumento] = useState('')
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -67,15 +66,12 @@ export default function CobrancaCliente() {
   }
 
   async function solicitarAsaas() {
-    const digits = documento.replace(/\D/g, '')
-    if (!oficina.asaas_customer_id && digits.length !== 11 && digits.length !== 14) { setErro('Informe um CPF (11 números) ou CNPJ (14 números) válido.'); return }
     setOcupado(true); setErro(''); setAviso('')
-    const { data, error } = await supabase.functions.invoke('criar-cobranca-pix', { body: { plano: planoEscolhido, cpfCnpj: digits } })
+    const { data, error } = await supabase.functions.invoke('criar-cobranca-pix', { body: { plano: planoEscolhido } })
     setOcupado(false)
     if (error || !data?.success) { setErro(data?.error || error?.message || 'Não foi possível gerar o PIX. Tente novamente.'); return }
-    setDocumento('')
     await recarregarPerfil()
-    setAviso('PIX gerado. Pague pelo QR Code ou copie e cole o código no aplicativo do seu banco.')
+    setAviso('QR Code Pix gerado. Pague pelo QR Code ou copie e cole o código no aplicativo do seu banco.')
     await carregar()
   }
 
@@ -151,7 +147,7 @@ export default function CobrancaCliente() {
       </div>
 
       <div className="cc-trust-row">
-        <span><b>✓</b> PIX dinâmico ou manual</span>
+        <span><b>✓</b> QR Code Pix ou manual</span>
         <span><b>✓</b> Comprovante privado</span>
         <span><b>✓</b> Ativação após conferência</span>
       </div>
@@ -196,12 +192,7 @@ export default function CobrancaCliente() {
               <div><span>RESUMO DA CONTRATAÇÃO</span><strong>Plano {nomePlano(planoEscolhido)}</strong><small>Pagamento mensal por PIX · sem cobrança automática</small></div>
               <div className="cc-order-value"><span>VALOR DO CICLO</span><strong>{precoEscolhido === undefined ? '—' : moeda(Number(precoEscolhido))}</strong></div>
             </div>
-            {!oficina.asaas_customer_id ? <div className="cc-document-field">
-              <label htmlFor="cc-cpf-cnpj">CPF ou CNPJ do responsável pelo pagamento</label>
-              <input id="cc-cpf-cnpj" type="text" inputMode="numeric" autoComplete="off" maxLength={18} placeholder="Digite somente números ou use a pontuação" value={documento} onChange={e => setDocumento(e.target.value.replace(/[^0-9./-]/g, '').slice(0,18))} />
-              <small>Usado para identificar o pagador no Asaas. O documento não será armazenado no banco do Ofício do Motor.</small>
-            </div> : <p className="cc-document-saved">✓ Pagador já cadastrado com segurança no Asaas. Não é necessário informar o documento novamente.</p>}
-            <button type="button" disabled={ocupado || !planos.length || (!oficina.asaas_customer_id && documento.replace(/\D/g,'').length < 11) || precoEscolhido === undefined} onClick={() => void solicitarAsaas()} className="cc-primary-action">
+            <button type="button" disabled={ocupado || !planos.length || precoEscolhido === undefined} onClick={() => void solicitarAsaas()} className="cc-primary-action">
               {ocupado ? 'Preparando cobrança...' : 'Gerar PIX com QR Code'} <span>→</span>
             </button>
             {pix?.chave_pix && <button type="button" disabled={ocupado || precoEscolhido === undefined} onClick={() => void solicitar()} className="cc-manual-action">Usar PIX manual (chave e comprovante)</button>}
@@ -228,7 +219,7 @@ export default function CobrancaCliente() {
             </div>
             {pendente.provedor === 'asaas' && pendente.pix_payload ? (
               <div className="cc-pix-card cc-asaas-pix">
-                <div className="cc-pix-top"><span className="cc-pix-symbol">PIX</span><div><strong>PIX dinâmico gerado pelo Asaas</strong><small>Escaneie o QR Code ou use o código Copia e Cola.</small></div></div>
+                <div className="cc-pix-top"><span className="cc-pix-symbol">PIX</span><div><strong>QR Code Pix gerado pelo Asaas</strong><small>Escaneie o QR Code ou use o código Copia e Cola.</small></div></div>
                 {pendente.pix_encoded_image && <img className="cc-asaas-qr" src={'data:image/png;base64,' + pendente.pix_encoded_image} alt="QR Code PIX para pagamento" />}
                 <div className="cc-pix-detail"><span>PIX COPIA E COLA</span><strong className="cc-pix-key">{pendente.pix_payload}</strong></div>
                 <button type="button" onClick={() => void copiarPayload(pendente.pix_payload!)} className="cc-copy-button">{copiado ? '✓ Código copiado' : '▣ Copiar código PIX'}</button>
