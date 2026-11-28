@@ -37,8 +37,8 @@ function validarCpfCnpj(doc: string): boolean {
   return false;
 }
 
-async function asaas(path: string, apiKey: string, init?: RequestInit) {
-  const response = await fetch("https://api-sandbox.asaas.com/v3" + path, {
+async function asaas(path: string, apiKey: string, apiBase: string, init?: RequestInit) {
+  const response = await fetch(apiBase + path, {
     ...init,
     headers: {
       "access_token": apiKey,
@@ -65,8 +65,10 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const apiKey = Deno.env.get("ASAAS_API_KEY");
+  const apiBase = Deno.env.get("ASAAS_API_URL");
   const authHeader = req.headers.get("Authorization");
-  if (!apiKey || !serviceKey || !supabaseUrl || !anonKey) return json({ success: false, error: "Integração ainda não configurada no ambiente de testes." }, 503);
+  if (!apiKey || !apiBase || !serviceKey || !supabaseUrl || !anonKey) return json({ success: false, error: "Integração de pagamentos não configurada." }, 503);
+  if (apiBase !== "https://api.asaas.com/v3") return json({ success: false, error: "Este ambiente aceita somente a API de produção do Asaas." }, 503);
   if (!authHeader) return json({ success: false, error: "Sessão não autenticada." }, 401);
 
   const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } });
@@ -105,7 +107,7 @@ Deno.serve(async (req: Request) => {
 
     let customerId = oficina.asaas_customer_id as string | null;
     if (!customerId) {
-      const customer = await asaas("/customers", apiKey, {
+      const customer = await asaas("/customers", apiKey, apiBase, {
         method: "POST",
         body: JSON.stringify({
           name: vinculo.nome || oficina.nome,
@@ -123,7 +125,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const cobranca = await asaas("/payments", apiKey, {
+    const cobranca = await asaas("/payments", apiKey, apiBase, {
       method: "POST",
       body: JSON.stringify({
         customer: customerId,
@@ -136,7 +138,13 @@ Deno.serve(async (req: Request) => {
     });
     if (!cobranca.id) throw new Error("O Asaas não retornou o identificador da cobrança.");
 
-    const qr = await asaas("/payments/" + encodeURIComponent(cobranca.id) + "/pixQrCode", apiKey);
+    const { error: paymentIdError } = await admin.from("pagamentos_assinatura").update({
+      asaas_payment_id: cobranca.id,
+      asaas_status: cobranca.status ?? "PENDING",
+    }).eq("id", pagamentoId);
+    if (paymentIdError) throw new Error("A cobrança foi criada no Asaas, mas não foi possível vinculá-la ao pagamento local. Não tente pagar novamente; contate o suporte.");
+
+    const qr = await asaas("/payments/" + encodeURIComponent(cobranca.id) + "/pixQrCode", apiKey, apiBase);
     if (!qr.payload || !qr.encodedImage) throw new Error("O Asaas não retornou os dados do QR Code PIX.");
 
     const { error: updateError } = await admin.from("pagamentos_assinatura").update({
@@ -151,7 +159,12 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, paymentId: pagamentoId, expiresAt: qr.expirationDate ?? null });
   } catch (error) {
     if (pagamentoId) {
-      await admin.from("pagamentos_assinatura").update({ status: "cancelado" }).eq("id", pagamentoId).eq("status", "aguardando_pagamento");
+      // Keep the local payment pending if Asaas already created a real charge.
+      // Only cancel when no Asaas payment ID was persisted, allowing safe retries.
+      await admin.from("pagamentos_assinatura").update({ status: "cancelado" })
+        .eq("id", pagamentoId)
+        .eq("status", "aguardando_pagamento")
+        .is("asaas_payment_id", null);
     }
     const message = error instanceof Error ? error.message : "Erro inesperado ao gerar PIX.";
     return json({ success: false, error: message }, 400);

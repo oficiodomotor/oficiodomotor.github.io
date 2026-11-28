@@ -20,11 +20,14 @@ Deno.serve(async (req: Request) => {
 
   const webhookToken = Deno.env.get("ASAAS_WEBHOOK_TOKEN");
   const apiKey = Deno.env.get("ASAAS_API_KEY");
+  const apiBase = Deno.env.get("ASAAS_API_URL");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!webhookToken || !apiKey || !supabaseUrl || !serviceKey) {
+  if (!webhookToken || !apiKey || !apiBase || !supabaseUrl || !serviceKey) {
     return json({ error: "Webhook not configured" }, 503);
   }
+
+  if (apiBase !== "https://api.asaas.com/v3") return json({ error: "This environment accepts only the Asaas production API" }, 503);
 
   const receivedToken = req.headers.get("asaas-access-token") ?? "";
   if (!safeEqual(receivedToken, webhookToken)) return json({ error: "Unauthorized" }, 401);
@@ -38,7 +41,7 @@ Deno.serve(async (req: Request) => {
 
     if (eventType !== "PAYMENT_RECEIVED") return json({ received: true, ignored: true });
 
-    const apiResponse = await fetch("https://api-sandbox.asaas.com/v3/payments/" + encodeURIComponent(asaasPaymentId), {
+    const apiResponse = await fetch(apiBase + "/payments/" + encodeURIComponent(asaasPaymentId), {
       method: "GET",
       headers: { "access_token": apiKey, "Accept": "application/json", "User-Agent": "OficioDoMotor/1.0" },
     });
@@ -50,11 +53,25 @@ Deno.serve(async (req: Request) => {
     }
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
-    const { data: localPayment, error: localError } = await admin
+    let { data: localPayment, error: localError } = await admin
       .from("pagamentos_assinatura")
       .select("id,valor,status,provedor")
       .eq("asaas_payment_id", asaasPaymentId)
       .maybeSingle();
+
+    // Recovery path: use the Asaas externalReference if the local payment ID
+    // was not persisted due to a transient database failure after charge creation.
+    if (!localPayment && payment.externalReference) {
+      const fallback = await admin.from("pagamentos_assinatura")
+        .select("id,valor,status,provedor")
+        .eq("id", payment.externalReference)
+        .maybeSingle();
+      localPayment = fallback.data;
+      localError = fallback.error;
+      if (localPayment && localPayment.provedor === "asaas") {
+        await admin.from("pagamentos_assinatura").update({ asaas_payment_id: asaasPaymentId, asaas_status: payment.status }).eq("id", localPayment.id);
+      }
+    }
 
     if (localError) return json({ error: "Could not load local payment" }, 500);
     if (!localPayment) return json({ received: true, ignored: true, reason: "Payment not linked" });
