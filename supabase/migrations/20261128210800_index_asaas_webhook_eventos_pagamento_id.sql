@@ -1,0 +1,1 @@
+-- Índice para acelerar a conciliação e consultas de eventos por pagamento.\nCREATE INDEX IF NOT EXISTS asaas_webhook_eventos_pagamento_id_idx\n  ON public.asaas_webhook_eventos (pagamento_id);
