@@ -26,7 +26,25 @@ export default function Configuracoes() {
   const [msg, setMsg] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [consultandoAsaas, setConsultandoAsaas] = useState(false)
+  const [erroAsaas, setErroAsaas] = useState('')
+  const [statusAsaas, setStatusAsaas] = useState<{
+    account: { commercialInfo: string; bankAccountInfo: string; documentation: string; general: string }
+    pix: { total: number; active: number; hasActiveKey: boolean }
+    checkedAt: string
+  } | null>(null)
 
+  async function consultarStatusAsaas() {
+    setConsultandoAsaas(true)
+    setErroAsaas('')
+    const { data, error } = await supabase.functions.invoke('asaas-status')
+    setConsultandoAsaas(false)
+    if (error || !data?.success) {
+      setErroAsaas(data?.error || error?.message || 'Não foi possível consultar o Asaas.')
+      return
+    }
+    setStatusAsaas(data)
+  }
 
   function aviso(ok: string) {
     setErro('')
@@ -150,6 +168,34 @@ export default function Configuracoes() {
         {of.vencimento_assinatura && <p className="text-sm text-gray-600">Vencimento atual: {dataTeste(of.vencimento_assinatura)}.</p>}
         {assin.vencimentoPendente && <p className="text-sm text-amber-700">Sua assinatura ativa ainda não tem vencimento cadastrado. O acesso atual foi preservado; procure o suporte para regularização.</p>}
         {of.cancelamento_agendado && <p className="text-sm text-amber-700">A renovação foi cancelada. O acesso permanece até o vencimento.</p>}
+      </section>
+
+      <section className={cartao}>
+        <h2 className="text-lg font-semibold text-gray-800">Diagnóstico do PIX Asaas</h2>
+        <p className="text-sm text-gray-600">
+          Consulta somente de leitura da aprovação cadastral e das chaves PIX da conta de recebimento.
+          Nenhuma cobrança ou movimentação financeira será criada.
+        </p>
+        <button type="button" className={botao} disabled={consultandoAsaas} onClick={consultarStatusAsaas}>
+          {consultandoAsaas ? 'Consultando Asaas...' : 'Verificar conta e chave PIX'}
+        </button>
+        {erroAsaas && <p role="alert" className="text-sm text-red-700">{erroAsaas}</p>}
+        {statusAsaas && (
+          <div className="space-y-2 rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
+            <p><strong>Aprovação geral:</strong> {statusAsaas.account.general}</p>
+            <p><strong>Dados comerciais:</strong> {statusAsaas.account.commercialInfo}</p>
+            <p><strong>Dados bancários:</strong> {statusAsaas.account.bankAccountInfo}</p>
+            <p><strong>Documentação:</strong> {statusAsaas.account.documentation}</p>
+            <p><strong>Chaves PIX cadastradas:</strong> {statusAsaas.pix.total}</p>
+            <p><strong>Chaves PIX ativas:</strong> {statusAsaas.pix.active}</p>
+            <p className={statusAsaas.account.general === 'APPROVED' && statusAsaas.pix.hasActiveKey ? 'font-semibold text-green-700' : 'font-semibold text-amber-700'}>
+              {statusAsaas.account.general === 'APPROVED' && statusAsaas.pix.hasActiveKey
+                ? 'Conta aprovada e com chave PIX ativa.'
+                : 'Há uma pendência cadastral ou de chave PIX que precisa ser verificada.'}
+            </p>
+            <p className="text-xs text-gray-500">Consulta em {new Date(statusAsaas.checkedAt).toLocaleString('pt-BR')}</p>
+          </div>
+        )}
       </section>
 
       <CobrancaCliente />
