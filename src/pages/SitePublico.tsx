@@ -59,7 +59,7 @@ export default function SitePublico() {
 
       <main>
         <section id="inicio" className="sp-hero">
-          <img className="sp-hero-photo" src="/img/oficina-motos-carros.svg" alt="Oficina moderna com um carro e uma motocicleta" fetchPriority="high" />
+          <img className="sp-hero-photo" src="https://images.unsplash.com/photo-1756575527484-2839c593ed84?auto=format&fit=crop&w=2400&q=85" alt="Mecânico trabalhando em uma oficina automotiva com iluminação cinematográfica" fetchPriority="high" />
           <div className="sp-hero-shade" />
           <div className="sp-hero-grain" aria-hidden="true" />
           <div className="sp-hero-content">
@@ -115,7 +115,7 @@ export default function SitePublico() {
         </section>
 
         <section className="sp-editorial">
-          <div className="sp-editorial-photo"><img src="/img/oficina-equipe.svg" alt="Profissional trabalhando em uma bancada de oficina, com carro e moto ao fundo" loading="lazy" /><span className="sp-photo-caption">A ROTINA REAL DA OFICINA, COM MAIS CONTROLE.</span></div>
+          <div className="sp-editorial-photo"><img src="https://images.unsplash.com/photo-1636761358757-0a616eb9e17e?auto=format&fit=crop&w=1800&q=85" alt="Detalhe realista de mecânico trabalhando em uma motocicleta" loading="lazy" /><span className="sp-photo-caption">A ROTINA REAL DA OFICINA, COM MAIS CONTROLE.</span></div>
           <div className="sp-editorial-copy"><div className="sp-section-kicker"><span>03</span> MENOS PAPELADA NO DIA A DIA</div><h2>Mais clareza para tocar a oficina.<br /><em>Menos tempo procurando informação.</em></h2><p>Encontre os dados do cliente, o histórico do veículo e o que foi combinado para cada serviço. Tudo fica registrado para você não depender de papéis, cadernos ou conversas antigas.</p><div className="sp-proof-list"><div><b>01</b><span>O histórico de cada cliente e veículo</span></div><div><b>02</b><span>Cada serviço no seu lugar</span></div><div><b>03</b><span>Orçamentos para enviar pelo WhatsApp</span></div></div></div>
         </section>
 
@@ -136,7 +136,7 @@ export default function SitePublico() {
         </section>
 
         <section className="sp-photo-break" aria-label="Oficina com carro e motocicleta">
-          <img src="/img/oficina-motos-carros.svg" alt="Carro e motocicleta em uma oficina organizada" loading="lazy" />
+          <img src="https://images.unsplash.com/photo-1676018366904-c083ed678e60?auto=format&fit=crop&w=2200&q=85" alt="Profissional trabalhando em uma oficina de veículos" loading="lazy" />
           <div className="sp-photo-break-overlay" />
           <div className="sp-photo-break-copy"><span>OFÍCIO DO MOTOR / FILOSOFIA</span><p>O trabalho é artesanal.<br /><em>A organização pode ser extraordinária.</em></p></div>
         </section>
@@ -159,7 +159,7 @@ export default function SitePublico() {
 
 
         <section className="sp-final">
-          <img src="/img/oficina-motos-carros.svg" alt="" loading="lazy" />
+          <img src="https://images.unsplash.com/photo-1756575527484-2839c593ed84?auto=format&fit=crop&w=2200&q=85" alt="" loading="lazy" />
           <div className="sp-final-overlay" />
           <div className="sp-final-content"><div className="sp-section-kicker"><span>07</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide dos serviços.<br /><em>Deixe o controle com o sistema.</em></h2><p>Experimente por sete dias, sem cartão e sem pagamento antecipado. Veja como o sistema funciona na rotina da sua oficina.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
         </section>
