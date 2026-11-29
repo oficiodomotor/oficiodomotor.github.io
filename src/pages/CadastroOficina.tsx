@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { Emblema } from '../components/Cenario'
 
 import { urlRedirecionamentoAuth } from '../lib/urlSite'
+import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import './cadastro-oficina.css'
 
 const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
@@ -16,6 +17,7 @@ export default function CadastroOficina() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const [plano, setPlano] = useState<Plano>(params.get('plano') === 'completo' ? 'completo' : 'basico')
+  const [tipoAtendimento, setTipoAtendimento] = useState<TipoAtendimento | ''>('')
   const [oficina, setOficina] = useState('')
   const [responsavel, setResponsavel] = useState('')
   const [telefone, setTelefone] = useState('')
@@ -30,6 +32,10 @@ export default function CadastroOficina() {
   async function cadastrar(e: FormEvent) {
     e.preventDefault()
     setErro('')
+    if (!tipoAtendimento) {
+      setErro('Escolha se sua oficina atende motos, carros ou os dois.');
+      return;
+    }
     if (!turnstileSiteKey) {
       setErro('A proteção de segurança do cadastro ainda não foi configurada. Tente novamente mais tarde.')
       return
@@ -62,6 +68,7 @@ export default function CadastroOficina() {
             nome: responsavel.trim(),
             telefone: digitos,
             plano,
+            tipo_atendimento: tipoAtendimento,
           },
         },
       })
@@ -85,7 +92,7 @@ export default function CadastroOficina() {
         <div className="space-y-5">
           <p className="text-xs font-bold uppercase tracking-[.24em] text-orange-400">Comece sem compromisso</p>
           <h1 className="text-4xl font-black leading-tight sm:text-5xl">Sua oficina organizada em <span className="text-orange-400">7 dias grátis.</span></h1>
-          <p className="max-w-xl text-base leading-relaxed text-gray-300">Escolha o plano e crie seu acesso. Não pedimos cartão nem pagamento antecipado. O teste começa depois da confirmação do e-mail e do primeiro acesso.</p>
+          <p className="max-w-xl text-base leading-relaxed text-gray-300">Primeiro, conte se sua oficina atende motos, carros ou os dois. Depois, crie seu acesso. Vamos organizar as telas para combinar com o seu trabalho. Não pedimos cartão nem pagamento antecipado.</p>
           <ul className="space-y-2 text-sm text-gray-300">
             <li>- Todos os recursos do plano escolhido durante o teste.</li>
             <li>- Sem cobrança automática ou cartão cadastrado.</li>
@@ -95,7 +102,7 @@ export default function CadastroOficina() {
         <form onSubmit={cadastrar} className="cadastro-form space-y-4 rounded-3xl p-5 shadow-2xl sm:p-8">
           <div>
             <h2 className="text-2xl font-bold">Criar conta da oficina</h2>
-            <p className="mt-1 text-sm text-gray-500">Preencha os dados para iniciar seu teste grátis.</p>
+            <p className="mt-1 text-sm text-gray-500">Só alguns dados para deixar sua oficina pronta.</p>
           </div>
           {confirmacao ? (
             <div role="status" className="space-y-3 rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
@@ -106,6 +113,25 @@ export default function CadastroOficina() {
             </div>
           ) : (
             <>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-bold text-gray-800">Que tipo de veículo sua oficina atende?</legend>
+                <p className="text-xs font-normal text-gray-500">Vamos organizar o sistema do jeito que você trabalha.</p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {TIPOS_ATENDIMENTO.map((opcao) => (
+                    <button
+                      key={opcao.valor}
+                      type="button"
+                      aria-pressed={tipoAtendimento === opcao.valor}
+                      onClick={() => setTipoAtendimento(opcao.valor)}
+                      className={`rounded-xl border-2 p-3 text-left transition ${tipoAtendimento === opcao.valor ? 'border-orange-500 bg-orange-50 ring-1 ring-orange-200' : 'border-gray-200 bg-white hover:border-gray-300'}`}
+                    >
+                      <span className="block text-2xl" aria-hidden="true">{opcao.icone}</span>
+                      <span className="mt-2 block text-sm font-bold text-gray-900">{opcao.titulo}</span>
+                      <span className="mt-1 block text-xs font-normal text-gray-500">{opcao.descricao}</span>
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
               <label className="block space-y-1 text-sm font-semibold">Nome da oficina
                 <input className={campo} value={oficina} onChange={e => setOficina(e.target.value)} maxLength={120} autoComplete="organization" required />
               </label>
@@ -143,7 +169,7 @@ export default function CadastroOficina() {
                 )}
                 {captchaErro && <p role="alert" className="text-sm text-red-700">{captchaErro}</p>}
               </div>
-              <button disabled={enviando || !turnstileSiteKey || !captchaToken} className="w-full rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-gray-950 transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60">
+              <button disabled={enviando || !turnstileSiteKey || !captchaToken || !tipoAtendimento} className="w-full rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-gray-950 transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60">
                 {enviando ? 'Enviando...' : 'Criar conta e começar 7 dias grátis'}
               </button>
               <p className="text-center text-xs leading-relaxed text-gray-500">Ao continuar, você confirma que os dados informados são verdadeiros. O teste é limitado a um por e-mail e telefone.</p>

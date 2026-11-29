@@ -9,6 +9,7 @@ import { linkWhatsApp, msgOrcamento, msgPronta } from '../lib/whatsapp'
 import { useAuth } from '../hooks/useAuth'
 import { hojeISO, somarDias } from '../lib/lembretes'
 import { urlSite } from '../lib/urlSite'
+import { nomeVeiculo, type TipoVeiculo } from '../lib/veiculos'
 
 type OS = {
   id: string
@@ -23,7 +24,7 @@ type OS = {
   token_publico: string
   moto_id: string
   clientes: { nome: string; telefone: string | null } | null
-  motos: { placa: string; marca: string | null; modelo: string | null } | null
+  motos: { placa: string; marca: string | null; modelo: string | null; tipo_veiculo: TipoVeiculo } | null
 }
 type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario: number; peca_id: string | null }
 type Cat = { id: string; nome: string; preco: number }
@@ -56,7 +57,7 @@ export default function OSDetalhe() {
       const [a, b] = await Promise.all([
         supabase
           .from('ordens_servico')
-          .select('id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo)')
+          .select('id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
           .eq('id', id)
           .single(),
         supabase
@@ -97,7 +98,7 @@ export default function OSDetalhe() {
         setFotos([])
       }
     } catch {
-      setErro((anterior) => anterior || 'Não foi possível consultar esta ordem de serviço. Verifique sua conexão e tente novamente.')
+      setErro((anterior) => anterior || 'Não foi possível abrir este atendimento. Confira sua conexão e tente novamente.')
     } finally {
       setCarregando(false)
     }
@@ -252,7 +253,7 @@ export default function OSDetalhe() {
 
   function dadosMsg() {
     if (!os) return null
-    return { cliente: os.clientes?.nome ?? '', marca: os.motos?.marca, modelo: os.motos?.modelo, placa: os.motos?.placa ?? '' }
+    return { cliente: os.clientes?.nome ?? '', marca: os.motos?.marca, modelo: os.motos?.modelo, placa: os.motos?.placa ?? '', tipoVeiculo: os.motos?.tipo_veiculo }
   }
 
   function enviarOrcamentoWhats() {
@@ -273,7 +274,7 @@ export default function OSDetalhe() {
   }
 
   if (carregando) return <p className="text-gray-600">Carregando...</p>
-  if (!os) return <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro || 'OS não encontrada.'}</p>
+  if (!os) return <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro || 'Atendimento não encontrado.'}</p>
 
   const entregue = os.status === 'entregue'
   const cat = f.tipo === 'servico' ? servicos : pecas
@@ -282,17 +283,17 @@ export default function OSDetalhe() {
 
   return (
     <div className="space-y-4">
-      <Link to="/os" className="text-orange-600">← Ordens de Serviço</Link>
+      <Link to="/os" className="text-orange-600">← Voltar para serviços</Link>
 
       <div className="space-y-2 rounded-xl bg-white p-4 shadow">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold text-gray-800">OS #{os.numero}</h1>
+          <h1 className="text-2xl font-bold text-gray-800">Atendimento #{os.numero}</h1>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${COR[os.status]}`}>{ROTULO[os.status]}</span>
         </div>
         <Link to={`/clientes/${os.cliente_id}`} className="block font-semibold text-gray-800 underline">{os.clientes?.nome}</Link>
         <div className="text-sm text-gray-600">
           {formatarTelefone(os.clientes?.telefone) || 'Sem telefone'} ·{' '}
-          {os.motos ? `${formatarPlaca(os.motos.placa)} ${[os.motos.marca, os.motos.modelo].filter(Boolean).join(' ')}` : ''}
+          {os.motos ? `${nomeVeiculo(os.motos.tipo_veiculo)} · ${formatarPlaca(os.motos.placa)} ${[os.motos.marca, os.motos.modelo].filter(Boolean).join(' ')}` : ''}
         </div>
         <div className="text-sm text-gray-600">
           Entrada: {new Date(os.criado_em).toLocaleDateString('pt-BR')}
@@ -300,20 +301,20 @@ export default function OSDetalhe() {
         </div>
         {os.defeito_relatado && <p className="rounded-lg bg-gray-50 p-3 text-gray-700">{os.defeito_relatado}</p>}
         <label className="block pt-1 text-sm text-gray-600">
-          Status
+          Em que etapa está o serviço?
           <select className={campo} value={os.status} disabled={entregue} onChange={(e) => mudarStatus(e.target.value as StatusOS)}>
             {STATUS.map((s) => (
               <option key={s} value={s}>{ROTULO[s]}</option>
             ))}
           </select>
-          {entregue && <p className="mt-2 text-xs text-gray-500">OS entregue e finalizada. Para manter o histórico financeiro correto, não é possível alterar o status ou os itens.</p>}
+          {entregue && <p className="mt-2 text-xs text-gray-500">Atendimento concluído. Para manter o histórico correto, não é possível mudar esta etapa nem os itens.</p>}
         </label>
-        {completo && <p className="text-xs text-gray-500">As peças saem do estoque ao iniciar a OS ou ao finalizá-la diretamente como Pronto/Entregue, uma única vez.</p>}
+        {completo && <p className="text-xs text-gray-500">As peças são descontadas do estoque quando o trabalho começa ou quando você marca como pronto ou entregue.</p>}
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-gray-800">Itens</h2>
-        {!entregue && <button className={botao} onClick={aberto ? fechar : () => setAberto(true)}>{aberto ? 'Cancelar' : '+ Item'}</button>}
+        <h2 className="text-lg font-bold text-gray-800">O que será feito?</h2>
+        {!entregue && <button className={botao} onClick={aberto ? fechar : () => setAberto(true)}>{aberto ? 'Cancelar' : '+ Adicionar serviço ou peça'}</button>}
       </div>
 
       {aberto && (
@@ -392,7 +393,7 @@ export default function OSDetalhe() {
           <div className="grid grid-cols-2 gap-2">
             {fotos.map((fo) => (
               <div key={fo.id} className="relative">
-                <img src={fo.url} alt="Foto da OS" className="h-32 w-full rounded-lg object-cover" />
+                <img src={fo.url} alt="Foto do veículo ou do serviço" className="h-32 w-full rounded-lg object-cover" />
                 <button onClick={() => removerFoto(fo)} className="absolute right-1 top-1 rounded-full bg-red-600 px-2 py-1 text-xs text-white" aria-label="Remover foto">✕</button>
               </div>
             ))}
@@ -400,18 +401,18 @@ export default function OSDetalhe() {
         )}
       </div>
       ) : (
-        <div className="rounded-xl border border-[#364152] bg-[#101925] p-4 text-sm text-slate-300">Fotos da ordem de serviço estão disponíveis no Plano Completo.</div>
+        <div className="rounded-xl border border-[#364152] bg-[#101925] p-4 text-sm text-slate-300">As fotos deste atendimento estão disponíveis no Plano Completo.</div>
       )}
 
       <div className="space-y-2 rounded-xl bg-white p-4 shadow">
-        <h2 className="text-lg font-bold text-gray-800">Orçamento para o cliente</h2>
-        <p className="text-sm text-gray-600">Link com botões Aprovar/Recusar. Ao enviar, o status vai para "Aguardando aprovação".</p>
+        <h2 className="text-lg font-bold text-gray-800">Mostre o orçamento ao cliente</h2>
+        <p className="text-sm text-gray-600">Envie um link pelo WhatsApp. O cliente vê os valores e pode aprovar ou recusar, sem criar conta.</p>
         <button className="w-full rounded-lg bg-green-600 px-4 py-3 font-semibold text-white" onClick={enviarOrcamentoWhats}>
           Enviar orçamento por WhatsApp
         </button>
         {(os.status === 'pronto' || os.status === 'entregue') && (
           <button className="w-full rounded-lg bg-green-100 px-4 py-3 font-semibold text-green-800" onClick={avisarProntaWhats}>
-            Avisar cliente: moto pronta
+            Avisar cliente: veículo pronto
           </button>
         )}
         <div className="flex gap-2">

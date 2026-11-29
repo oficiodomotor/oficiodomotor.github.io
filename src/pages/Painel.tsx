@@ -7,6 +7,7 @@ import { hojeISO } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { Chave, Engrenagem, Velocimetro } from '../components/Cenario'
 import { botao } from './Clientes'
+import { nomeVeiculoPlural, nomeVeiculoSingular } from '../lib/veiculos'
 
 type Resumo = {
   porStatus: Partial<Record<StatusOS, number>>
@@ -22,6 +23,8 @@ export default function Painel() {
   const [r, setR] = useState<Resumo | null>(null)
   const [erro, setErro] = useState('')
   const completo = perfil?.oficina.plano === 'completo'
+  const veiculoSingular = nomeVeiculoSingular(perfil?.oficina.tipo_atendimento ?? 'moto')
+  const veiculoPlural = nomeVeiculoPlural(perfil?.oficina.tipo_atendimento ?? 'moto')
   const podeVerFinanceiro = completo
 
   useEffect(() => {
@@ -82,9 +85,9 @@ export default function Painel() {
           <p className="saudacao">Olá, {perfil?.nome}</p>
           <h1>{perfil?.oficina.nome}</h1>
           <p className="mt-2 text-gray-600">
-            {r ? (totalAbertas === 0 ? 'Bancada livre. Nenhuma moto em serviço agora.' : `${totalAbertas} moto(s) em serviço na oficina.`) : 'Abrindo a oficina...'}
+            {r ? (totalAbertas === 0 ? 'Tudo em dia. Nenhum veículo em serviço agora.' : `${totalAbertas} ${totalAbertas === 1 ? veiculoSingular : veiculoPlural} em serviço na oficina.`) : 'Abrindo sua oficina...'}
           </p>
-          <Link to="/os/nova" className={`${botao} mt-5 inline-block`}>+ Nova OS</Link>
+          <Link to="/os/nova" className={`${botao} mt-5 inline-block`}>+ Novo serviço</Link>
         </div>
         <div className="listra-perigo" />
       </section>
@@ -94,9 +97,9 @@ export default function Painel() {
       ) : (
         <>
           <section className="space-y-3">
-            <h2>Motos na bancada</h2>
+            <h2>Serviços em andamento</h2>
             {abertas.length === 0 ? (
-              <p className="text-gray-600">Nenhuma OS em aberto.</p>
+              <p className="text-gray-600">Nenhum serviço em andamento por enquanto.</p>
             ) : (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {abertas.map((s) => (

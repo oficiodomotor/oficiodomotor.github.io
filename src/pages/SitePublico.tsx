@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import './site-publico.css'
 
 const recursos = [
-  { numero: '01', titulo: 'Clientes e motocicletas', texto: 'Cadastre clientes e motos e encontre o histórico pelo nome ou pela placa.', detalhe: 'Relacionamento' },
-  { numero: '02', titulo: 'Ordens de serviço', texto: 'Acompanhe cada serviço, do orçamento à entrega da motocicleta.', detalhe: 'Operação' },
+  { numero: '01', titulo: 'Clientes e veículos', texto: 'Cadastre clientes, motos e carros. Encontre qualquer cadastro pelo nome ou pela placa.', detalhe: 'Relacionamento' },
+  { numero: '02', titulo: 'Ordens de serviço', texto: 'Acompanhe cada serviço, do orçamento até a entrega do veículo.', detalhe: 'Operação' },
   { numero: '03', titulo: 'Orçamentos por link', texto: 'Envie o orçamento pelo WhatsApp. O cliente consulta e responde sem criar uma conta.', detalhe: 'Atendimento' },
   { numero: '04', titulo: 'Catálogo de serviços', texto: 'Salve os serviços mais usados e monte novos orçamentos com menos etapas.', detalhe: 'Produtividade' },
   { numero: '05', titulo: 'Peças e estoque', texto: 'Acompanhe as peças disponíveis e o que foi usado em cada serviço.', detalhe: 'Estoque' },
@@ -12,7 +12,7 @@ const recursos = [
 ]
 
 const duvidas = [
-  ['O sistema foi feito para oficina de motos?', 'Sim. Clientes, motocicletas, orçamentos e ordens de serviço foram reunidos para acompanhar a rotina de uma oficina de motos.'],
+  ['O sistema serve para oficina de motos e carros?', 'Sim. No cadastro, você escolhe se atende motos, carros ou os dois. O sistema organiza os veículos e os serviços de acordo com essa escolha.'],
   ['Meu cliente precisa criar uma conta para ver o orçamento?', 'Não. Você envia um link pelo WhatsApp. O cliente abre, confere os itens e o total e pode aprovar ou recusar, sem fazer cadastro.'],
   ['Preciso instalar no computador?', 'Não. Você acessa pelo navegador, sem instalar nada no computador. Também há aplicativos para Windows e Android.'],
   ['Posso incluir meus mecânicos?', 'Sim. Convide sua equipe para acessar a oficina com um código. A cobrança é por oficina, não por funcionário.'],
@@ -41,7 +41,7 @@ export default function SitePublico() {
       <header className="sp-header">
         <a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início" onClick={fecharMenu}>
           <img className="sp-brand-mark" src="/marca-oficio.svg" alt="" />
-          <span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS DE MOTOS</small></span>
+          <span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span>
         </a>
         <nav id="sp-site-nav" className={`sp-nav ${menuAberto ? 'is-open' : ''}`} aria-label="Navegação principal">
           {navegacao.map(([href, label]) => <a href={href} key={href} onClick={fecharMenu}>{label}</a>)}
@@ -63,14 +63,14 @@ export default function SitePublico() {
           <div className="sp-hero-content">
             <p className="sp-eyebrow"><span /> GESTÃO FEITA PARA A ROTINA DA OFICINA</p>
             <h1>Sua oficina em ordem.<br /><em>Seu dia mais leve.</em></h1>
-            <p className="sp-hero-lead">Organize clientes, motos, orçamentos e ordens de serviço em um só lugar. <strong>Experimente por 7 dias grátis</strong> e veja como funciona na rotina da sua oficina.</p>
+            <p className="sp-hero-lead">Organize clientes, veículos, orçamentos e serviços em um só lugar. <strong>Experimente por 7 dias grátis</strong> e veja como funciona na rotina da sua oficina.</p>
             <div className="sp-hero-actions">
               <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link>
               <a href="#planos" className="sp-button sp-button-ghost">Ver planos</a>
             </div>
             <div className="sp-hero-trial-proof"><span>7 DIAS GRÁTIS</span><i /> <span>SEM CARTÃO</span><i /> <span>SEM PAGAMENTO ANTECIPADO</span></div>
           </div>
-          <div className="sp-hero-side-note"><span className="sp-side-line" /> FEITO PARA QUEM CUIDA DE MOTOS</div>
+          <div className="sp-hero-side-note"><span className="sp-side-line" /> FEITO PARA QUEM CUIDA DE VEÍCULOS</div>
         </section>
 
         <section className="sp-video-section" aria-labelledby="sp-video-title">
@@ -78,7 +78,7 @@ export default function SitePublico() {
             <div className="sp-section-kicker"><span>CONHEÇA O SISTEMA</span> POR DENTRO DO OFÍCIO DO MOTOR</div>
             <div className="sp-video-heading">
               <h2 id="sp-video-title">Veja o Ofício do Motor em ação.</h2>
-              <p>Conheça como organizar a oficina, acompanhar os serviços e manter as informações de cada cliente e motocicleta em ordem.</p>
+              <p>Veja como organizar a oficina, acompanhar os serviços e guardar as informações de cada cliente e veículo.</p>
             </div>
             <div className="sp-video-frame">
               <video controls preload="none" playsInline poster="/videos/oficio-do-motor-poster.jpg" aria-label="Vídeo de apresentação do sistema Ofício do Motor">
@@ -97,7 +97,7 @@ export default function SitePublico() {
           <div className="sp-section-kicker"><span>01</span> INFORMAÇÃO NO LUGAR CERTO</div>
           <div className="sp-intro-grid">
             <h2>Saiba o que está acontecendo.<br /><em>Sem perder tempo procurando.</em></h2>
-            <div className="sp-intro-copy"><p>Na correria da oficina, uma informação perdida pode atrasar o serviço. Por isso, clientes, motos, orçamentos e ordens ficam reunidos em um só lugar.</p><p>Consulte o histórico, veja o que já foi combinado e acompanhe o que falta fazer. Você e sua equipe trabalham com a mesma informação.</p><a className="sp-text-link" href="#como-funciona">Entenda o passo a passo <Seta /></a></div>
+            <div className="sp-intro-copy"><p>Na correria da oficina, uma informação perdida pode atrasar o serviço. Por isso, clientes, veículos, orçamentos e serviços ficam reunidos em um só lugar.</p><p>Consulte o histórico, veja o que já foi combinado e acompanhe o que falta fazer. Você e sua equipe trabalham com a mesma informação.</p><a className="sp-text-link" href="#como-funciona">Entenda o passo a passo <Seta /></a></div>
           </div>
         </section>
 
@@ -105,8 +105,8 @@ export default function SitePublico() {
           <div className="sp-section-kicker"><span>02</span> DO PRIMEIRO CONTATO À ENTREGA</div>
           <div className="sp-flow-heading"><h2>Um caminho claro,<br /><em>do início ao fim.</em></h2><p>Registre o atendimento, monte o orçamento e acompanhe cada etapa. Assim, fica mais fácil saber qual é o próximo passo.</p></div>
           <div className="sp-flow-grid">
-            <article className="sp-flow-card"><span>01</span><div className="sp-flow-icon" aria-hidden="true">⌕</div><h3>Registre o cliente e a moto</h3><p>Cadastre os dados uma vez e encontre o histórico pelo nome ou pela placa.</p><small>CLIENTES · MOTOCICLETAS</small></article>
-            <article className="sp-flow-card"><span>02</span><div className="sp-flow-icon" aria-hidden="true">▤</div><h3>Monte a ordem de serviço</h3><p>Inclua serviços e valores e atualize a ordem conforme o trabalho avança.</p><small>ORÇAMENTO · EXECUÇÃO</small></article>
+            <article className="sp-flow-card"><span>01</span><div className="sp-flow-icon" aria-hidden="true">⌕</div><h3>Registre o cliente e o veículo</h3><p>Cadastre os dados uma vez e encontre o histórico pelo nome ou pela placa.</p><small>CLIENTES · VEÍCULOS</small></article>
+            <article className="sp-flow-card"><span>02</span><div className="sp-flow-icon" aria-hidden="true">▤</div><h3>Anote o que precisa ser feito</h3><p>Registre o que será feito e o preço. Depois, acompanhe cada etapa até a entrega.</p><small>ORÇAMENTO · EXECUÇÃO</small></article>
             <article className="sp-flow-card"><span>03</span><div className="sp-flow-icon" aria-hidden="true">↗</div><h3>Compartilhe com o cliente</h3><p>Compartilhe o link pelo WhatsApp. O cliente confere o orçamento e responde sem criar conta.</p><small>APROVAÇÃO · ENTREGA</small></article>
           </div>
           <div className="sp-flow-foot"><span>UM ATENDIMENTO, DO COMEÇO AO FIM.</span></div>
@@ -114,13 +114,13 @@ export default function SitePublico() {
 
         <section className="sp-editorial">
           <div className="sp-editorial-photo"><img src="/img/oficina-noite.jpg" alt="Mecânico trabalhando na manutenção de uma motocicleta em uma oficina" loading="lazy" /><span className="sp-photo-caption">A ROTINA REAL DA OFICINA, COM MAIS CONTROLE.</span></div>
-          <div className="sp-editorial-copy"><div className="sp-section-kicker"><span>03</span> MENOS PAPELADA NO DIA A DIA</div><h2>Mais clareza para tocar a oficina.<br /><em>Menos tempo procurando informação.</em></h2><p>Encontre os dados do cliente, o histórico da moto e o que foi combinado para cada serviço. Tudo fica registrado para você não depender de papéis, cadernos ou conversas antigas.</p><div className="sp-proof-list"><div><b>01</b><span>O histórico de cada cliente e moto</span></div><div><b>02</b><span>Cada serviço no seu lugar</span></div><div><b>03</b><span>Orçamentos para enviar pelo WhatsApp</span></div></div></div>
+          <div className="sp-editorial-copy"><div className="sp-section-kicker"><span>03</span> MENOS PAPELADA NO DIA A DIA</div><h2>Mais clareza para tocar a oficina.<br /><em>Menos tempo procurando informação.</em></h2><p>Encontre os dados do cliente, o histórico do veículo e o que foi combinado para cada serviço. Tudo fica registrado para você não depender de papéis, cadernos ou conversas antigas.</p><div className="sp-proof-list"><div><b>01</b><span>O histórico de cada cliente e veículo</span></div><div><b>02</b><span>Cada serviço no seu lugar</span></div><div><b>03</b><span>Orçamentos para enviar pelo WhatsApp</span></div></div></div>
         </section>
 
         <section className="sp-trust-strip" aria-label="Destaques do Ofício do Motor">
           <div><b>SEM CONTA PARA O CLIENTE</b><span>O orçamento abre pelo link.</span></div>
-          <div><b>HISTÓRICO POR PLACA</b><span>Encontre o atendimento da moto.</span></div>
-          <div><b>STATUS DA ORDEM</b><span>Acompanhe cada etapa do serviço.</span></div>
+          <div><b>HISTÓRICO POR PLACA</b><span>Encontre o atendimento do veículo.</span></div>
+          <div><b>ANDAMENTO DO SERVIÇO</b><span>Saiba o que já foi feito e o que falta.</span></div>
           <div><b>SUPORTE NO SISTEMA</b><span>Envie dúvidas e acompanhe respostas.</span></div>
         </section>
 
@@ -143,7 +143,7 @@ export default function SitePublico() {
           <div className="sp-section-kicker"><span>05</span> PLANOS SIMPLES, SEM SURPRESA</div>
           <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. O valor é por oficina, sem cobrança por funcionário.</p></div>
           <div className="sp-plan-grid">
-            <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, motos e ordens de serviço.</p><ul><li>Cadastro de clientes e motos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li><li>Acesso para equipe incluído</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
+            <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e serviços.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li><li>Acesso para equipe incluído</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
             <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para acompanhar também o estoque, os lembretes e o financeiro.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Fotos nas ordens de serviço</li><li>Acesso para equipe incluído</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
           </div>
           <p className="sp-pricing-note">Use o plano escolhido por sete dias, sem cartão e sem pagamento antecipado. O teste começa depois que você confirma o e-mail e faz o primeiro acesso. Ao final, você decide se quer continuar com a assinatura mensal.</p>
@@ -163,7 +163,7 @@ export default function SitePublico() {
         </section>
       </main>
 
-      <footer className="sp-footer"><a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início"><img className="sp-brand-mark" src="/marca-oficio.svg" alt="" /><span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS DE MOTOS</small></span></a><p>© {new Date().getFullYear()} Ofício do Motor. Organização simples para acompanhar cada serviço, do começo à entrega.</p><a href="#inicio">VOLTAR AO TOPO ↑</a></footer>
+      <footer className="sp-footer"><a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início"><img className="sp-brand-mark" src="/marca-oficio.svg" alt="" /><span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span></a><p>© {new Date().getFullYear()} Ofício do Motor. Organização simples para acompanhar cada serviço, do começo à entrega.</p><a href="#inicio">VOLTAR AO TOPO ↑</a></footer>
     </div>
   )
 }

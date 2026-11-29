@@ -23,10 +23,14 @@ export function mensagemErro(e: { code?: string; message: string }): string {
   if (e.code === '23505') {
     const detalhe = e.message.toLowerCase()
     if (detalhe.includes('codigo')) return 'Já existe uma peça com esse código.'
-    if (detalhe.includes('placa')) return 'Já existe uma moto com essa placa.'
+    if (detalhe.includes('placa')) return 'Já existe um veículo com essa placa.'
     return 'Este registro já existe. Confira os dados e tente novamente.'
   }
-  return e.message
+  if (e.code === '23503') return 'Não foi possível concluir porque este cadastro está ligado a outro registro.'
+  if (e.code === '42501') return 'Você não tem permissão para fazer essa alteração.'
+  if (e.code === '23514' && e.message.toLowerCase().includes('tipo_veiculo')) return 'Confira se o veículo escolhido combina com o tipo de atendimento da sua oficina.'
+  if (e.message.toLowerCase().includes('não combina com os veículos')) return 'Este tipo de veículo não está liberado para sua oficina. Confira os ajustes.'
+  return 'Não foi possível concluir. Confira as informações e tente novamente.'
 }
 
 export const formatarMoeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
