@@ -93,7 +93,7 @@ Deno.serve(async (req: Request) => {
     if (!activeKey?.key) throw new Error("Não encontramos uma chave Pix ativa na conta Asaas. Verifique a chave cadastrada.");
 
     // Static QR: no payer/customer registration is required. It is fixed-value,
-    // single-use and expires after 24 hours. Asaas creates the payment on receipt.
+    // single-use and expires after 3 hours. Asaas creates the payment on receipt.
     const qr = await asaas("/pix/qrCodes/static", apiKey, apiBase, {
       method: "POST",
       body: JSON.stringify({
@@ -101,7 +101,7 @@ Deno.serve(async (req: Request) => {
         description: "Ofício do Motor - Plano " + (plano === "completo" ? "Completo" : "Básico"),
         value: Number(planoDb.preco),
         format: "ALL",
-        expirationSeconds: 86400,
+        expirationSeconds: 10800,
         allowsMultiplePayments: false,
         externalReference: pagamentoId,
       }),
@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
     if (!qr.id || !qr.payload) throw new Error("O Asaas não retornou o identificador e o código do QR Code Pix.");
     if (!qr.encodedImage) throw new Error("O Asaas não retornou a imagem do QR Code Pix.");
 
-    const expiresAt = qr.expirationDate ?? new Date(Date.now() + 86400 * 1000).toISOString();
+    const expiresAt = qr.expirationDate ?? new Date(Date.now() + 10800 * 1000).toISOString();
     const { data: savedPayment, error: updateError } = await admin.from("pagamentos_assinatura").update({
       asaas_pix_qrcode_id: qr.id,
       asaas_status: "PENDING",

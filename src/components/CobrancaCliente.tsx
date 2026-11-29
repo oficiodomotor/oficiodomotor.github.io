@@ -121,20 +121,6 @@ export default function CobrancaCliente() {
     if (!error) setNotificacoes(v => v.map(x => x.id === n.id ? { ...x, lida_em: agora } : x))
   }
 
-  async function cancelarCobranca(pagamento: Pagamento) {
-    if (!window.confirm('Deseja cancelar esta cobrança Pix? O QR Code será removido do Asaas e não poderá mais ser pago. Isso não cancela sua assinatura atual.')) return
-    setOcupado(true); setErro(''); setAviso('')
-    const { data, error } = await supabase.functions.invoke('cancelar-cobranca-pix', { body: { paymentId: pagamento.id } })
-    setOcupado(false)
-    if (error || !data?.success) {
-      setErro(data?.error || error?.message || 'Não foi possível cancelar a cobrança. Atualize a tela e tente novamente.')
-      await carregar()
-      return
-    }
-    setAviso('Cobrança cancelada. O QR Code foi removido do Asaas.')
-    await carregar()
-  }
-
   async function cancelar() {
     if (!window.confirm('Deseja programar o encerramento da assinatura? Seu acesso permanece até o fim do período já pago.')) return
     setOcupado(true); setErro(''); setAviso('')
@@ -145,6 +131,32 @@ export default function CobrancaCliente() {
   }
 
   const pendente = pagamentos.find(p => p.status === 'aguardando_comprovante' || p.status === 'aguardando_pagamento' || p.status === 'em_analise')
+
+  // Enquanto o Pix Asaas estiver pendente, acompanha a confirmação em segundo plano.
+  // O webhook ativa a assinatura no servidor; a consulta atualiza a tela sem exigir ação do cliente.
+  useEffect(() => {
+    if (!pendente || pendente.provedor !== 'asaas' || pendente.status !== 'aguardando_pagamento') return
+    let ativo = true
+    let consultando = false
+    const atualizarStatus = async () => {
+      if (!ativo || consultando) return
+      consultando = true
+      const { data, error } = await supabase.from('pagamentos_assinatura')
+        .select('id,plano,valor,status,criado_em,confirmado_em,novo_vencimento,motivo_rejeicao,provedor,pix_payload,pix_encoded_image,pix_expira_em,comprovantes_assinatura(id,status,enviado_em,motivo_rejeicao)')
+        .eq('oficina_id', oficina.id).order('criado_em', { ascending: false })
+      if (ativo && !error && data) {
+        setPagamentos(data as unknown as Pagamento[])
+        const atual = data.find(p => p.id === pendente.id)
+        if (atual?.status === 'confirmado') await recarregarPerfil()
+      }
+      consultando = false
+    }
+    const timer = window.setInterval(() => { void atualizarStatus() }, 5000)
+    const aoVoltar = () => { void atualizarStatus() }
+    window.addEventListener('focus', aoVoltar)
+    return () => { ativo = false; window.clearInterval(timer); window.removeEventListener('focus', aoVoltar) }
+  }, [pendente?.id, pendente?.provedor, pendente?.status, oficina.id, recarregarPerfil])
+
   const precoEscolhido = planos.find(p => p.plano === planoEscolhido)?.preco
   const pagamentoConfirmado = pagamentos.find(p => p.status === 'confirmado')
   const statusPagamento = (status: string) => status === 'confirmado' ? 'Pagamento confirmado' : status === 'em_analise' ? 'Comprovante em análise' : status === 'cancelado' ? 'Cobrança cancelada' : status === 'expirado' ? 'Cobrança expirada' : status === 'aguardando_pagamento' ? 'Aguardando pagamento' : 'Aguardando comprovante'
@@ -163,7 +175,7 @@ export default function CobrancaCliente() {
       <div className="cc-trust-row">
         <span><b>✓</b> QR Code Pix ou manual</span>
         <span><b>✓</b> Comprovante privado</span>
-        <span><b>✓</b> Ativação após conferência</span>
+        <span><b>✓</b> Liberação imediata após confirmação</span>
       </div>
 
       {erro && <p role="alert" className="cc-feedback cc-error">{erro}</p>}
@@ -210,7 +222,7 @@ export default function CobrancaCliente() {
               {ocupado ? 'Preparando cobrança...' : 'Gerar PIX com QR Code'} <span>→</span>
             </button>
             {pix?.chave_pix && <button type="button" disabled={ocupado || precoEscolhido === undefined} onClick={() => void solicitar()} className="cc-manual-action">Usar PIX manual (chave e comprovante)</button>}
-            <p className="cc-no-surprise">Nenhuma cobrança é feita ao selecionar o plano. O QR Code é individual e o acesso é liberado após a confirmação do pagamento pelo Asaas.</p>
+            <p className="cc-no-surprise">Nenhuma cobrança é feita ao selecionar o plano. O QR Code é individual, vale por 3 horas e, após a confirmação do Pix pelo Asaas, seu acesso é liberado imediatamente.</p>
           </div>
         )}
 
@@ -220,12 +232,21 @@ export default function CobrancaCliente() {
               <div><span>02 / PAGAMENTO EM ANDAMENTO</span><h3>Conclua sua ativação</h3></div>
               <span className={'cc-status-pill '+(pendente.status === 'em_analise' ? 'is-review' : 'is-pending')}>{statusPagamento(pendente.status)}</span>
             </div>
-            <div className="cc-steps">
-              <div className="is-done"><b>1</b><span>Cobrança criada</span></div>
-              <div className={pendente.status === 'em_analise' ? 'is-done' : 'is-current'}><b>2</b><span>PIX e comprovante</span></div>
-              <div className={pendente.status === 'em_analise' ? 'is-current' : ''}><b>3</b><span>Conferência</span></div>
-              <div><b>4</b><span>Acesso liberado</span></div>
-            </div>
+            {pendente.provedor === 'asaas' ? (
+              <div className="cc-steps">
+                <div className="is-done"><b>1</b><span>QR Code gerado</span></div>
+                <div className="is-current"><b>2</b><span>Pagamento Pix</span></div>
+                <div><b>3</b><span>Confirmação automática</span></div>
+                <div><b>4</b><span>Acesso liberado</span></div>
+              </div>
+            ) : (
+              <div className="cc-steps">
+                <div className="is-done"><b>1</b><span>Cobrança criada</span></div>
+                <div className={pendente.status === 'em_analise' ? 'is-done' : 'is-current'}><b>2</b><span>PIX e comprovante</span></div>
+                <div className={pendente.status === 'em_analise' ? 'is-current' : ''}><b>3</b><span>Conferência</span></div>
+                <div><b>4</b><span>Acesso liberado</span></div>
+              </div>
+            )}
             <div className="cc-payment-summary">
               <div><span>PLANO</span><strong>{nomePlano(pendente.plano)}</strong></div>
               <div><span>VALOR EXATO</span><strong className="cc-highlight">{moeda(Number(pendente.valor))}</strong></div>
@@ -237,9 +258,9 @@ export default function CobrancaCliente() {
                 {pendente.pix_encoded_image && <img className="cc-asaas-qr" src={'data:image/png;base64,' + pendente.pix_encoded_image} alt="QR Code PIX para pagamento" />}
                 <div className="cc-pix-detail"><span>PIX COPIA E COLA</span><strong className="cc-pix-key">{pendente.pix_payload}</strong></div>
                 <button type="button" onClick={() => void copiarPayload(pendente.pix_payload!)} className="cc-copy-button">{copiado ? '✓ Código copiado' : '▣ Copiar código PIX'}</button>
-                {pendente.pix_expira_em && <p className="cc-pix-instructions">Válido até {dataHora(pendente.pix_expira_em)}. Se expirar, solicite uma nova cobrança.</p>}
-                <div className="cc-security-note"><b>Pagamento seguro:</b> confira o valor e o nome do recebedor no aplicativo do banco. A confirmação é automática após o retorno do Asaas.</div>
-                {pendente.status === 'aguardando_pagamento' && <div className="cc-cancel-payment-area"><p>Desistiu desta contratação? Você pode cancelar o QR Code agora. Ele também expira automaticamente após 24 horas.</p><button type="button" className="cc-cancel-payment-button" disabled={ocupado} onClick={() => void cancelarCobranca(pendente)}>{ocupado ? 'Cancelando cobrança...' : 'Cancelar esta cobrança'}</button></div>}
+                {pendente.pix_expira_em && <p className="cc-pix-instructions">Este QR Code expira em 3 horas, às {dataHora(pendente.pix_expira_em)}. Se não for pago até lá, a cobrança será encerrada automaticamente e você poderá gerar outra.</p>}
+                <div className="cc-auto-release"><span>✓</span><div><strong>Pagou? Seu acesso é liberado imediatamente.</strong><p>Assim que o Asaas confirmar o recebimento do Pix, sua assinatura será ativada automaticamente. Você não precisa enviar comprovante nem aguardar análise. Esta tela atualiza sozinha.</p></div></div>
+                <div className="cc-security-note"><b>Pagamento seguro:</b> confira o valor e o nome do recebedor no aplicativo do banco. O QR Code é válido por 3 horas.</div>
               </div>
             ) : pendente.status === 'aguardando_comprovante' && pix?.chave_pix ? (
               <div className="cc-pix-card">
@@ -273,7 +294,7 @@ export default function CobrancaCliente() {
         {pagamentos.some(p => p.status === 'expirado') && !pendente && <p className="cc-expired-note">Sua cobrança anterior expirou porque não foi paga dentro do prazo. Você pode gerar um novo QR Code quando quiser.</p>}
 
         {pagamentoConfirmado && (
-          <div className="cc-confirmed"><span>✓</span><div><strong>Último pagamento confirmado</strong><p>{nomePlano(pagamentoConfirmado.plano)} · {moeda(Number(pagamentoConfirmado.valor))}{pagamentoConfirmado.novo_vencimento ? ' · próximo vencimento ' + dataTeste(pagamentoConfirmado.novo_vencimento) : ''}</p></div></div>
+          <div className="cc-confirmed"><span>✓</span><div><strong>{oficina.status_assinatura === 'ativo' ? 'Pagamento confirmado! Seu acesso está liberado.' : 'Último pagamento confirmado'}</strong><p>{nomePlano(pagamentoConfirmado.plano)} · {moeda(Number(pagamentoConfirmado.valor))}{pagamentoConfirmado.novo_vencimento ? ' · próximo vencimento ' + dataTeste(pagamentoConfirmado.novo_vencimento) : ''}</p></div></div>
         )}
 
         {notificacoes.length > 0 && <div className="cc-notifications"><div className="cc-section-heading"><div><span>AVISOS</span><h3>Atualizações da assinatura</h3></div></div>{notificacoes.map(n => <button type="button" key={n.id} onClick={() => void marcarLida(n)} className={'cc-notification'+(n.lida_em?' is-read':'')}><strong>{n.titulo}</strong><p>{n.mensagem}</p><small>{dataHora(n.criado_em)}{n.lida_em ? ' · lida' : ' · toque para marcar como lida'}</small></button>)}</div>}
