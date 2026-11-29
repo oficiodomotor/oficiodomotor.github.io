@@ -16,7 +16,7 @@ const duvidas = [
   ['O sistema serve para oficina de motos e carros?', 'Sim. No cadastro, você escolhe se atende motos, carros ou os dois. Os veículos e o catálogo se adaptam ao tipo de atendimento da oficina.'],
   ['Meu cliente precisa criar uma conta para ver o orçamento?', 'Não precisa. É só mandar o link pelo WhatsApp. O cliente vê os itens e o total e pode aprovar ou recusar o orçamento sem fazer cadastro.'],
   ['Posso acessar pelo celular e pelo computador?', 'Sim. Você pode abrir o sistema pelo navegador, no celular ou no computador. Também há aplicativo para Android.'],
-  ['Posso cadastrar funcionários para acessar a oficina?', 'Sim. A conta responsável pode convidar funcionários por e-mail e atribuir ordens de serviço a cada pessoa. Cada funcionário acompanha os atendimentos que recebeu; o acesso ao financeiro e às configurações fica com a conta responsável.'],
+  ['Posso cadastrar funcionários para acessar a oficina?', 'Sim. O responsável cadastra cada funcionário com um nome de usuário e fornece um código temporário como primeira senha. No primeiro acesso, a pessoa cria sua própria senha. Se esquecer, o dono gera um novo código. Cada funcionário acompanha somente as ordens atribuídas; o Financeiro e as configurações continuam exclusivos do responsável.'],
   ['Como funciona o teste grátis?', 'Escolha um plano, crie sua conta e confirme seu e-mail. Os sete dias começam no primeiro acesso depois da confirmação. Não pedimos cartão nem pagamento antecipado.'],
   ['O que muda entre os planos?', 'O Básico reúne clientes, veículos, ordens de serviço, orçamentos e catálogo. O Completo inclui também controle de peças e estoque, lembretes e financeiro.'],
   ['Posso mudar de plano depois?', 'Sim. Você pode solicitar a mudança pelo suporte, dentro do próprio sistema. A equipe orienta sobre os recursos e as condições.'],
@@ -167,7 +167,7 @@ export default function SitePublico() {
             <p>O Ofício do Motor organiza o trabalho da oficina por perfil de acesso. E, antes ou depois de começar, você pode conversar diretamente com a equipe.</p>
           </div>
           <div className="sp-access-grid">
-            <article className="sp-access-card"><span>01 / RESPONSÁVEL</span><h3>O controle fica com você.</h3><p>A conta responsável administra os cadastros, as configurações, os convites de funcionários e o financeiro da oficina.</p></article>
+            <article className="sp-access-card"><span>01 / RESPONSÁVEL</span><h3>O controle fica com você.</h3><p>A conta responsável administra os cadastros, define usuários da equipe, gera ou redefine códigos temporários e controla o financeiro da oficina.</p></article>
             <article className="sp-access-card"><span>02 / FUNCIONÁRIO</span><h3>Cada um acompanha suas tarefas.</h3><p>O funcionário consulta as ordens de serviço atribuídas a ele e pode atualizar o andamento e registrar notas do atendimento.</p></article>
             <article className="sp-access-card"><span>03 / CLIENTE DA OFICINA</span><h3>Orçamento simples de consultar.</h3><p>Seu cliente recebe um link para conferir os itens e aprovar ou recusar o orçamento, sem precisar criar uma conta.</p></article>
           </div>

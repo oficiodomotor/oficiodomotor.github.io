@@ -6,12 +6,26 @@ import { reduzirImagem } from '../lib/imagem'
 import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsapp'
 import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
+import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import CobrancaCliente from '../components/CobrancaCliente'
 
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
 const botao = 'rounded-lg bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 disabled:opacity-60'
 const cartao = 'space-y-3 rounded-xl bg-white p-4 shadow'
+
+type Funcionario = {
+  id: string
+  nome: string
+  usuario_login: string | null
+  precisa_trocar_senha: boolean
+}
+
+type CodigoAcesso = {
+  nome: string
+  usuario_login: string
+  codigo: string
+}
 
 export default function Configuracoes() {
   const { perfil, recarregarPerfil } = useAuth()
@@ -28,37 +42,112 @@ export default function Configuracoes() {
   const [msg, setMsg] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  const [emailFuncionario, setEmailFuncionario] = useState('')
+  const [usuarioFuncionario, setUsuarioFuncionario] = useState('')
   const [nomeFuncionario, setNomeFuncionario] = useState('')
+  const [usuariosEdicao, setUsuariosEdicao] = useState<Record<string, string>>({})
   const [convidando, setConvidando] = useState(false)
-  const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
+  const [funcionarioEmAcao, setFuncionarioEmAcao] = useState<string | null>(null)
+  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([])
+  const [codigoAcesso, setCodigoAcesso] = useState<CodigoAcesso | null>(null)
   const [erroEquipe, setErroEquipe] = useState('')
   const [msgEquipe, setMsgEquipe] = useState('')
 
+  async function carregarFuncionarios() {
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select('id,nome,usuario_login,precisa_trocar_senha')
+      .eq('oficina_id', of.id)
+      .eq('papel', 'funcionario')
+      .order('nome')
+    if (error) {
+      setErroEquipe('Não foi possível carregar a equipe.')
+      return
+    }
+    const lista = (data ?? []) as Funcionario[]
+    setFuncionarios(lista)
+    setUsuariosEdicao((anterior) => {
+      const atualizados = { ...anterior }
+      for (const f of lista) {
+        if (atualizados[f.id] === undefined) atualizados[f.id] = f.usuario_login ?? ''
+      }
+      return atualizados
+    })
+  }
+
   useEffect(() => {
-    if (perfil?.papel !== 'dono') return
-    supabase.from('usuarios').select('id,nome').eq('oficina_id', of.id).eq('papel', 'funcionario').order('nome')
-      .then(({ data, error }) => {
-        if (error) setErroEquipe('Não foi possível carregar a equipe.')
-        else setFuncionarios(data ?? [])
-      })
+    if (perfil?.papel === 'dono') void carregarFuncionarios()
   }, [perfil?.papel, of.id])
 
-  async function convidarFuncionario(e: FormEvent) {
+  async function criarFuncionario(e: FormEvent) {
     e.preventDefault()
     setErroEquipe('')
     setMsgEquipe('')
+    setCodigoAcesso(null)
+    const usuario = normalizarUsuarioFuncionario(usuarioFuncionario)
+    if (!usuario) {
+      setErroEquipe('Use um usuário de 3 a 24 caracteres, com letras sem acento, números, ponto, hífen ou sublinhado.')
+      return
+    }
+
     setConvidando(true)
-    const { data, error } = await supabase.functions.invoke('convidar-funcionario', {
-      body: { nome: nomeFuncionario.trim(), email: emailFuncionario.trim() },
-    })
-    setConvidando(false)
-    if (error || data?.error) return setErroEquipe(data?.error ?? 'Não foi possível enviar o convite.')
-    setNomeFuncionario('')
-    setEmailFuncionario('')
-    setMsgEquipe('Convite enviado. O funcionário receberá um e-mail para criar a senha e acessar a oficina.')
-    const { data: lista } = await supabase.from('usuarios').select('id,nome').eq('oficina_id', of.id).eq('papel', 'funcionario').order('nome')
-    setFuncionarios(lista ?? [])
+    try {
+      const { data, error } = await supabase.functions.invoke('gerenciar-acesso-funcionario', {
+        body: { acao: 'criar', nome: nomeFuncionario.trim(), usuario_login: usuario },
+      })
+      if (error || data?.error || !data?.codigo_temporario) {
+        setErroEquipe(data?.error ?? 'Não foi possível criar o acesso do funcionário.')
+        return
+      }
+      setCodigoAcesso({ nome: data.nome, usuario_login: data.usuario_login, codigo: data.codigo_temporario })
+      setNomeFuncionario('')
+      setUsuarioFuncionario('')
+      setMsgEquipe('Funcionário cadastrado. Copie e entregue o código temporário a ele.')
+      await carregarFuncionarios()
+    } catch {
+      setErroEquipe('Não foi possível criar o acesso. Verifique a conexão e tente novamente.')
+    } finally {
+      setConvidando(false)
+    }
+  }
+
+  async function redefinirAcesso(f: Funcionario) {
+    if (!window.confirm(`Redefinir o acesso de ${f.nome}? A senha atual será substituída e a pessoa precisará usar o novo código para criar outra senha.`)) return
+    setErroEquipe('')
+    setMsgEquipe('')
+    setCodigoAcesso(null)
+    const usuario = normalizarUsuarioFuncionario(usuariosEdicao[f.id] ?? f.usuario_login ?? '')
+    if (!usuario) {
+      setErroEquipe('Informe um usuário válido para este funcionário.')
+      return
+    }
+
+    setFuncionarioEmAcao(f.id)
+    try {
+      const { data, error } = await supabase.functions.invoke('gerenciar-acesso-funcionario', {
+        body: { acao: 'redefinir', funcionario_id: f.id, usuario_login: usuario },
+      })
+      if (error || data?.error || !data?.codigo_temporario) {
+        setErroEquipe(data?.error ?? 'Não foi possível redefinir o acesso deste funcionário.')
+        return
+      }
+      setCodigoAcesso({ nome: data.nome, usuario_login: data.usuario_login, codigo: data.codigo_temporario })
+      setMsgEquipe('Novo código gerado. O funcionário deverá criar outra senha no próximo acesso.')
+      await carregarFuncionarios()
+    } catch {
+      setErroEquipe('Não foi possível redefinir o acesso. Verifique a conexão e tente novamente.')
+    } finally {
+      setFuncionarioEmAcao(null)
+    }
+  }
+
+  async function copiarCodigoAcesso() {
+    if (!codigoAcesso) return
+    try {
+      await navigator.clipboard.writeText(codigoAcesso.codigo)
+      setMsgEquipe('Código copiado. Entregue-o ao funcionário por um canal seguro.')
+    } catch {
+      setErroEquipe('Não foi possível copiar automaticamente. Selecione o código e copie manualmente.')
+    }
   }
 
   if (perfil!.papel !== 'dono') return <p className="rounded-xl bg-white p-4 text-gray-700">As configurações da oficina são exclusivas do responsável.</p>
@@ -195,18 +284,95 @@ export default function Configuracoes() {
       </section>
 
       <section className={cartao}>
-        <h2 className="text-lg font-semibold text-gray-800">Funcionários</h2>
-        <p className="text-sm text-gray-600">Convide cada pessoa pelo próprio e-mail. Ela terá acesso somente às ordens de serviço atribuídas a ela, sem acesso ao caixa, catálogo ou configurações.</p>
-        <form onSubmit={convidarFuncionario} className="space-y-3">
-          <input className={campo} required minLength={2} maxLength={100} placeholder="Nome do funcionário" value={nomeFuncionario} onChange={(e) => setNomeFuncionario(e.target.value)} />
-          <input className={campo} required type="email" placeholder="E-mail do funcionário" value={emailFuncionario} onChange={(e) => setEmailFuncionario(e.target.value)} />
-          <button className={botao} disabled={convidando}>{convidando ? 'Enviando convite...' : 'Convidar funcionário'}</button>
+        <div>
+          <h2 className="text-lg font-semibold text-gray-800">Acesso dos funcionários</h2>
+          <p className="mt-1 text-sm text-gray-600">Cadastre cada pessoa com um usuário. O sistema gera um código temporário para você entregar ao funcionário; no primeiro acesso, ele cria a própria senha.</p>
+          <p className="mt-2 text-xs text-gray-500">O usuário deve ser único em todo o sistema, ter de 3 a 24 caracteres e usar letras sem acento, números, ponto, hífen ou sublinhado. Cada funcionário continua vendo apenas as ordens atribuídas a ele.</p>
+        </div>
+
+        <form onSubmit={criarFuncionario} className="space-y-3 rounded-xl border border-gray-200 p-3">
+          <h3 className="font-semibold text-gray-800">Cadastrar funcionário</h3>
+          <input
+            className={campo}
+            required
+            minLength={2}
+            maxLength={100}
+            placeholder="Nome do funcionário"
+            value={nomeFuncionario}
+            onChange={(e) => setNomeFuncionario(e.target.value)}
+          />
+          <input
+            className={campo}
+            required
+            minLength={3}
+            maxLength={24}
+            autoCapitalize="none"
+            autoCorrect="off"
+            placeholder="Nome de usuário (ex.: joao.mecanico)"
+            value={usuarioFuncionario}
+            onChange={(e) => setUsuarioFuncionario(e.target.value.toLowerCase())}
+          />
+          <button className={botao} disabled={convidando}>
+            {convidando ? 'Criando acesso...' : 'Cadastrar e gerar código'}
+          </button>
         </form>
-        {erroEquipe && <p role="alert" className="text-sm text-red-700">{erroEquipe}</p>}
-        {msgEquipe && <p role="status" className="text-sm text-green-700">{msgEquipe}</p>}
-        <div className="space-y-2">
-          <h3 className="font-medium text-gray-800">Equipe cadastrada</h3>
-          {funcionarios.length ? funcionarios.map((f) => <div key={f.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">{f.nome}</div>) : <p className="text-sm text-gray-500">Nenhum funcionário cadastrado.</p>}
+
+        {codigoAcesso && (
+          <div className="space-y-3 rounded-xl border border-amber-400/50 bg-amber-50 p-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-800">Código temporário — entregue ao funcionário</p>
+              <p className="mt-1 font-semibold text-gray-900">{codigoAcesso.nome}</p>
+              <p className="text-sm text-gray-700">Usuário: <strong>{codigoAcesso.usuario_login}</strong></p>
+            </div>
+            <div className="rounded-lg border border-amber-300 bg-white px-3 py-3 font-mono text-lg font-bold tracking-widest text-gray-900 select-all">
+              {codigoAcesso.codigo}
+            </div>
+            <p className="text-xs leading-relaxed text-gray-700">Esse código é exibido apenas agora. Copie e entregue por um canal seguro. Depois do primeiro login, ele precisará criar uma senha pessoal.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void copiarCodigoAcesso()} className={botao}>Copiar código</button>
+              <button type="button" onClick={() => setCodigoAcesso(null)} className="rounded-lg bg-gray-200 px-4 py-3 text-sm font-semibold text-gray-800">Fechar</button>
+            </div>
+          </div>
+        )}
+
+        {erroEquipe && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erroEquipe}</p>}
+        {msgEquipe && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{msgEquipe}</p>}
+
+        <div className="space-y-3">
+          <h3 className="font-semibold text-gray-800">Equipe cadastrada</h3>
+          {funcionarios.length ? funcionarios.map((f) => (
+            <div key={f.id} className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
+              <div>
+                <p className="font-semibold text-gray-900">{f.nome}</p>
+                <p className="text-sm text-gray-600">
+                  {f.usuario_login ? 'Usuário: ' + f.usuario_login : 'Acesso antigo por e-mail — configure um usuário para migrar.'}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-gray-500">
+                  {f.precisa_trocar_senha ? 'Troca de senha pendente' : f.usuario_login ? 'Acesso ativo' : 'Acesso atual preservado'}
+                </p>
+              </div>
+              <label className="block text-sm font-medium text-gray-700">
+                Usuário de acesso
+                <input
+                  className={campo}
+                  minLength={3}
+                  maxLength={24}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  value={usuariosEdicao[f.id] ?? f.usuario_login ?? ''}
+                  onChange={(e) => setUsuariosEdicao((atual) => ({ ...atual, [f.id]: e.target.value.toLowerCase() }))}
+                />
+              </label>
+              <button
+                type="button"
+                disabled={funcionarioEmAcao === f.id}
+                onClick={() => void redefinirAcesso(f)}
+                className="rounded-lg border border-orange-300 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-800 disabled:opacity-60"
+              >
+                {funcionarioEmAcao === f.id ? 'Gerando código...' : f.usuario_login ? 'Redefinir senha / gerar novo código' : 'Configurar usuário e gerar código'}
+              </button>
+            </div>
+          )) : <p className="text-sm text-gray-500">Nenhum funcionário cadastrado.</p>}
         </div>
       </section>
 
