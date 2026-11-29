@@ -15,12 +15,10 @@ type Pagamento = {
 const moeda = (valor: number) => Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const dataHora = (valor: string) => new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const nomePlano = (plano: string) => plano === 'completo' ? 'Completo' : 'Básico'
-const QA_OFFICE_ID = 'b5b6363e-ef69-4132-a476-6441b7cf6f98'
 
 export default function CobrancaCliente() {
   const { perfil, recarregarPerfil } = useAuth()
   const oficina = perfil!.oficina
-  const oficinaQA = oficina.id === QA_OFFICE_ID
   const [planos, setPlanos] = useState<Plano[]>([])
   const [pagamentos, setPagamentos] = useState<Pagamento[]>([])
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([])
@@ -58,18 +56,6 @@ export default function CobrancaCliente() {
     if (error || !data?.success) { setErro(data?.error || error?.message || 'Não foi possível gerar o PIX. Tente novamente.'); return }
     await recarregarPerfil()
     setAviso('QR Code Pix gerado pelo Asaas. Pague pelo QR Code ou copie e cole o código no aplicativo do seu banco.')
-    await carregar()
-  }
-
-  async function solicitarAsaasQA() {
-    setOcupado(true); setErro(''); setAviso('')
-    const { data, error } = await supabase.functions.invoke('qa-create-pix-one', { body: {} })
-    setOcupado(false)
-    if (error || !data?.success) {
-      setErro(data?.error || error?.message || 'Não foi possível gerar a cobrança QA.')
-      return
-    }
-    setAviso('Cobrança Pix real de R$ 1,00 criada para o teste QA. Confira os dados antes de qualquer pagamento.')
     await carregar()
   }
 
@@ -160,17 +146,11 @@ export default function CobrancaCliente() {
           <div className="cc-order-summary"><div><span>RESUMO DA CONTRATAÇÃO</span><strong>Plano {nomePlano(planoEscolhido)}</strong><small>Pagamento mensal via Asaas · sem cobrança automática</small></div><div className="cc-order-value"><span>VALOR DO CICLO</span><strong>{precoEscolhido === undefined ? '—' : moeda(Number(precoEscolhido))}</strong></div></div>
           <button type="button" disabled={ocupado || !planos.length || precoEscolhido === undefined} onClick={() => void solicitarAsaas()} className="cc-primary-action">{ocupado ? 'Preparando cobrança...' : 'Gerar PIX com QR Code'} <span>→</span></button>
           <p className="cc-no-surprise">Nenhuma cobrança é feita ao selecionar o plano. O QR Code é individual, vale por 3 horas e, após a confirmação do Pix pelo Asaas, seu acesso é liberado imediatamente.</p>
-          {oficinaQA && <>
-            <button type="button" disabled={ocupado || Boolean(pendente)} onClick={() => void solicitarAsaasQA()} className="cc-primary-action">
-              {ocupado ? 'Preparando teste QA...' : 'Gerar cobrança de teste QA — R$ 1,00'} <span>→</span>
-            </button>
-            <p className="cc-no-surprise">Recurso temporário e restrito à oficina QA. Cria uma cobrança Pix real de R$ 1,00 no Asaas de produção, sem alterar os preços oficiais. Não pague antes de conferir o QR Code e o recebedor.</p>
-          </>}
         </div>}
 
         {pendente && <div className="cc-payment-flow">
           <div className="cc-section-heading"><div><span>02 / PAGAMENTO EM ANDAMENTO</span><h3>Conclua sua ativação</h3></div><span className="cc-status-pill is-pending">{statusPagamento(pendente.status)}</span></div>
-          {oficinaQA && Number(pendente.valor) === 1 && <p className="cc-feedback cc-warning"><strong>TESTE QA — COBRANÇA REAL DE R$ 1,00.</strong> Esta cobrança foi criada exclusivamente para validar a integração em produção. Confira o recebedor no banco; não pague se o valor ou o recebedor estiver diferente.</p>}
+          {Number(pendente.valor) === 1 && <p className="cc-feedback cc-warning"><strong>ATENÇÃO — COBRANÇA PENDENTE DE R$ 1,00.</strong> Este é um registro antigo de teste. Confira o recebedor e a origem antes de pagar.</p>}
           <div className="cc-steps"><div className="is-done"><b>1</b><span>QR Code gerado</span></div><div className="is-current"><b>2</b><span>Pagamento Pix</span></div><div><b>3</b><span>Confirmação automática</span></div><div><b>4</b><span>Acesso liberado</span></div></div>
           <div className="cc-payment-summary"><div><span>PLANO</span><strong>{nomePlano(pendente.plano)}</strong></div><div><span>VALOR EXATO</span><strong className="cc-highlight">{moeda(Number(pendente.valor))}</strong></div><div><span>SOLICITADO EM</span><strong>{dataHora(pendente.criado_em)}</strong></div></div>
           {pendente.pix_payload ? <div className="cc-pix-card cc-asaas-pix">
