@@ -9,7 +9,7 @@ import { linkWhatsApp, msgOrcamento, msgPronta } from '../lib/whatsapp'
 import { useAuth } from '../hooks/useAuth'
 import { hojeISO, somarDias } from '../lib/lembretes'
 import { urlSite } from '../lib/urlSite'
-import { nomeVeiculo, type TipoVeiculo } from '../lib/veiculos'
+import { aplicavelAoVeiculo, nomeVeiculo, type TipoAtendimento, type TipoVeiculo } from '../lib/veiculos'
 
 type OS = {
   id: string
@@ -27,7 +27,7 @@ type OS = {
   motos: { placa: string; marca: string | null; modelo: string | null; tipo_veiculo: TipoVeiculo } | null
 }
 type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario: number; peca_id: string | null }
-type Cat = { id: string; nome: string; preco: number }
+type Cat = { id: string; nome: string; preco: number; tipo_veiculo: TipoAtendimento }
 type Foto = { id: string; path: string; url: string }
 
 const vazio = { tipo: 'servico' as 'servico' | 'peca', catId: '', descricao: '', qtd: '1', valor: '' }
@@ -106,14 +106,14 @@ export default function OSDetalhe() {
 
   useEffect(() => {
     carregar()
-    supabase.from('servicos_catalogo').select('id, nome, valor_padrao').order('nome').then(({ data, error }) => {
+    supabase.from('servicos_catalogo').select('id, nome, valor_padrao, tipo_veiculo').order('nome').then(({ data, error }) => {
       if (error) setErro((anterior) => anterior || mensagemErro(error))
-      else setServicos((data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: Number(s.valor_padrao) })))
+      else setServicos((data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: Number(s.valor_padrao), tipo_veiculo: s.tipo_veiculo as TipoAtendimento })))
     })
     if (completo) {
-      supabase.from('pecas').select('id, nome, preco_venda').order('nome').then(({ data, error }) => {
+      supabase.from('pecas').select('id, nome, preco_venda, tipo_veiculo').order('nome').then(({ data, error }) => {
         if (error) setErro((anterior) => anterior || mensagemErro(error))
-        else setPecas((data ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco_venda) })))
+        else setPecas((data ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco_venda), tipo_veiculo: p.tipo_veiculo as TipoAtendimento })))
       })
     } else {
       setPecas([])
@@ -277,7 +277,11 @@ export default function OSDetalhe() {
   if (!os) return <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro || 'Atendimento não encontrado.'}</p>
 
   const entregue = os.status === 'entregue'
-  const cat = f.tipo === 'servico' ? servicos : pecas
+  const tipoVeiculoOS = os.motos?.tipo_veiculo
+  const compativeis = (item: Cat) => tipoVeiculoOS ? aplicavelAoVeiculo(item.tipo_veiculo, tipoVeiculoOS) : item.tipo_veiculo === 'ambos'
+  const servicosCompativeis = servicos.filter(compativeis)
+  const pecasCompativeis = pecas.filter(compativeis)
+  const cat = f.tipo === 'servico' ? servicosCompativeis : pecasCompativeis
   const tab = (ativo: boolean) =>
     `flex-1 rounded-lg px-4 py-2 text-center ${ativo ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700'}`
 
@@ -324,12 +328,13 @@ export default function OSDetalhe() {
             {completo && <button type="button" className={tab(f.tipo === 'peca')} onClick={() => setF({ ...vazio, tipo: 'peca' })}>Peça</button>}
           </div>
           <select className={campo} value={f.catId} onChange={(e) => escolherCatalogo(e.target.value)}>
-            <option value="">Digitar livre (fora do catálogo)</option>
+            <option value="">Digitar sem escolher do catálogo</option>
             {cat.map((c) => (
               <option key={c.id} value={c.id}>{c.nome} — {formatarMoeda(c.preco)}</option>
             ))}
           </select>
-          <input className={campo} placeholder="Descrição" required value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
+          {cat.length === 0 && <p className="text-xs text-gray-500">Ainda não há {f.tipo === 'servico' ? 'serviços' : 'peças'} cadastrados para este veículo. Você pode digitar abaixo.</p>}
+          <input className={campo} placeholder="Descreva o que será feito ou usado" required value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm text-gray-600">
               Quantidade
@@ -350,7 +355,7 @@ export default function OSDetalhe() {
       {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
 
       {itens.length === 0 ? (
-        <p className="text-gray-600">Nenhum item ainda. Toque em "+ Item".</p>
+        <p className="text-gray-600">Nenhum item registrado. Use “Adicionar serviço ou peça” para montar este atendimento.</p>
       ) : (
         <ul className="space-y-2">
           {itens.map((i) => (

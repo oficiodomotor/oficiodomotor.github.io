@@ -31,6 +31,16 @@ export function nomeVeiculoPlural(tipo: TipoAtendimento): string {
   return 'veículos'
 }
 
+export function aplicavelAoVeiculo(aplicacao: TipoAtendimento, veiculo: TipoVeiculo): boolean {
+  return aplicacao === 'ambos' || aplicacao === veiculo
+}
+
+export function rotuloAplicacao(tipo: TipoAtendimento): string {
+  if (tipo === 'moto') return 'Só motos'
+  if (tipo === 'carro') return 'Só carros'
+  return 'Motos e carros'
+}
+
 export function nomeVeiculoSingular(tipo: TipoAtendimento): string {
   if (tipo === 'moto') return 'moto'
   if (tipo === 'carro') return 'carro'
