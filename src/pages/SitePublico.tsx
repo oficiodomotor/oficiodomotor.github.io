@@ -12,12 +12,14 @@ const recursos = [
 ]
 
 const duvidas = [
-  ['O sistema serve para oficina de motos e carros?', 'Sim. No cadastro, você escolhe se atende motos, carros ou os dois. O sistema organiza os veículos e os serviços de acordo com essa escolha.'],
-  ['Meu cliente precisa criar uma conta para ver o orçamento?', 'Não. Você envia um link pelo WhatsApp. O cliente abre, confere os itens e o total e pode aprovar ou recusar, sem fazer cadastro.'],
-  ['Preciso instalar no computador?', 'Não. Você acessa pelo navegador, sem instalar nada no computador. Também há aplicativos para Windows e Android.'],
-  ['Posso incluir meus mecânicos?', 'Sim. Convide sua equipe para acessar a oficina com um código. A cobrança é por oficina, não por funcionário.'],
+  ['O sistema serve para oficina de motos e carros?', 'Sim. No cadastro, você escolhe se atende motos, carros ou os dois. Os veículos e o catálogo se adaptam ao tipo de atendimento da oficina.'],
+  ['Meu cliente precisa criar uma conta para ver o orçamento?', 'Não. Você envia o link pelo WhatsApp. O cliente consulta os itens e o total e pode aprovar ou recusar sem criar uma conta.'],
+  ['Posso acessar pelo celular e pelo computador?', 'Sim. O sistema funciona pelo navegador e também conta com aplicativo para Android e versão para computador.'],
+  ['Posso cadastrar funcionários para acessar a oficina?', 'No momento, o acesso está disponível pela conta responsável da oficina. O convite de funcionários está temporariamente indisponível enquanto a função é reconstruída com permissões individuais e mais segurança.'],
   ['Como funciona o teste grátis?', 'Escolha um plano, crie sua conta e confirme seu e-mail. Os sete dias começam no primeiro acesso depois da confirmação. Não pedimos cartão nem pagamento antecipado.'],
-  ['Posso mudar de plano depois?', 'Pode solicitar a mudança pelo suporte, dentro do próprio sistema. A equipe orienta você sobre os recursos e as condições.'],
+  ['O que muda entre os planos?', 'O Básico reúne clientes, veículos, ordens de serviço, orçamentos e catálogo. O Completo inclui também controle de peças e estoque, lembretes e financeiro.'],
+  ['Posso mudar de plano depois?', 'Sim. Você pode solicitar a mudança pelo suporte, dentro do próprio sistema. A equipe orienta sobre os recursos e as condições.'],
+  ['Quais são os preços dos planos?', 'A mensalidade é por oficina: R$ 49,90 no Básico e R$ 79,90 no Completo.'],
 ]
 
 const navegacao = [
@@ -57,7 +59,7 @@ export default function SitePublico() {
 
       <main>
         <section id="inicio" className="sp-hero">
-          <img className="sp-hero-photo" src="/img/moto-cafe.jpg" alt="Motocicleta clássica em uma garagem, sob iluminação dramática" fetchPriority="high" />
+          <img className="sp-hero-photo" src="/img/oficina-motos-carros.svg" alt="Oficina moderna com um carro e uma motocicleta" fetchPriority="high" />
           <div className="sp-hero-shade" />
           <div className="sp-hero-grain" aria-hidden="true" />
           <div className="sp-hero-content">
@@ -97,7 +99,7 @@ export default function SitePublico() {
           <div className="sp-section-kicker"><span>01</span> INFORMAÇÃO NO LUGAR CERTO</div>
           <div className="sp-intro-grid">
             <h2>Saiba o que está acontecendo.<br /><em>Sem perder tempo procurando.</em></h2>
-            <div className="sp-intro-copy"><p>Na correria da oficina, uma informação perdida pode atrasar o serviço. Por isso, clientes, veículos, orçamentos e serviços ficam reunidos em um só lugar.</p><p>Consulte o histórico, veja o que já foi combinado e acompanhe o que falta fazer. Você e sua equipe trabalham com a mesma informação.</p><a className="sp-text-link" href="#como-funciona">Entenda o passo a passo <Seta /></a></div>
+            <div className="sp-intro-copy"><p>Na correria da oficina, uma informação perdida pode atrasar o serviço. Por isso, clientes, veículos, orçamentos e serviços ficam reunidos em um só lugar.</p><p>Consulte o histórico, veja o que já foi combinado e acompanhe o que falta fazer. As informações ficam reunidas para facilitar o acompanhamento.</p><a className="sp-text-link" href="#como-funciona">Entenda o passo a passo <Seta /></a></div>
           </div>
         </section>
 
@@ -113,7 +115,7 @@ export default function SitePublico() {
         </section>
 
         <section className="sp-editorial">
-          <div className="sp-editorial-photo"><img src="/img/oficina-noite.jpg" alt="Mecânico trabalhando na manutenção de uma motocicleta em uma oficina" loading="lazy" /><span className="sp-photo-caption">A ROTINA REAL DA OFICINA, COM MAIS CONTROLE.</span></div>
+          <div className="sp-editorial-photo"><img src="/img/oficina-equipe.svg" alt="Profissional trabalhando em uma bancada de oficina, com carro e moto ao fundo" loading="lazy" /><span className="sp-photo-caption">A ROTINA REAL DA OFICINA, COM MAIS CONTROLE.</span></div>
           <div className="sp-editorial-copy"><div className="sp-section-kicker"><span>03</span> MENOS PAPELADA NO DIA A DIA</div><h2>Mais clareza para tocar a oficina.<br /><em>Menos tempo procurando informação.</em></h2><p>Encontre os dados do cliente, o histórico do veículo e o que foi combinado para cada serviço. Tudo fica registrado para você não depender de papéis, cadernos ou conversas antigas.</p><div className="sp-proof-list"><div><b>01</b><span>O histórico de cada cliente e veículo</span></div><div><b>02</b><span>Cada serviço no seu lugar</span></div><div><b>03</b><span>Orçamentos para enviar pelo WhatsApp</span></div></div></div>
         </section>
 
@@ -133,18 +135,18 @@ export default function SitePublico() {
           <div className="sp-feature-bottom"><span>TUDO JUNTO, SEM COMPLICAÇÃO.</span><a href="#planos">Compare os planos <Seta /></a></div>
         </section>
 
-        <section className="sp-photo-break" aria-label="Oficina e motocicleta">
-          <img src="/img/bancada.jpg" alt="Profissional preparando uma motocicleta em uma oficina" loading="lazy" />
+        <section className="sp-photo-break" aria-label="Oficina com carro e motocicleta">
+          <img src="/img/oficina-motos-carros.svg" alt="Carro e motocicleta em uma oficina organizada" loading="lazy" />
           <div className="sp-photo-break-overlay" />
           <div className="sp-photo-break-copy"><span>OFÍCIO DO MOTOR / FILOSOFIA</span><p>O trabalho é artesanal.<br /><em>A organização pode ser extraordinária.</em></p></div>
         </section>
 
         <section id="planos" className="sp-pricing">
           <div className="sp-section-kicker"><span>05</span> PLANOS SIMPLES, SEM SURPRESA</div>
-          <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. O valor é por oficina, sem cobrança por funcionário.</p></div>
+          <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. Os planos têm mensalidade fixa por oficina.</p></div>
           <div className="sp-plan-grid">
-            <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e serviços.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li><li>Acesso para equipe incluído</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
-            <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para acompanhar também o estoque, os lembretes e o financeiro.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Fotos nas ordens de serviço</li><li>Acesso para equipe incluído</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
+            <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e serviços.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
+            <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para acompanhar também o estoque, os lembretes e o financeiro.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
           </div>
           <p className="sp-pricing-note">Use o plano escolhido por sete dias, sem cartão e sem pagamento antecipado. O teste começa depois que você confirma o e-mail e faz o primeiro acesso. Ao final, você decide se quer continuar com a assinatura mensal.</p>
           <div className="sp-start-panel"><div><span>COMECE SEM COMPROMISSO</span><h3>Conheça o sistema por 7 dias.</h3><p>Escolha um plano e use os recursos na rotina da sua oficina. Não pedimos cartão nem pagamento antecipado.</p></div><Link to="/cadastro" className="sp-button sp-button-primary">Criar minha conta <Seta /></Link></div>
@@ -157,7 +159,7 @@ export default function SitePublico() {
 
 
         <section className="sp-final">
-          <img src="/img/moto-cafe.jpg" alt="" loading="lazy" />
+          <img src="/img/oficina-motos-carros.svg" alt="" loading="lazy" />
           <div className="sp-final-overlay" />
           <div className="sp-final-content"><div className="sp-section-kicker"><span>07</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide dos serviços.<br /><em>Deixe o controle com o sistema.</em></h2><p>Experimente por sete dias, sem cartão e sem pagamento antecipado. Veja como o sistema funciona na rotina da sua oficina.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
         </section>
