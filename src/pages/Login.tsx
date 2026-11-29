@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Turnstile } from '@marsidev/react-turnstile'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
+import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
 import { URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
 
@@ -67,12 +68,22 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           setErro('Conclua a verificação de segurança antes de entrar.')
           return
         }
-        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: senha, options: { captchaToken } })
+        const credencial = email.includes('@')
+          ? email.trim()
+          : (() => {
+              const usuario = normalizarUsuarioFuncionario(email)
+              return usuario ? emailInternoFuncionario(usuario) : ''
+            })()
+        if (!credencial) {
+          setErro('Informe um usuário válido (3 a 24 caracteres) ou o e-mail do responsável.')
+          return
+        }
+        const { error } = await supabase.auth.signInWithPassword({ email: credencial, password: senha, options: { captchaToken } })
         setCaptchaToken('')
         if (error) {
           if (error.code === 'email_not_confirmed') setErro('Este e-mail ainda não foi confirmado. Confira sua caixa de entrada.')
           else if (error.code === 'too_many_requests') setErro('Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.')
-          else if (error.code === 'invalid_credentials') setErro('O Supabase não reconheceu esse e-mail e essa senha. Confira se digitou a senha nova corretamente, respeitando maiúsculas, minúsculas e caracteres especiais.')
+          else if (error.code === 'invalid_credentials') setErro('Usuário/e-mail ou senha incorretos. Confira os dados e tente novamente.')
           else setErro(`Não foi possível entrar: ${error.message}${error.code ? ` (${error.code})` : ''}`)
         }
       }
@@ -102,9 +113,18 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
             </p>
           )}
 
-
           {modo !== 'redefinir' && (
-            <input className={campo} type="email" autoComplete="username" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input
+              className={campo}
+              type={modo === 'recuperar' ? 'email' : 'text'}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              placeholder={modo === 'recuperar' ? 'E-mail do responsável' : 'E-mail ou usuário'}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
           )}
           {modo === 'entrar' && (
             <input className={campo} type="password" autoComplete="current-password" placeholder="Senha (mín. 6 caracteres)" minLength={6} value={senha} onChange={(e) => setSenha(e.target.value)} required />
@@ -169,8 +189,11 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
 
           {modo === 'entrar' && (
             <>
+              <p className="rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">
+                Funcionário: entre com seu usuário e o código fornecido pelo dono da oficina. Se esqueceu, peça ao responsável para gerar um novo código de acesso.
+              </p>
               <button type="button" onClick={() => { setModo('recuperar'); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
-                Esqueci minha senha
+                Esqueci minha senha (responsável)
               </button>
               <a href="https://wa.me/5579998424306?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
             </>

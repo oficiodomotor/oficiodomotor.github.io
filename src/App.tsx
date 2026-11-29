@@ -25,6 +25,7 @@ const RecursoPlano = lazy(() => import('./components/RecursoPlano'))
 const SitePublico = lazy(() => import('./pages/SitePublico'))
 const Contratacao = lazy(() => import('./pages/Contratacao'))
 const CadastroOficina = lazy(() => import('./pages/CadastroOficina'))
+const PrimeiroAcessoFuncionario = lazy(() => import('./pages/PrimeiroAcessoFuncionario'))
 
 function Rotas() {
   const { session, perfil, carregando, recuperacao, recarregarPerfil } = useAuth()
@@ -143,6 +144,8 @@ function Rotas() {
       </main>
     )
   }
+
+  if (funcionario && perfil.precisa_trocar_senha) return <PrimeiroAcessoFuncionario />
 
   return (
     <Routes>
