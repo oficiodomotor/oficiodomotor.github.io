@@ -324,7 +324,7 @@ export default function Configuracoes() {
               <p className="mt-1 font-semibold text-gray-900">{codigoAcesso.nome}</p>
               <p className="text-sm text-gray-700">Usuário: <strong>{codigoAcesso.usuario_login}</strong></p>
             </div>
-            <div className="rounded-lg border border-amber-300 bg-white px-3 py-3 font-mono text-lg font-bold tracking-widest text-gray-900 select-all">
+            <div className="rounded-lg border border-amber-300 bg-white px-3 py-3 font-mono text-lg font-bold tracking-widest select-all" style={{ color: '#111827' }}>
               {codigoAcesso.codigo}
             </div>
             <p className="text-xs leading-relaxed text-gray-700">Esse código é exibido apenas agora. Copie e entregue por um canal seguro. Depois do primeiro login, ele precisará criar uma senha pessoal.</p>
