@@ -338,7 +338,11 @@ export default function OSDetalhe() {
           <h1 className="text-2xl font-bold text-gray-800">Atendimento #{os.numero}</h1>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${COR[os.status]}`}>{ROTULO[os.status]}</span>
         </div>
-        <Link to={`/clientes/${os.cliente_id}`} className="block font-semibold text-gray-800 underline">{os.clientes?.nome}</Link>
+        {funcionario ? (
+          <span className="block font-semibold text-gray-800">{os.clientes?.nome}</span>
+        ) : (
+          <Link to={`/clientes/${os.cliente_id}`} className="block font-semibold text-gray-800 underline">{os.clientes?.nome}</Link>
+        )}
         <div className="text-sm text-gray-600">
           {formatarTelefone(os.clientes?.telefone) || 'Sem telefone'} ·{' '}
           {os.motos ? `${nomeVeiculo(os.motos.tipo_veiculo)} · ${formatarPlaca(os.motos.placa)} ${[os.motos.marca, os.motos.modelo].filter(Boolean).join(' ')}` : ''}
@@ -351,7 +355,7 @@ export default function OSDetalhe() {
         <label className="block pt-1 text-sm text-gray-600">
           Em que etapa está o serviço?
           <select className={campo} value={os.status} disabled={entregue} onChange={(e) => mudarStatus(e.target.value as StatusOS)}>
-            {STATUS.map((s) => (
+            {STATUS.filter((s) => !funcionario || s !== 'aprovado' || s === os.status).map((s) => (
               <option key={s} value={s}>{ROTULO[s]}</option>
             ))}
           </select>
