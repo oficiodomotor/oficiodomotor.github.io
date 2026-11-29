@@ -53,13 +53,15 @@ begin
 
   -- Defesa em profundidade: a referência validada pelo webhook também é
   -- conferida dentro da mesma transação que ativa a assinatura.
+  if p_external_reference is distinct from v_pag.id::text then
+    raise exception 'Referência externa não corresponde à cobrança local';
+  end if;
   if v_pag.asaas_pix_qrcode_id is not null then
     if p_asaas_pix_qrcode_id is distinct from v_pag.asaas_pix_qrcode_id then
       raise exception 'Referência do QR Code não corresponde à cobrança local';
     end if;
-  elsif p_asaas_pix_qrcode_id is not null
-     or p_external_reference is distinct from v_pag.id::text then
-    raise exception 'Referência PIX não corresponde à cobrança local';
+  elsif p_asaas_pix_qrcode_id is not null then
+    raise exception 'QR Code inesperado para cobrança dinâmica';
   end if;
 
   select pagamento_id into v_evento_pagamento
