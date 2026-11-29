@@ -42,9 +42,14 @@ const Ctx = createContext<AuthCtx>({
 })
 
 export let erroCriacao = ''
+export const ERRO_CONTA_JA_VINCULADA = 'CONTA_JA_VINCULADA'
 
 function mensagemAmigavelCadastro(mensagem: string): string {
   const normalizada = mensagem.toLocaleLowerCase('pt-BR')
+  // A mensagem do banco pode chegar com acentuação corrompida; os termos-chave abaixo são ASCII.
+  if (normalizada.includes('conta') && normalizada.includes('vincul') && normalizada.includes('oficina')) {
+    return ERRO_CONTA_JA_VINCULADA
+  }
   if (normalizada.includes('utilizou o teste')) {
     return 'Este e-mail ou telefone já foi usado para iniciar um teste grátis. Cada e-mail e número de telefone pode participar de um único teste. Se você acredita que houve um engano ou deseja contratar um plano, fale com nossa equipe.'
   }
