@@ -24,7 +24,9 @@ Deno.serve(async(req:Request)=>{
     if(received.length===0){skipped++;continue;}
     if(received.length!==1){failures.push(local.id+": multiple received payments for one QR");continue;}
     const payment=received[0];
-    if(Math.abs(Number(payment.value)-Number(local.valor))>0.01){failures.push(local.id+": received amount mismatch");continue;}
+    const receivedAmount=Number(payment.value);
+    if(!Number.isFinite(receivedAmount)||receivedAmount<=0||Math.abs(receivedAmount-Number(local.valor))>0.01){failures.push(local.id+": received amount mismatch");continue;}
+    if(payment.externalReference!==local.id){failures.push(local.id+": external reference mismatch");continue;}
     if(local.asaas_payment_id&&local.asaas_payment_id!==payment.id){failures.push(local.id+": Asaas payment ID conflict");continue;}
     if(!local.asaas_payment_id){
      const {data:linked,error:linkError}=await admin.from("pagamentos_assinatura").update({asaas_payment_id:payment.id,asaas_status:"RECEIVED"}).eq("id",local.id).is("asaas_payment_id",null).select("id").maybeSingle();
@@ -38,16 +40,16 @@ Deno.serve(async(req:Request)=>{
      const {error:statusError}=await admin.from("pagamentos_assinatura").update({asaas_status:"RECEIVED"}).eq("id",local.id).eq("asaas_payment_id",payment.id);
      if(statusError) throw new Error("Could not update Asaas status");
     }
-    if(local.status==="expirado"||local.status==="cancelado"){
-     const {data:reopened,error:reopenError}=await admin.from("pagamentos_assinatura").update({status:"aguardando_pagamento"}).eq("id",local.id).in("status",["expirado","cancelado"]).select("id").maybeSingle();
-     if(reopenError) throw new Error("Could not reopen verified payment");
-     if(!reopened){
-      const {data:latest}=await admin.from("pagamentos_assinatura").select("status").eq("id",local.id).maybeSingle();
-      if(latest?.status==="confirmado"){skipped++;continue;}
-      if(latest?.status!=="aguardando_pagamento") throw new Error("Payment state changed during reconciliation");
-     }
-    }
-    const {error:confirmError}=await admin.rpc("asaas_confirmar_pagamento",{p_evento_id:"RECONCILE_"+local.id,p_evento_tipo:"PAYMENT_RECEIVED_RECONCILIATION",p_asaas_payment_id:payment.id,p_valor:Number(payment.value)});
+    // The RPC confirms awaiting, expired and cancelled payments atomically
+    // after validating the QR, external reference, amount and Asaas payment ID.
+    const {error:confirmError}=await admin.rpc("asaas_confirmar_pagamento",{
+     p_evento_id:"RECONCILE_"+local.id,
+     p_evento_tipo:"PAYMENT_RECEIVED_RECONCILIATION",
+     p_asaas_payment_id:payment.id,
+     p_valor:receivedAmount,
+     p_asaas_pix_qrcode_id:local.asaas_pix_qrcode_id,
+     p_external_reference:payment.externalReference
+    });
     if(confirmError) throw new Error("Subscription confirmation RPC failed");
     confirmed++;
    }catch(error){failures.push(local.id+": "+(error instanceof Error?error.message:"unknown error"));}
