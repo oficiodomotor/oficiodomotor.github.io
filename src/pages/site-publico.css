@@ -933,3 +933,18 @@
   transform: none !important;
   will-change: auto !important;
 }
+
+
+/* Na página pública, remove também os efeitos globais de película e entrada. */
+body:has(.site-publico)::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+
+.site-publico main {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+}
