@@ -17,9 +17,9 @@ import { dataBR, somarDias, TIPOS } from '../src/lib/lembretes'
 describe('mensagens de erro do banco', () => {
   it('distingue conflito de código de peça, placa e outros registros', () => {
     expect(mensagemErro({ code: '23505', message: 'duplicate key codigo' })).toBe('Já existe uma peça com esse código.')
-    expect(mensagemErro({ code: '23505', message: 'duplicate key placa' })).toBe('Já existe uma moto com essa placa.')
+    expect(mensagemErro({ code: '23505', message: 'duplicate key placa' })).toBe('Já existe um veículo com essa placa.')
     expect(mensagemErro({ code: '23505', message: 'duplicate key nome' })).toBe('Este registro já existe. Confira os dados e tente novamente.')
-    expect(mensagemErro({ code: '23503', message: 'foreign key' })).toBe('foreign key')
+    expect(mensagemErro({ code: '23503', message: 'foreign key' })).toBe('Não foi possível concluir porque este cadastro está ligado a outro registro.')
   })
 })
 
@@ -85,6 +85,13 @@ describe('orçamento e comunicação por WhatsApp', () => {
     expect(texto).toContain('Honda CG 160')
     expect(texto).toContain('ABC1D23')
     expect(texto).toContain('https://exemplo.com/orcamento/abc')
+  })
+
+  it('monta mensagens naturais para oficinas que atendem carros', () => {
+    const carro = { cliente: 'Ana Paula', marca: 'Fiat', modelo: 'Argo', placa: 'DEF4G56', tipoVeiculo: 'carro' as const }
+    expect(msgOrcamento(carro, 'https://exemplo.com/orcamento/carro')).toContain('do seu Fiat Argo')
+    expect(msgPronta(carro, 220).toLowerCase()).toContain('seu fiat argo')
+    expect(msgLembrete(carro, 'revisão').toLowerCase()).toContain('do seu fiat argo')
   })
 
   it('monta mensagens de entrega e lembrete com modelos personalizados', () => {

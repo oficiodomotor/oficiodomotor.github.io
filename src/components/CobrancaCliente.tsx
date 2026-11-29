@@ -152,7 +152,7 @@ export default function CobrancaCliente() {
                 {completo && <span className="cc-recommended">MAIS RECURSOS</span>}
                 <span className="cc-plan-name">{nomePlano(p.plano)}</span><span className="cc-plan-price">{moeda(Number(p.preco))}<small>/mês</small></span>
                 <span className="cc-plan-description">{completo ? 'Gestão completa da rotina e do financeiro da oficina.' : 'Organização essencial dos clientes e serviços.'}</span>
-                <span className="cc-plan-features">{completo ? '✓ Estoque  ✓ Lembretes  ✓ Financeiro' : '✓ Clientes  ✓ Motocicletas  ✓ Ordens de serviço'}</span>
+                <span className="cc-plan-features">{completo ? '✓ Estoque  ✓ Lembretes  ✓ Financeiro' : '✓ Clientes  ✓ Veículos  ✓ Serviços'}</span>
                 <span className="cc-plan-choice">{selecionado ? '✓ Plano selecionado' : 'Selecionar este plano'}</span>
               </button>
             })}

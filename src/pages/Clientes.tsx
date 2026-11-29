@@ -2,44 +2,50 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarPlaca, formatarTelefone, mensagemErro, normalizarPlaca, validarAnoFabricacao, validarPlaca } from '../lib/formatos'
+import { useAuth } from '../hooks/useAuth'
+import { nomeVeiculo, tiposPermitidos, tipoInicial, type TipoVeiculo } from '../lib/veiculos'
 
-type Moto = { id: string; placa: string; marca: string | null; modelo: string | null }
-type Cliente = { id: string; nome: string; telefone: string | null; motos: Moto[] }
+type Veiculo = { id: string; placa: string; marca: string | null; modelo: string | null; tipo_veiculo: TipoVeiculo }
+type Cliente = { id: string; nome: string; telefone: string | null; motos: Veiculo[] }
 
 export const campo = 'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base'
 export const botao = 'rounded-lg bg-orange-500 px-5 py-3 font-semibold text-white disabled:opacity-50'
 
 export default function Clientes() {
   const nav = useNavigate()
+  const { perfil } = useAuth()
+  const tipoAtendimento = perfil?.oficina.tipo_atendimento ?? 'moto'
+  const permitidos = tiposPermitidos(tipoAtendimento)
   const [lista, setLista] = useState<Cliente[]>([])
   const [busca, setBusca] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [novo, setNovo] = useState(false)
   const [salvando, setSalvando] = useState(false)
-  const [f, setF] = useState({ nome: '', telefone: '', placa: '', marca: '', modelo: '', ano: '' })
+  const [f, setF] = useState({
+    nome: '', telefone: '', placa: '', marca: '', modelo: '', ano: '',
+    tipoVeiculo: tipoInicial(tipoAtendimento) as TipoVeiculo | '',
+  })
 
   async function carregar() {
     const { data, error } = await supabase
       .from('clientes')
-      .select('id, nome, telefone, motos!motos_cliente_id_fkey(id, placa, marca, modelo)')
+      .select('id, nome, telefone, motos!motos_cliente_id_fkey(id, placa, marca, modelo, tipo_veiculo)')
       .order('nome')
-    if (error) setErro(error.message)
+    if (error) setErro('Não foi possível carregar os clientes. Tente novamente.')
     else setLista((data ?? []) as Cliente[])
     setCarregando(false)
   }
-  useEffect(() => {
-    carregar()
-  }, [])
+  useEffect(() => { void carregar() }, [])
+  useEffect(() => { setF((anterior) => ({ ...anterior, tipoVeiculo: tipoInicial(tipoAtendimento) as TipoVeiculo | '' })) }, [tipoAtendimento])
 
   const filtrada = useMemo(() => {
     const q = busca.trim().toLowerCase()
     const qp = normalizarPlaca(busca).toLowerCase()
     if (!q) return lista
-    return lista.filter(
-      (c) =>
-        c.nome.toLowerCase().includes(q) ||
-        (qp && c.motos.some((m) => m.placa.toLowerCase().includes(qp))),
+    return lista.filter((c) =>
+      c.nome.toLowerCase().includes(q) ||
+      (qp && c.motos.some((v) => v.placa.toLowerCase().includes(qp))),
     )
   }, [lista, busca])
 
@@ -49,7 +55,16 @@ export default function Clientes() {
     setSalvando(true)
     if (f.placa.trim() && !validarPlaca(f.placa)) {
       setSalvando(false)
-      return setErro('Informe uma placa válida (ABC1234 ou ABC1D23).')
+      return setErro('Confira a placa. Exemplo: ABC1D23.')
+    }
+    const tipoVeiculo = (f.tipoVeiculo || tipoInicial(tipoAtendimento)) as TipoVeiculo
+    if (f.placa.trim() && !tipoVeiculo) {
+      setSalvando(false)
+      return setErro('Escolha se é moto ou carro.')
+    }
+    if (f.placa.trim() && !permitidos.includes(tipoVeiculo)) {
+      setSalvando(false)
+      return setErro('Esse tipo de veículo não está habilitado para sua oficina.')
     }
     const ano = f.ano.trim() ? Number(f.ano) : null
     const erroAno = validarAnoFabricacao(ano)
@@ -63,7 +78,7 @@ export default function Clientes() {
       .select('id')
       .single()
     if (error || !cli) {
-      setErro(error ? mensagemErro(error) : 'Erro ao salvar')
+      setErro(error ? mensagemErro(error) : 'Não foi possível salvar o cliente.')
       setSalvando(false)
       return
     }
@@ -74,9 +89,10 @@ export default function Clientes() {
         marca: f.marca.trim() || null,
         modelo: f.modelo.trim() || null,
         ano,
+        tipo_veiculo: tipoVeiculo,
       })
       if (e2) {
-        setErro('Cliente salvo, mas a moto não: ' + mensagemErro(e2))
+        setErro('O cliente foi salvo, mas não conseguimos salvar o veículo. Você pode adicioná-lo depois.')
         setSalvando(false)
         carregar()
         return
@@ -90,52 +106,68 @@ export default function Clientes() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Clientes e motos</h1>
+        <h1 className="text-2xl font-bold text-gray-800">Clientes</h1>
         <button className={botao} onClick={() => setNovo(!novo)}>
-          {novo ? 'Cancelar' : '+ Novo'}
+          {novo ? 'Cancelar' : '+ Novo cliente'}
         </button>
       </div>
 
       {novo && (
         <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
+          <h2 className="font-semibold text-gray-800">Dados do cliente</h2>
           <input className={campo} placeholder="Nome do cliente" required value={f.nome} onChange={set('nome')} />
-          <input className={campo} placeholder="Telefone com DDD" inputMode="tel" value={f.telefone} onChange={set('telefone')} />
-          <p className="text-sm text-gray-500">Moto (opcional, dá para adicionar depois)</p>
-          <input className={campo} placeholder="Placa" value={f.placa} onChange={set('placa')} />
-          <div className="grid grid-cols-2 gap-3">
-            <input className={campo} placeholder="Marca" value={f.marca} onChange={set('marca')} />
-            <input className={campo} placeholder="Modelo" value={f.modelo} onChange={set('modelo')} />
+          <input className={campo} placeholder="Telefone ou WhatsApp com DDD" inputMode="tel" value={f.telefone} onChange={set('telefone')} />
+          <div className="border-t pt-3">
+            <h3 className="font-semibold text-gray-800">Veículo (opcional)</h3>
+            <p className="mb-2 text-sm text-gray-500">Pode cadastrar agora ou deixar para depois.</p>
+            {tipoAtendimento === 'ambos' && (
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Este veículo é:
+                <select className={campo} value={f.tipoVeiculo} onChange={set('tipoVeiculo')} required={!!f.placa.trim()}>
+                  <option value="">Escolha: moto ou carro</option>
+                  <option value="moto">Moto</option>
+                  <option value="carro">Carro</option>
+                </select>
+              </label>
+            )}
+            <input className={campo} placeholder="Placa (se quiser cadastrar)" value={f.placa} onChange={set('placa')} />
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <input className={campo} placeholder="Marca" value={f.marca} onChange={set('marca')} />
+              <input className={campo} placeholder="Modelo" value={f.modelo} onChange={set('modelo')} />
+            </div>
+            <input className={campo + ' mt-3'} placeholder="Ano (opcional)" inputMode="numeric" value={f.ano} onChange={set('ano')} />
           </div>
-          <input className={campo} placeholder="Ano" inputMode="numeric" value={f.ano} onChange={set('ano')} />
           <button className={botao + ' w-full'} disabled={salvando}>
-            {salvando ? 'Salvando...' : 'Salvar'}
+            {salvando ? 'Salvando...' : 'Salvar cliente'}
           </button>
         </form>
       )}
 
-      {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
+      {erro && <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
 
-      <input
-        className={campo}
-        placeholder="Buscar por nome ou placa"
-        value={busca}
-        onChange={(e) => setBusca(e.target.value)}
-      />
+      <input className={campo} placeholder="Buscar cliente pelo nome ou veículo pela placa" value={busca} onChange={(e) => setBusca(e.target.value)} />
 
       {carregando ? (
-        <p className="text-gray-600">Carregando...</p>
+        <p className="text-gray-600">Carregando clientes...</p>
       ) : filtrada.length === 0 ? (
-        <p className="text-gray-600">{lista.length === 0 ? 'Nenhum cliente ainda. Toque em "+ Novo".' : 'Nada encontrado.'}</p>
+        <div className="rounded-xl bg-white p-5 text-center shadow">
+          <p className="font-medium text-gray-800">{lista.length === 0 ? 'Ainda não há clientes cadastrados.' : 'Não encontramos esse cliente.'}</p>
+          <p className="mt-1 text-sm text-gray-500">{lista.length === 0 ? 'Toque em “Novo cliente” para começar.' : 'Confira o nome ou a placa e tente novamente.'}</p>
+        </div>
       ) : (
         <ul className="space-y-2">
           {filtrada.map((c) => (
             <li key={c.id}>
               <Link to={`/clientes/${c.id}`} className="block rounded-xl bg-white p-4 shadow active:bg-gray-50">
                 <div className="font-semibold text-gray-800">{c.nome}</div>
-                <div className="text-sm text-gray-500">{formatarTelefone(c.telefone) || 'Sem telefone'}</div>
+                <div className="text-sm text-gray-500">{formatarTelefone(c.telefone) || 'Telefone não informado'}</div>
                 {c.motos.length > 0 && (
-                  <div className="mt-1 text-sm text-gray-700">
-                    {c.motos.map((m) => `${formatarPlaca(m.placa)}${m.modelo ? ' · ' + m.modelo : ''}`).join('  |  ')}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {c.motos.map((v) => (
+                      <span key={v.id} className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700">
+                        {nomeVeiculo(v.tipo_veiculo)} · {formatarPlaca(v.placa)}{v.modelo ? ' · ' + v.modelo : ''}
+                      </span>
+                    ))}
                   </div>
                 )}
               </Link>

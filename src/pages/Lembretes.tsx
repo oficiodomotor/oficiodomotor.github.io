@@ -5,6 +5,7 @@ import { botao, campo } from './Clientes'
 import { linkWhatsApp, msgLembrete } from '../lib/whatsapp'
 import { useAuth } from '../hooks/useAuth'
 import { TIPOS, TIPO_ROTULO, TIPO_TEXTO, dataBR, hojeISO, somarDias, type TipoLembrete } from '../lib/lembretes'
+import { nomeVeiculo, type TipoVeiculo } from '../lib/veiculos'
 
 type Lembrete = {
   id: string
@@ -13,12 +14,13 @@ type Lembrete = {
   km_previsto: number | null
   motos: {
     placa: string
+    tipo_veiculo: TipoVeiculo
     marca: string | null
     modelo: string | null
     clientes: { nome: string; telefone: string | null } | null
   } | null
 }
-type MotoOpc = { id: string; placa: string; modelo: string | null; clientes: { nome: string } | null }
+type MotoOpc = { id: string; placa: string; modelo: string | null; tipo_veiculo: TipoVeiculo; clientes: { nome: string } | null }
 
 const vazio = { motoId: '', tipo: 'oleo' as TipoLembrete, data: '', km: '' }
 
@@ -36,7 +38,7 @@ export default function Lembretes() {
   const carregar = useCallback(async () => {
     const { data, error } = await supabase
       .from('lembretes')
-      .select('id, tipo, data_prevista, km_previsto, motos!lembretes_moto_id_fkey(placa, marca, modelo, clientes!motos_cliente_id_fkey(nome, telefone))')
+      .select('id, tipo, data_prevista, km_previsto, motos!lembretes_moto_id_fkey(placa, marca, modelo, tipo_veiculo, clientes!motos_cliente_id_fkey(nome, telefone))')
       .eq('enviado', false)
       .order('data_prevista', { ascending: true, nullsFirst: false })
     if (error) setErro(error.message)
@@ -52,14 +54,14 @@ export default function Lembretes() {
     setAberto(true)
     if (motos.length === 0) {
       try {
-        const { data, error } = await supabase.from('motos').select('id, placa, modelo, clientes!motos_cliente_id_fkey(nome)').order('placa')
+        const { data, error } = await supabase.from('motos').select('id, placa, modelo, tipo_veiculo, clientes!motos_cliente_id_fkey(nome)').order('placa')
         if (error) {
           setErro(mensagemErro(error))
           return
         }
         setMotos((data ?? []) as unknown as MotoOpc[])
       } catch {
-        setErro('Não foi possível carregar as motos. Verifique sua conexão e tente novamente.')
+        setErro('Não foi possível carregar os veículos. Confira sua conexão e tente novamente.')
       }
     }
   }
@@ -68,7 +70,7 @@ export default function Lembretes() {
     e.preventDefault()
     setErro('')
     const km = f.km.trim() ? Math.trunc(lerNumero(f.km)) : null
-    if (!f.motoId) return setErro('Escolha a moto.')
+    if (!f.motoId) return setErro('Escolha o veículo.')
     if (!f.data && km === null) return setErro('Informe a data ou a quilometragem.')
     setSalvando(true)
     const { error } = await supabase
@@ -85,7 +87,7 @@ export default function Lembretes() {
     const m = l.motos
     const link = linkWhatsApp(
       m?.clientes?.telefone,
-      msgLembrete({ cliente: m?.clientes?.nome ?? '', marca: m?.marca, modelo: m?.modelo, placa: m?.placa ?? '' }, TIPO_TEXTO[l.tipo], perfil?.oficina.msg_lembrete),
+      msgLembrete({ cliente: m?.clientes?.nome ?? '', marca: m?.marca, modelo: m?.modelo, placa: m?.placa ?? '', tipoVeiculo: m?.tipo_veiculo }, TIPO_TEXTO[l.tipo], perfil?.oficina.msg_lembrete),
     )
     if (!link) return setErro('O cliente não tem um telefone válido com DDD. Corrija no cadastro do cliente.')
     setErro('')
@@ -108,9 +110,9 @@ export default function Lembretes() {
   const hoje = hojeISO()
   const limite = somarDias(hoje, 30)
   const grupos: { titulo: string; itens: Lembrete[] }[] = [
-    { titulo: 'Atrasados', itens: lista.filter((l) => l.data_prevista && l.data_prevista < hoje) },
+    { titulo: 'Já passou da data', itens: lista.filter((l) => l.data_prevista && l.data_prevista < hoje) },
     { titulo: 'Próximos 30 dias', itens: lista.filter((l) => l.data_prevista && l.data_prevista >= hoje && l.data_prevista <= limite) },
-    { titulo: 'Só por quilometragem', itens: lista.filter((l) => !l.data_prevista) },
+    { titulo: 'Quando atingir a quilometragem', itens: lista.filter((l) => !l.data_prevista) },
   ]
   const adiante = lista.filter((l) => l.data_prevista && l.data_prevista > limite)
   if (verTodos) grupos.push({ titulo: 'Mais adiante', itens: adiante })
@@ -119,17 +121,17 @@ export default function Lembretes() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Lembretes</h1>
-        <button className={botao} onClick={aberto ? () => setAberto(false) : abrirForm}>{aberto ? 'Cancelar' : '+ Lembrete'}</button>
+        <h1 className="text-2xl font-bold text-gray-800">Hora de chamar o cliente</h1>
+        <button className={botao} onClick={aberto ? () => setAberto(false) : abrirForm}>{aberto ? 'Cancelar' : '+ Novo retorno'}</button>
       </div>
 
       {aberto && (
         <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
           <select className={campo} required value={f.motoId} onChange={(e) => setF({ ...f, motoId: e.target.value })}>
-            <option value="">Escolha a moto</option>
+            <option value="">De qual veículo vamos lembrar?</option>
             {motos.map((m) => (
               <option key={m.id} value={m.id}>
-                {formatarPlaca(m.placa)} {m.modelo ?? ''} — {m.clientes?.nome ?? ''}
+                {nomeVeiculo(m.tipo_veiculo)} · {formatarPlaca(m.placa)} {m.modelo ?? ''} — {m.clientes?.nome ?? ''}
               </option>
             ))}
           </select>
@@ -163,7 +165,7 @@ export default function Lembretes() {
             (g) =>
               g.itens.length > 0 && (
                 <section key={g.titulo} className="space-y-2">
-                  <h2 className={`font-bold ${g.titulo === 'Atrasados' ? 'text-red-700' : 'text-gray-800'}`}>{g.titulo}</h2>
+                  <h2 className={`font-bold ${g.titulo === 'Já passou da data' ? 'text-red-700' : 'text-gray-800'}`}>{g.titulo}</h2>
                   <ul className="space-y-2">
                     {g.itens.map((l) => (
                       <li key={l.id} className="space-y-2 rounded-xl bg-white p-4 shadow">
@@ -172,7 +174,7 @@ export default function Lembretes() {
                             <div className="font-semibold text-gray-800">{TIPO_ROTULO[l.tipo]}</div>
                             <div className="text-gray-700">{l.motos?.clientes?.nome}</div>
                             <div className="text-sm text-gray-500">
-                              {l.motos ? `${formatarPlaca(l.motos.placa)} ${[l.motos.marca, l.motos.modelo].filter(Boolean).join(' ')}` : ''}
+                              {l.motos ? `${nomeVeiculo(l.motos.tipo_veiculo)} · ${formatarPlaca(l.motos.placa)} ${[l.motos.marca, l.motos.modelo].filter(Boolean).join(' ')}` : ''}
                             </div>
                           </div>
                           <div className="text-right text-sm text-gray-700">
@@ -182,7 +184,7 @@ export default function Lembretes() {
                         </div>
                         <div className="flex flex-wrap justify-end gap-2 text-sm">
                           <button onClick={() => whats(l)} className="rounded-lg bg-green-600 px-3 py-2 font-semibold text-white">WhatsApp</button>
-                          <button onClick={() => marcarEnviado(l)} className="rounded-lg bg-gray-100 px-3 py-2">Já enviei</button>
+                          <button onClick={() => marcarEnviado(l)} className="rounded-lg bg-gray-100 px-3 py-2">Já falei com o cliente</button>
                           <button onClick={() => remover(l)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Apagar</button>
                         </div>
                       </li>

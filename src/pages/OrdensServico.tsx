@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca } from '../lib/formatos'
 import { COR, ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
+import { nomeVeiculo } from '../lib/veiculos'
 
 type OS = {
   id: string
@@ -12,7 +13,7 @@ type OS = {
   valor_total: number
   criado_em: string
   clientes: { nome: string } | null
-  motos: { placa: string; modelo: string | null } | null
+  motos: { placa: string; modelo: string | null; tipo_veiculo: 'moto' | 'carro' } | null
 }
 
 export default function OrdensServico() {
@@ -24,7 +25,7 @@ export default function OrdensServico() {
   useEffect(() => {
     supabase
       .from('ordens_servico')
-      .select('id, numero, status, valor_total, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo)')
+      .select('id, numero, status, valor_total, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)')
       .order('numero', { ascending: false })
       .limit(200)
       .then(({ data, error }) => {
@@ -43,8 +44,8 @@ export default function OrdensServico() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Ordens de Serviço</h1>
-        <Link to="/os/nova" className={botao}>+ Nova OS</Link>
+        <h1 className="text-2xl font-bold text-gray-800">Serviços</h1>
+        <Link to="/os/nova" className={botao}>+ Novo serviço</Link>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -60,19 +61,19 @@ export default function OrdensServico() {
       {carregando ? (
         <p className="text-gray-600">Carregando...</p>
       ) : visiveis.length === 0 ? (
-        <p className="text-gray-600">Nenhuma OS aqui. Toque em "+ Nova OS".</p>
+        <p className="text-gray-600">Nenhum serviço por aqui. Toque em "+ Novo serviço".</p>
       ) : (
         <ul className="space-y-2">
           {visiveis.map((o) => (
             <li key={o.id}>
               <Link to={`/os/${o.id}`} className="block rounded-xl bg-white p-4 shadow active:bg-gray-50">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-gray-800">OS #{o.numero}</span>
+                  <span className="font-semibold text-gray-800">Atendimento #{o.numero}</span>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${COR[o.status]}`}>{ROTULO[o.status]}</span>
                 </div>
                 <div className="text-gray-700">{o.clientes?.nome}</div>
                 <div className="flex justify-between text-sm text-gray-500">
-                  <span>{o.motos ? `${formatarPlaca(o.motos.placa)}${o.motos.modelo ? ' · ' + o.motos.modelo : ''}` : ''}</span>
+                  <span>{o.motos ? `${nomeVeiculo(o.motos.tipo_veiculo)} · ${formatarPlaca(o.motos.placa)}${o.motos.modelo ? ' · ' + o.motos.modelo : ''}` : ''}</span>
                   <span>{formatarMoeda(o.valor_total)}</span>
                 </div>
               </Link>

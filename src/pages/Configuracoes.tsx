@@ -5,6 +5,7 @@ import { soDigitos } from '../lib/formatos'
 import { reduzirImagem } from '../lib/imagem'
 import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsapp'
+import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import CobrancaCliente from '../components/CobrancaCliente'
 
 const campo =
@@ -20,6 +21,7 @@ export default function Configuracoes() {
   const [nome, setNome] = useState(of.nome)
   const [telefone, setTelefone] = useState(of.telefone ?? '')
   const [endereco, setEndereco] = useState(of.endereco ?? '')
+  const [tipoAtendimento, setTipoAtendimento] = useState<TipoAtendimento>(of.tipo_atendimento ?? 'moto')
   const [mOrc, setMOrc] = useState(of.msg_orcamento ?? MODELO_ORCAMENTO)
   const [mPronta, setMPronta] = useState(of.msg_pronta ?? MODELO_PRONTA)
   const [mLemb, setMLemb] = useState(of.msg_lembrete ?? MODELO_LEMBRETE)
@@ -47,7 +49,7 @@ export default function Configuracoes() {
     e.preventDefault()
     if (!nome.trim()) return setErro('Informe o nome da oficina.')
     atualizar(
-      { nome: nome.trim(), telefone: soDigitos(telefone) || null, endereco: endereco.trim() || null },
+      { nome: nome.trim(), telefone: soDigitos(telefone) || null, endereco: endereco.trim() || null, tipo_atendimento: tipoAtendimento },
       'Dados salvos.',
     )
   }
@@ -95,13 +97,20 @@ export default function Configuracoes() {
           {of.logo_url ? (
             <img src={of.logo_url} alt="Logo" className="h-16 w-16 rounded-lg border object-cover" />
           ) : (
-            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-gray-200 text-2xl">🏍️</div>
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-gray-200 text-2xl">🔧</div>
           )}
           <label className="cursor-pointer rounded-lg bg-gray-200 px-4 py-3 text-sm font-medium text-gray-800">
             {of.logo_url ? 'Trocar logo' : 'Enviar logo'}
             <input type="file" accept="image/*" className="hidden" onChange={enviarLogo} disabled={ocupado} />
           </label>
         </div>
+        <label className="block space-y-1 text-sm font-medium text-gray-700">
+          Que tipo de veículo sua oficina atende?
+          <select className={campo} value={tipoAtendimento} onChange={(e) => setTipoAtendimento(e.target.value as TipoAtendimento)}>
+            {TIPOS_ATENDIMENTO.map((opcao) => <option key={opcao.valor} value={opcao.valor}>{opcao.titulo}</option>)}
+          </select>
+          <span className="block text-xs font-normal text-gray-500">Se mudar essa opção, seus cadastros antigos continuam guardados.</span>
+        </label>
         <input className={campo} placeholder="Nome da oficina" value={nome} onChange={(e) => setNome(e.target.value)} required />
         <input className={campo} placeholder="Telefone com DDD" inputMode="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} />
         <input className={campo} placeholder="Endereço" value={endereco} onChange={(e) => setEndereco(e.target.value)} />
@@ -109,13 +118,13 @@ export default function Configuracoes() {
       </form>
 
       <form onSubmit={salvarMensagens} className={cartao}>
-        <h2 className="text-lg font-semibold text-gray-800">Mensagens de WhatsApp</h2>
+        <h2 className="text-lg font-semibold text-gray-800">Mensagens para seus clientes</h2>
         <p className="text-sm text-gray-600">
-          Use: {'{cliente}'} {'{moto}'} {'{placa}'} {'{link}'} {'{total}'} {'{tipo}'}
+          Use: {'{cliente}'} {'{veiculo}'} {'{tipoVeiculo}'} {'{placa}'} {'{link}'} {'{total}'} {'{tipo}'} (a variável {'{moto}'} antiga continua funcionando).
         </p>
         <label className="block text-sm font-medium text-gray-700">Orçamento (use {'{link}'})</label>
         <textarea className={campo} rows={3} maxLength={1000} value={mOrc} onChange={(e) => setMOrc(e.target.value)} />
-        <label className="block text-sm font-medium text-gray-700">Moto pronta (use {'{total}'})</label>
+        <label className="block text-sm font-medium text-gray-700">Veículo pronto (use {'{total}'})</label>
         <textarea className={campo} rows={3} maxLength={1000} value={mPronta} onChange={(e) => setMPronta(e.target.value)} />
         <label className="block text-sm font-medium text-gray-700">Lembrete de retorno (use {'{tipo}'})</label>
         <textarea className={campo} rows={3} maxLength={1000} value={mLemb} onChange={(e) => setMLemb(e.target.value)} />

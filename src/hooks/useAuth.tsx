@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import type { TipoAtendimento } from '../lib/veiculos'
 
 export type Perfil = {
   nome: string
@@ -20,6 +21,7 @@ export type Perfil = {
     vencimento_assinatura: string | null
     dia_ciclo: number | null
     cancelamento_agendado: boolean
+    tipo_atendimento: TipoAtendimento
   }
 }
 
@@ -81,7 +83,7 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
   const ler = () =>
     supabase
       .from('usuarios')
-      .select('nome, oficinas(id, nome, telefone, endereco, logo_url, asaas_customer_id, msg_orcamento, msg_pronta, msg_lembrete, plano, status_assinatura, teste_ate, vencimento_assinatura, dia_ciclo, cancelamento_agendado)')
+      .select('nome, oficinas(id, nome, telefone, endereco, logo_url, asaas_customer_id, msg_orcamento, msg_pronta, msg_lembrete, plano, status_assinatura, teste_ate, vencimento_assinatura, dia_ciclo, cancelamento_agendado, tipo_atendimento)')
       .eq('id', session.user.id)
       .maybeSingle()
 
@@ -100,6 +102,7 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
         p_telefone: meta.telefone,
         p_usuario_nome: meta.nome,
         p_plano: meta.plano,
+        p_tipo_atendimento: meta.tipo_atendimento ?? 'moto',
       })
       erroCriacao = r.error ? mensagemAmigavelCadastro(r.error.message) : ''
       if (r.error?.message.toLocaleLowerCase('pt-BR').includes('utilizou o teste')) {

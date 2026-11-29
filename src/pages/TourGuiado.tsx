@@ -3,7 +3,7 @@ import { useState } from 'react'
 const etapas = [
   { nome: 'Visão geral', resumo: 'Veja o movimento da oficina, as ordens em andamento e os indicadores que ajudam a decidir o que merece atenção.', etiqueta: 'PAINEL DA OFICINA' },
   { nome: 'Ordens de serviço', resumo: 'Organize o atendimento por ordem, acompanhe o status e mantenha serviços e valores reunidos.', etiqueta: 'ROTINA ORGANIZADA' },
-  { nome: 'Clientes e motos', resumo: 'Localize o cadastro pelo nome ou pela placa e consulte os dados da motocicleta.', etiqueta: 'HISTÓRICO NA MÃO' },
+  { nome: 'Clientes e veículos', resumo: 'Localize o cadastro pelo nome ou pela placa e consulte os dados de cada veículo.', etiqueta: 'HISTÓRICO NA MÃO' },
   { nome: 'Estoque e financeiro', resumo: 'No Plano Completo, acompanhe peças, estoque mínimo, entradas, saídas e valores a receber.', etiqueta: 'CONTROLE DO NEGÓCIO' },
 ]
 
@@ -30,24 +30,24 @@ export default function TourGuiado() {
           <div className="sp-demo-body">
             <aside className="sp-demo-sidebar"><div className="sp-demo-avatar">OF</div><small>OFICINA EXEMPLO</small>{['Painel','Ordens de serviço','Clientes','Catálogo','Financeiro'].map((n,i)=><div key={n} className={(etapa===i || (etapa===3 && i===4))?'selected':''}><span>{['▦','▤','♙','◈','R$'][i]}</span>{n}</div>)}</aside>
             <div className="sp-demo-content">
-              <div className="sp-demo-greeting"><div><small>{data}</small><h3>{['Resumo da oficina','Ordens de serviço','Clientes e motos','Gestão da oficina'][etapa]}</h3></div><span>OFICINA EXEMPLO</span></div>
+              <div className="sp-demo-greeting"><div><small>{data}</small><h3>{['Resumo da oficina','Ordens de serviço','Clientes e veículos','Gestão da oficina'][etapa]}</h3></div><span>OFICINA EXEMPLO</span></div>
 
               {etapa === 0 && <>
-                <div className="sp-demo-metrics"><div><small>MOTOS NA BANCADA</small><b>08</b><span>ordens em aberto</span></div><div><small>LEMBRETES HOJE</small><b>03</b><span>contatos previstos</span></div><div><small>RECEBIDO NO MÊS</small><b>R$ 4.250</b><span>valores confirmados</span></div></div>
-                <div className="sp-demo-panel"><strong>Motos na bancada <small>por etapa do serviço</small></strong>{[['Orçamento','02','sp-status-neutral'],['Aguardando aprovação','03','sp-status-wait'],['Em andamento','03','sp-status-work'],['Pronto','02','sp-status-ready']].map(([n,v,c])=><div className="sp-demo-line" key={n}><span>{n}</span><b className={`sp-demo-count ${c}`}>{v}</b></div>)}</div>
+                <div className="sp-demo-metrics"><div><small>VEÍCULOS NA OFICINA</small><b>08</b><span>ordens em aberto</span></div><div><small>LEMBRETES HOJE</small><b>03</b><span>contatos previstos</span></div><div><small>RECEBIDO NO MÊS</small><b>R$ 4.250</b><span>valores confirmados</span></div></div>
+                <div className="sp-demo-panel"><strong>Veículos na oficina <small>por etapa do serviço</small></strong>{[['Orçamento','02','sp-status-neutral'],['Aguardando aprovação','03','sp-status-wait'],['Em andamento','03','sp-status-work'],['Pronto','02','sp-status-ready']].map(([n,v,c])=><div className="sp-demo-line" key={n}><span>{n}</span><b className={`sp-demo-count ${c}`}>{v}</b></div>)}</div>
               </>}
 
               {etapa === 1 && <>
                 <div className="sp-demo-filter"><span className="active">Abertas</span><span>Orçamento</span><span>Em andamento</span><span>Todas</span></div>
                 <div className="sp-demo-panel sp-demo-table"><strong>Ordens recentes <small>exemplos fictícios</small></strong>
-                  <div className="sp-demo-os-row sp-demo-os-head"><span>ORDEM / CLIENTE</span><span>MOTOCICLETA</span><span>STATUS</span><span>TOTAL</span></div>
+                  <div className="sp-demo-os-row sp-demo-os-head"><span>ORDEM / CLIENTE</span><span>VEÍCULO</span><span>STATUS</span><span>TOTAL</span></div>
                   {[
                     ['OS #0248','Marcos Oliveira','Honda CG 160','Em andamento','R$ 680,00','work'],
-                    ['OS #0247','Ana Paula Santos','Yamaha Fazer 250','Aguardando aprovação','R$ 320,00','wait'],
-                    ['OS #0246','Rafael Costa','Honda Biz 125','Pronto','R$ 180,00','ready'],
+                    ['OS #0247','Ana Paula Santos','Fiat Argo','Aguardando aprovação','R$ 320,00','wait'],
+                    ['OS #0246','Rafael Costa','Yamaha Fazer 250','Pronto','R$ 180,00','ready'],
                   ].map(row=><div className="sp-demo-os-row" key={row[0]}><span><b>{row[0]}</b><small>{row[1]}</small></span><span>{row[2]}</span><span><i className={`sp-status-pill ${row[5]}`}>{row[3]}</i></span><strong>{row[4]}</strong></div>)}
                 </div>
-                <p className="sp-demo-helper">Cada ordem reúne cliente, moto, itens do serviço, valores e evolução do atendimento.</p>
+                <p className="sp-demo-helper">Cada ordem reúne cliente, veículo, itens do serviço, valores e andamento do trabalho.</p>
               </>}
 
               {etapa === 2 && <>
@@ -55,11 +55,11 @@ export default function TourGuiado() {
                 <div className="sp-demo-panel sp-demo-table"><strong>Clientes cadastrados <small>exemplos fictícios</small></strong>
                   {[
                     ['MO','Marcos Oliveira','Honda CG 160 · 2022','ABC1D23'],
-                    ['AS','Ana Paula Santos','Yamaha Factor · 2021','DEF4G56'],
-                    ['RC','Rafael Costa','Honda Biz · 2023','GHI7J89'],
+                    ['AS','Ana Paula Santos','Fiat Argo · 2021','DEF4G56'],
+                    ['RC','Rafael Costa','Yamaha Factor · 2023','GHI7J89'],
                   ].map(row=><div className="sp-demo-client-row" key={row[1]}><b>{row[0]}</b><span><strong>{row[1]}</strong><small>{row[2]}</small></span><i>{row[3]}</i></div>)}
                 </div>
-                <p className="sp-demo-helper">Os cadastros relacionam o cliente às motocicletas, facilitando a consulta pelo nome ou placa.</p>
+                <p className="sp-demo-helper">Os cadastros juntam cada cliente aos seus veículos. Assim você encontra tudo pelo nome ou pela placa.</p>
               </>}
 
               {etapa === 3 && <>

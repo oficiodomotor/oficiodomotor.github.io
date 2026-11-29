@@ -2,12 +2,14 @@
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca, formatarTelefone } from '../lib/formatos'
+import { nomeVeiculo } from '../lib/veiculos'
 
 type Dados = {
   oficina: { nome: string; telefone: string | null; endereco: string | null; logo?: string | null }
   os: { numero: number; status: string; valor_total: number; defeito_relatado: string | null; km_entrada: number | null; criado_em: string; aprovado_em: string | null }
   cliente: string
-  moto: { placa: string; marca: string | null; modelo: string | null }
+  veiculo?: { tipo: 'moto' | 'carro'; placa: string; marca: string | null; modelo: string | null }
+  moto?: { placa: string; marca: string | null; modelo: string | null }
   itens: { tipo: string; descricao: string; quantidade: number; valor_unitario: number }[]
   fotos: { path: string; legenda: string | null }[]
 }
@@ -85,6 +87,7 @@ export default function OrcamentoPublico() {
   if (!d) return <div className="space-y-3 p-8 text-center text-gray-700" role="alert">{erroCarga || 'Orçamento não encontrado. Confira o link com a oficina.'}<button className="mx-auto block rounded-lg bg-gray-800 px-4 py-2 text-white" onClick={() => { setCarregando(true); void carregar() }}>Tentar novamente</button></div>
 
   const aberto = d.os.status === 'orcamento' || d.os.status === 'aguardando_aprovacao'
+  const veiculo = d.veiculo ?? (d.moto ? { ...d.moto, tipo: 'moto' as const } : null)
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4">
       <div className="rounded-xl bg-gray-800 p-4 text-white">
@@ -98,7 +101,7 @@ export default function OrcamentoPublico() {
         <h1 className="text-xl font-bold text-gray-800">Orçamento #{d.os.numero}</h1>
         <p className="text-gray-700">Olá, {d.cliente}!</p>
         <p className="text-gray-700">
-          Moto: <b>{formatarPlaca(d.moto.placa)}</b> {[d.moto.marca, d.moto.modelo].filter(Boolean).join(' ')}
+          {veiculo && <>{nomeVeiculo(veiculo.tipo)}: <b>{formatarPlaca(veiculo.placa)}</b> {[veiculo.marca, veiculo.modelo].filter(Boolean).join(' ')}</>}
         </p>
         {d.os.defeito_relatado && <p className="text-sm text-gray-600">Problema relatado: {d.os.defeito_relatado}</p>}
       </div>
@@ -132,7 +135,7 @@ export default function OrcamentoPublico() {
         <div className="grid grid-cols-2 gap-2">
           {fotosAssinadas.map((f, k) => (
             <a key={f.path || k} href={f.url} target="_blank" rel="noreferrer">
-              <img src={f.url} alt={f.legenda ?? 'Foto da moto'} className="h-36 w-full rounded-lg object-cover" />
+              <img src={f.url} alt={f.legenda ?? 'Foto do veículo'} className="h-36 w-full rounded-lg object-cover" />
             </a>
           ))}
         </div>

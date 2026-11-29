@@ -23,13 +23,13 @@ const icones: Record<string, ReactNode> = {
 
 const todos = [
   { to: '/', label: 'Painel', icone: 'painel' },
-  { to: '/os', label: 'OS', icone: 'os' },
+  { to: '/os', label: 'Serviços', icone: 'os' },
   { to: '/clientes', label: 'Clientes', icone: 'clientes' },
-  { to: '/catalogo', label: 'Catálogo', icone: 'catalogo' },
-  { to: '/lembretes', label: 'Lembretes', icone: 'lembretes' },
-  { to: '/financeiro', label: 'Financeiro', icone: 'financeiro' },
-  { to: '/configuracoes', label: 'Config.', icone: 'config' },
-  { to: '/suporte', label: 'Suporte', icone: 'suporte' },
+  { to: '/catalogo', label: 'Preços', icone: 'catalogo' },
+  { to: '/lembretes', label: 'Retornos', icone: 'lembretes' },
+  { to: '/financeiro', label: 'Caixa', icone: 'financeiro' },
+  { to: '/configuracoes', label: 'Ajustes', icone: 'config' },
+  { to: '/suporte', label: 'Ajuda', icone: 'suporte' },
 ]
 
 export default function Layout() {

@@ -4,7 +4,7 @@ import './contratacao.css'
 
 type Plano = 'basico' | 'completo'
 const planos: Record<Plano, { nome: string; preco: string; descricao: string }> = {
-  basico: { nome: 'Básico', preco: 'R$ 49,90', descricao: 'Clientes, motocicletas, ordens de serviço e orçamentos por link.' },
+  basico: { nome: 'Básico', preco: 'R$ 49,90', descricao: 'Clientes, veículos, serviços e orçamentos por link.' },
   completo: { nome: 'Completo', preco: 'R$ 79,90', descricao: 'Tudo do Básico, mais estoque, lembretes e controle financeiro.' },
 }
 
@@ -19,7 +19,7 @@ export default function Contratacao() {
       <header className="sp-contract-header">
         <Link to="/" className="sp-contract-brand" aria-label="Ofício do Motor — página inicial">
           <img className="sp-contract-mark" src="/marca-oficio.svg" alt="" />
-          <span><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS DE MOTOS</small></span>
+          <span><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span>
         </Link>
         <Link to="/entrar" className="sp-contract-login">Já sou cliente — Entrar</Link>
       </header>
@@ -37,7 +37,7 @@ export default function Contratacao() {
             <div className="sp-contract-includes">
               <strong>O que está incluído</strong>
               <ul>
-                <li>✓ Cadastro de clientes e motocicletas</li>
+                <li>✓ Cadastro de clientes e veículos</li>
                 <li>✓ Ordens de serviço e histórico de atendimentos</li>
                 <li>✓ Orçamentos compartilhados por link</li>
                 {plano === 'completo' && <>
@@ -72,9 +72,10 @@ export default function Contratacao() {
           <div className="sp-contract-section-title"><span>02 / PRIMEIROS PASSOS</span><h2>Da conta ao primeiro atendimento.</h2></div>
           <ol>
             <li><b>Escolha seu plano</b><span>Você já selecionou {escolhido.nome}; pode trocar antes de criar a conta.</span></li>
-            <li><b>Cadastre seus dados</b><span>Informe oficina, responsável, telefone, e-mail e senha.</span></li>
+            <li><b>Conte como sua oficina trabalha</b><span>Escolha se atende motos, carros ou os dois.</span></li>
+            <li><b>Cadastre seus dados</b><span>Informe o nome da oficina, seu nome, telefone, e-mail e senha.</span></li>
             <li><b>Confirme seu e-mail</b><span>Abra o link enviado para seu endereço. O teste ainda não começa antes disso.</span></li>
-            <li><b>Entre e experimente</b><span>No primeiro acesso confirmado, a oficina é criada e os sete dias começam.</span></li>
+            <li><b>Entre e experimente</b><span>No primeiro acesso confirmado, sua oficina fica pronta com as opções que você escolheu.</span></li>
           </ol>
         </div>
         <aside className="sp-contract-notice"><strong>Sem cobrança surpresa.</strong> O cadastro inicia somente o teste grátis. Nenhum pagamento é solicitado nesta etapa. Se quiser conversar com a equipe antes de começar, <a href={contato} target="_blank" rel="noopener noreferrer">fale com o atendimento</a>.</aside>
@@ -83,7 +84,7 @@ export default function Contratacao() {
           <Link to={'/cadastro?plano=' + plano} className="sp-contract-cta">Começar teste grátis <span>→</span></Link>
         </div>
       </section>
-      <footer className="sp-contract-footer"><span>OFÍCIO DO MOTOR</span><span>Gestão para oficinas de motocicletas</span><span>© {new Date().getFullYear()}</span></footer>
+      <footer className="sp-contract-footer"><span>OFÍCIO DO MOTOR</span><span>Gestão para oficinas de motos e carros</span><span>© {new Date().getFullYear()}</span></footer>
     </main>
   )
 }
