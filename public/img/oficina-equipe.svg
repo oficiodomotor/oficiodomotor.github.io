@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-labelledby="t d">
+<title id="t">Profissional em oficina automotiva</title><desc id="d">Ilustração de um mecânico trabalhando em uma bancada com ferramentas, com carro e moto ao fundo.</desc>
+<defs><linearGradient id="b" x2="0" y2="1"><stop stop-color="#33434d"/><stop offset="1" stop-color="#101920"/></linearGradient><linearGradient id="w" x2="0" y2="1"><stop stop-color="#d5a253"/><stop offset="1" stop-color="#87521f"/></linearGradient></defs>
+<rect width="1200" height="900" fill="url(#b)"/>
+<path d="M0 120H1200M0 250H1200M0 380H1200" stroke="#9aa7ad" opacity=".2" stroke-width="6"/>
+<g fill="#f5c56f"><path d="M120 40h180l-25 12H145z"/><path d="M520 40h180l-25 12H545z"/><path d="M920 40h180l-25 12H945z"/></g>
+<rect x="70" y="180" width="430" height="330" rx="20" fill="#18242c" stroke="#71818a" stroke-width="9"/>
+<path d="M95 270H475M95 365H475M95 460H475" stroke="#86949b" stroke-width="8"/>
+<g stroke="#d8a14e" stroke-width="13" stroke-linecap="round"><path d="M145 205v48m-18-24h36M265 300v48m-18-24h36M385 395v48m-18-24h36"/></g>
+<!-- car rear -->
+<g transform="translate(650 240)"><path d="M40 250l50-130q20-50 80-60h190q55 10 80 70l55 120v75H20z" fill="#81939d" stroke="#cbd4d8" stroke-width="10"/><path d="M170 80l-55 130h245L330 80z" fill="#253c4a" stroke="#bac7ce" stroke-width="8"/><circle cx="130" cy="320" r="58" fill="#0b1218" stroke="#9eabb0" stroke-width="12"/><circle cx="445" cy="320" r="58" fill="#0b1218" stroke="#9eabb0" stroke-width="12"/></g>
+<!-- mechanic silhouette -->
+<g transform="translate(300 340)">
+ <circle cx="210" cy="95" r="82" fill="#b8794d"/>
+ <path d="M145 90q10-100 135-65l40 55-30 15-35-30-95 40z" fill="#1c2931"/>
+ <path d="M100 205q110-85 225 0l75 270H35z" fill="#e1a23f" stroke="#f0c16d" stroke-width="10"/>
+ <path d="M115 230l-65 200 90 30 85-170M300 220l100 165-60 45-100-130" fill="none" stroke="#b8794d" stroke-width="48" stroke-linecap="round"/>
+ <path d="M75 465h300" stroke="#26343d" stroke-width="20"/>
+ <path d="M160 120q40 40 90 0" fill="none" stroke="#573b30" stroke-width="10" stroke-linecap="round"/>
+</g>
+<!-- workbench -->
+<rect x="60" y="700" width="1080" height="42" rx="12" fill="url(#w)"/><path d="M110 742v145M1090 742v145" stroke="#8c5725" stroke-width="28"/>
+<g fill="#293741" stroke="#d5a253" stroke-width="8"><rect x="180" y="650" width="110" height="50" rx="8"/><rect x="800" y="645" width="150" height="55" rx="8"/></g>
+<g stroke="#dce4e7" stroke-width="12" stroke-linecap="round"><path d="M360 680l75-40M420 680l70-35M650 680l45-50"/></g>
+<path d="M0 860H1200" stroke="#d7a14e" stroke-width="5" opacity=".35"/>
+</svg>

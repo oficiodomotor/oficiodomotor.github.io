@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-labelledby="t d">
+<title id="t">Oficina de motos e carros</title><desc id="d">Ilustração de uma oficina moderna com um carro e uma motocicleta lado a lado.</desc>
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#24313b"/><stop offset="1" stop-color="#080e14"/></linearGradient>
+ <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#37434a"/><stop offset="1" stop-color="#11191f"/></linearGradient>
+ <linearGradient id="car" x2="0" y2="1"><stop stop-color="#d9e0e3"/><stop offset="1" stop-color="#667985"/></linearGradient>
+ <linearGradient id="bike" x2="0" y2="1"><stop stop-color="#e2a13b"/><stop offset="1" stop-color="#9b4c16"/></linearGradient>
+ <filter id="shadow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="1000" fill="url(#bg)"/>
+<path d="M0 90H1600M0 220H1600M0 355H1600" stroke="#81909a" opacity=".18" stroke-width="5"/>
+<path d="M120 0V560M470 0V560M970 0V560M1410 0V560" stroke="#60717c" opacity=".25" stroke-width="12"/>
+<g fill="#f6c56b" opacity=".9"><path d="M220 45h250l-35 16H255z"/><path d="M720 45h250l-35 16H755z"/><path d="M1220 45h250l-35 16h-180z"/></g>
+<g fill="#f6c56b" opacity=".12"><path d="M220 61L80 570h500L470 61z"/><path d="M720 61L580 570h500L970 61z"/><path d="M1220 61l-140 509h500L1470 61z"/></g>
+<rect y="600" width="1600" height="400" fill="url(#floor)"/>
+<path d="M0 760H1600" stroke="#c1a26b" stroke-width="5" opacity=".35"/>
+<path d="M70 900H1530" stroke="#aab6bc" stroke-width="3" opacity=".2"/>
+<!-- tool wall -->
+<g transform="translate(90 180)"><rect width="330" height="340" rx="18" fill="#17232b" stroke="#6b7880" stroke-width="8"/><path d="M25 80H305M25 165H305M25 250H305" stroke="#87939a" stroke-width="8" opacity=".55"/>
+<g fill="none" stroke="#d7a14e" stroke-width="12" stroke-linecap="round"><path d="M65 32v40m-16-20h32M145 115v35m-18-18h36M240 200v40m-18-20h36M70 275v38m-18-19h36"/></g></g>
+<!-- car shadow and body -->
+<ellipse cx="590" cy="820" rx="420" ry="70" fill="#000" opacity=".45" filter="url(#shadow)"/>
+<g transform="translate(170 380)">
+ <path d="M70 300l70-150q25-55 95-65l260-10q70 0 110 60l90 135 25 95H45z" fill="url(#car)" stroke="#d8e1e5" stroke-width="9"/>
+ <path d="M265 105l-75 135h270l-10-135z" fill="#263b4a" stroke="#b8c6ce" stroke-width="8"/>
+ <path d="M475 105l12 135h125l-78-105q-20-30-59-30z" fill="#263b4a" stroke="#b8c6ce" stroke-width="8"/>
+ <path d="M80 295h630" stroke="#354b58" stroke-width="14"/>
+ <path d="M55 350h680" stroke="#9daab0" stroke-width="12"/>
+ <circle cx="190" cy="365" r="70" fill="#0a1116" stroke="#88959b" stroke-width="14"/><circle cx="190" cy="365" r="31" fill="#9eabb0"/>
+ <circle cx="605" cy="365" r="70" fill="#0a1116" stroke="#88959b" stroke-width="14"/><circle cx="605" cy="365" r="31" fill="#9eabb0"/>
+ <path d="M58 268h70l-10 40H48zM680 260h52l15 48h-75z" fill="#f3bd55"/>
+</g>
+<!-- motorcycle -->
+<ellipse cx="1190" cy="840" rx="320" ry="55" fill="#000" opacity=".45" filter="url(#shadow)"/>
+<g transform="translate(900 420)">
+ <circle cx="160" cy="400" r="105" fill="#090f14" stroke="#8e9ba2" stroke-width="18"/><circle cx="160" cy="400" r="50" fill="#b4c0c4"/>
+ <circle cx="560" cy="400" r="105" fill="#090f14" stroke="#8e9ba2" stroke-width="18"/><circle cx="560" cy="400" r="50" fill="#b4c0c4"/>
+ <path d="M160 400l115-210 180 5 105 205-220-18-180 18" fill="none" stroke="url(#bike)" stroke-width="34" stroke-linejoin="round"/>
+ <path d="M275 190l-65-80 120-22 95 85-60 80" fill="#263640" stroke="#d7a14e" stroke-width="14"/>
+ <path d="M290 170q120-85 230 5l-55 65H325z" fill="#161e24" stroke="#b5c0c4" stroke-width="10"/>
+ <path d="M400 175l80 225M280 190l-120 210M520 195l40 205" stroke="#d9e1e3" stroke-width="18" stroke-linecap="round"/>
+ <path d="M475 175l120-85 70 12-25 30-90 55" fill="none" stroke="#d9e1e3" stroke-width="14" stroke-linecap="round"/>
+ <path d="M510 100l75-55 35 8-20 62" fill="#e6edf0" stroke="#c3cdd1" stroke-width="9"/>
+ <path d="M260 265h180l50 70H220z" fill="#222b32" stroke="#d7a14e" stroke-width="12"/>
+ <path d="M375 330l-45 100M400 330l75 90" stroke="#aab7bc" stroke-width="20"/>
+ <path d="M255 145l-65-65M545 145l70-65" stroke="#d9e1e3" stroke-width="13" stroke-linecap="round"/>
+ <path d="M235 280l-75-20M500 270l90-18" stroke="#f3c26a" stroke-width="14" stroke-linecap="round"/>
+</g>
+<g fill="#e7edf0" opacity=".8"><circle cx="1500" cy="200" r="7"/><circle cx="1460" cy="235" r="5"/><circle cx="540" cy="140" r="5"/></g>
+</svg>
