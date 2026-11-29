@@ -321,6 +321,13 @@ export default function OSDetalhe() {
   if (!os) return <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro || 'Atendimento não encontrado.'}</p>
 
   const entregue = os.status === 'entregue'
+  const statusPermitidosFuncionario: StatusOS[] = os.status === 'aprovado'
+    ? ['aprovado', 'em_andamento']
+    : os.status === 'em_andamento'
+      ? ['em_andamento', 'pronto']
+      : [os.status]
+  const funcionarioPodeAvancar = os.status === 'aprovado' || os.status === 'em_andamento'
+  const opcoesStatus = funcionario ? statusPermitidosFuncionario : STATUS
   const tipoVeiculoOS = os.motos?.tipo_veiculo
   const compativeis = (item: Cat) => tipoVeiculoOS ? aplicavelAoVeiculo(item.tipo_veiculo, tipoVeiculoOS) : item.tipo_veiculo === 'ambos'
   const servicosCompativeis = servicos.filter(compativeis)
@@ -354,11 +361,18 @@ export default function OSDetalhe() {
         {os.defeito_relatado && <p className="rounded-lg bg-gray-50 p-3 text-gray-700">{os.defeito_relatado}</p>}
         <label className="block pt-1 text-sm text-gray-600">
           Em que etapa está o serviço?
-          <select className={campo} value={os.status} disabled={entregue} onChange={(e) => mudarStatus(e.target.value as StatusOS)}>
-            {STATUS.filter((s) => !funcionario || s !== 'aprovado' || s === os.status).map((s) => (
+          <select
+            className={campo}
+            value={os.status}
+            disabled={entregue || (funcionario && !funcionarioPodeAvancar)}
+            onChange={(e) => mudarStatus(e.target.value as StatusOS)}
+          >
+            {opcoesStatus.map((s) => (
               <option key={s} value={s}>{ROTULO[s]}</option>
             ))}
           </select>
+          {funcionario && os.status === 'pronto' && <p className="mt-2 text-xs text-gray-500">Serviço marcado como pronto. Somente o dono pode confirmar a entrega.</p>}
+          {funcionario && os.status !== 'aprovado' && os.status !== 'em_andamento' && os.status !== 'pronto' && os.status !== 'entregue' && <p className="mt-2 text-xs text-gray-500">Aguarde a aprovação do cliente ou uma ação do dono para alterar esta etapa.</p>}
           {entregue && <p className="mt-2 text-xs text-gray-500">Atendimento concluído. Para manter o histórico correto, não é possível mudar esta etapa nem os itens.</p>}
         </label>
         {!funcionario && <label className="block pt-1 text-sm text-gray-600">
