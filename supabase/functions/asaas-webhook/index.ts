@@ -107,6 +107,9 @@ Deno.serve(async (req: Request) => {
 
     if (!localPayment) return json({ received: true, ignored: true, reason: "Payment not linked" });
     if (localPayment.provedor !== "asaas") return json({ error: "Payment provider mismatch" }, 400);
+    if (externalReference !== localPayment.id) {
+      return json({ error: "External reference mismatch" }, 400);
+    }
 
     // If Asaas already linked this local record to another charge, refuse it.
     if (localPayment.asaas_payment_id && localPayment.asaas_payment_id !== asaasPaymentId) {
