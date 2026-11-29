@@ -26,6 +26,9 @@ jobs:
       - name: Executar testes automatizados
         run: npm test
       - name: Gerar aplicativo conectado ao Supabase de testes
+        env:
+          # Cloudflare's public always-pass test sitekey. Never use it in production.
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
         run: npm run build:test
       - name: Guardar aplicativo de testes (sem publicar no site oficial)
         uses: actions/upload-artifact@v4
