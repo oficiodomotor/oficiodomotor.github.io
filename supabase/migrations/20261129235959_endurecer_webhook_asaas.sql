@@ -1,5 +1,6 @@
 -- Harden Asaas webhook payment binding and make late-payment recovery atomic.
-drop function if exists public.asaas_confirmar_pagamento(text, text, text, numeric);
+-- Keep the previous 4-argument RPC during rollout so the currently deployed webhook remains functional.
+-- The new webhook switches to the 6-argument, reference-validating overload.
 
 create function public.asaas_confirmar_pagamento(
   p_evento_id text,
