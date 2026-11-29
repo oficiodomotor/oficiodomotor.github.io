@@ -121,6 +121,20 @@ export default function CobrancaCliente() {
     if (!error) setNotificacoes(v => v.map(x => x.id === n.id ? { ...x, lida_em: agora } : x))
   }
 
+  async function cancelarCobranca(pagamento: Pagamento) {
+    if (!window.confirm('Deseja cancelar esta cobrança Pix? O QR Code será removido do Asaas e não poderá mais ser pago. Isso não cancela sua assinatura atual.')) return
+    setOcupado(true); setErro(''); setAviso('')
+    const { data, error } = await supabase.functions.invoke('cancelar-cobranca-pix', { body: { paymentId: pagamento.id } })
+    setOcupado(false)
+    if (error || !data?.success) {
+      setErro(data?.error || error?.message || 'Não foi possível cancelar a cobrança. Atualize a tela e tente novamente.')
+      await carregar()
+      return
+    }
+    setAviso('Cobrança cancelada. O QR Code foi removido do Asaas.')
+    await carregar()
+  }
+
   async function cancelar() {
     if (!window.confirm('Deseja programar o encerramento da assinatura? Seu acesso permanece até o fim do período já pago.')) return
     setOcupado(true); setErro(''); setAviso('')
@@ -133,7 +147,7 @@ export default function CobrancaCliente() {
   const pendente = pagamentos.find(p => p.status === 'aguardando_comprovante' || p.status === 'aguardando_pagamento' || p.status === 'em_analise')
   const precoEscolhido = planos.find(p => p.plano === planoEscolhido)?.preco
   const pagamentoConfirmado = pagamentos.find(p => p.status === 'confirmado')
-  const statusPagamento = (status: string) => status === 'confirmado' ? 'Pagamento confirmado' : status === 'em_analise' ? 'Comprovante em análise' : status === 'cancelado' ? 'Cobrança cancelada' : status === 'aguardando_pagamento' ? 'Aguardando pagamento' : 'Aguardando comprovante'
+  const statusPagamento = (status: string) => status === 'confirmado' ? 'Pagamento confirmado' : status === 'em_analise' ? 'Comprovante em análise' : status === 'cancelado' ? 'Cobrança cancelada' : status === 'expirado' ? 'Cobrança expirada' : status === 'aguardando_pagamento' ? 'Aguardando pagamento' : 'Aguardando comprovante'
 
   return (
     <section className="cc-shell" aria-labelledby="cc-title">
@@ -225,6 +239,7 @@ export default function CobrancaCliente() {
                 <button type="button" onClick={() => void copiarPayload(pendente.pix_payload!)} className="cc-copy-button">{copiado ? '✓ Código copiado' : '▣ Copiar código PIX'}</button>
                 {pendente.pix_expira_em && <p className="cc-pix-instructions">Válido até {dataHora(pendente.pix_expira_em)}. Se expirar, solicite uma nova cobrança.</p>}
                 <div className="cc-security-note"><b>Pagamento seguro:</b> confira o valor e o nome do recebedor no aplicativo do banco. A confirmação é automática após o retorno do Asaas.</div>
+                {pendente.status === 'aguardando_pagamento' && <div className="cc-cancel-payment-area"><p>Desistiu desta contratação? Você pode cancelar o QR Code agora. Ele também expira automaticamente após 24 horas.</p><button type="button" className="cc-cancel-payment-button" disabled={ocupado} onClick={() => void cancelarCobranca(pendente)}>{ocupado ? 'Cancelando cobrança...' : 'Cancelar esta cobrança'}</button></div>}
               </div>
             ) : pendente.status === 'aguardando_comprovante' && pix?.chave_pix ? (
               <div className="cc-pix-card">
@@ -254,6 +269,8 @@ export default function CobrancaCliente() {
           <div className="cc-renewal-row"><div><strong>Renovação da assinatura</strong><p>Seu acesso permanece ativo até o fim do período pago. Você pode solicitar o encerramento da assinatura. O acesso permanece até o fim do período pago.</p></div><button type="button" disabled={ocupado} onClick={() => void cancelar()} className="cc-cancel-button">Solicitar encerramento</button></div>
         )}
         {oficina.cancelamento_agendado && <p className="cc-feedback cc-warning">Renovação cancelada. Seu acesso permanece até {dataTeste(oficina.vencimento_assinatura)}.</p>}
+
+        {pagamentos.some(p => p.status === 'expirado') && !pendente && <p className="cc-expired-note">Sua cobrança anterior expirou porque não foi paga dentro do prazo. Você pode gerar um novo QR Code quando quiser.</p>}
 
         {pagamentoConfirmado && (
           <div className="cc-confirmed"><span>✓</span><div><strong>Último pagamento confirmado</strong><p>{nomePlano(pagamentoConfirmado.plano)} · {moeda(Number(pagamentoConfirmado.valor))}{pagamentoConfirmado.novo_vencimento ? ' · próximo vencimento ' + dataTeste(pagamentoConfirmado.novo_vencimento) : ''}</p></div></div>

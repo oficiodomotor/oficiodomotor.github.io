@@ -103,6 +103,29 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Payment amount mismatch" }, 400);
     }
 
+    // Um pagamento pode ter sido liquidado instantes antes do cancelamento ou
+    // da expiração, enquanto o webhook ainda estava a caminho. Como o Asaas já
+    // confirmou RECEIVED e o QR/valor foram validados acima, reabrimos somente
+    // esse registro para que a RPC aplique a ativação de forma idempotente.
+    if (localPayment.status === "cancelado" || localPayment.status === "expirado") {
+      const { data: reopened, error: reopenError } = await admin
+        .from("pagamentos_assinatura")
+        .update({ status: "aguardando_pagamento" })
+        .eq("id", localPayment.id)
+        .in("status", ["cancelado", "expirado"])
+        .select("id")
+        .maybeSingle();
+      if (reopenError) return json({ error: "Could not reopen received payment" }, 500);
+      if (!reopened) {
+        const latest = await admin.from("pagamentos_assinatura")
+          .select("status").eq("id", localPayment.id).maybeSingle();
+        if (latest.data?.status !== "confirmado") {
+          return json({ error: "Payment state changed during confirmation" }, 409);
+        }
+        return json({ received: true, processed: true });
+      }
+    }
+
     const { data: vencimento, error: confirmError } = await admin.rpc("asaas_confirmar_pagamento", {
       p_evento_id: eventId,
       p_evento_tipo: eventType,

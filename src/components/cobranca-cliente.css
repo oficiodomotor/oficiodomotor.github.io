@@ -6,3 +6,11 @@
 @media(max-width:640px){.cc-document-field input{font-size:16px}.cc-asaas-qr{width:min(190px,100%)}}
 
 .cc-document-saved{margin:14px 0 0;border:1px solid #cfe7d8;border-radius:8px;background:#f2faf5;padding:11px;color:#347452;font-size:10px;line-height:1.5}
+
+.cc-cancel-payment-area{display:grid;gap:9px;margin-top:14px;padding-top:13px;border-top:1px solid #e6d8d8}
+.cc-cancel-payment-area p{margin:0;color:#718078;font-size:9px;line-height:1.6}
+.cc-cancel-payment-button{width:100%;min-height:40px;border:1px solid #e5c7c7;border-radius:8px;background:#fff;color:#a33b3b;font-size:10px;font-weight:800;transition:background .15s,border-color .15s}
+.cc-cancel-payment-button:hover:not(:disabled){border-color:#d99b9b;background:#fff4f4}
+.cc-cancel-payment-button:disabled{cursor:wait;opacity:.55}
+.cc-expired-note{margin:0 24px 18px;padding:12px 14px;border:1px solid #f0d49e;border-radius:9px;background:#fff9eb;color:#805313;font-size:10px;line-height:1.6}
+@media(max-width:640px){.cc-expired-note{margin-right:13px;margin-left:13px}}
