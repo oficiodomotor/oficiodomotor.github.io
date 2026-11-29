@@ -89,8 +89,8 @@ export default function SitePublico() {
               <p>Em poucos minutos, você vê como cadastrar um veículo, abrir uma ordem de serviço e acompanhar cada atendimento sem ficar procurando informação.</p>
             </div>
             <div className="sp-video-frame">
-              <video controls preload="none" playsInline poster="/videos/oficio-do-motor-poster.jpg" aria-label="Vídeo de apresentação do sistema Ofício do Motor">
-                <source src="/videos/oficio-do-motor-web.mp4" type="video/mp4" />
+              <video controls preload="none" playsInline poster="/videos/oficio-do-motor-promocional-premium-poster.jpg" aria-label="Vídeo de apresentação do sistema Ofício do Motor">
+                <source src="/videos/oficio-do-motor-promocional-premium.mp4" type="video/mp4" />
                 Seu navegador não conseguiu reproduzir este vídeo. Atualize o navegador ou tente novamente.
               </video>
             </div>
