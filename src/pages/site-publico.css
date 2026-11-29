@@ -916,3 +916,20 @@
     margin: 15px 0 17px;
   }
 }
+
+
+/* A seção passo a passo permanece estática, sem efeitos de entrada ou movimento. */
+.site-publico .sp-flow,
+.site-publico .sp-flow *,
+.site-publico .sp-flow *::before,
+.site-publico .sp-flow *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.site-publico .sp-flow .sp-flow-card,
+.site-publico .sp-flow .sp-flow-card-image {
+  opacity: 1 !important;
+  transform: none !important;
+  will-change: auto !important;
+}
