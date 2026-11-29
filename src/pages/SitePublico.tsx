@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import './site-publico.css'
 
@@ -36,6 +36,12 @@ function Seta() {
 
 export default function SitePublico() {
   const [menuAberto, setMenuAberto] = useState(false)
+
+  useLayoutEffect(() => {
+    document.body.classList.add('site-publico-estatico')
+    return () => document.body.classList.remove('site-publico-estatico')
+  }, [])
+
   const fecharMenu = () => setMenuAberto(false)
 
   return (

@@ -948,3 +948,30 @@ body:has(.site-publico)::after {
   transform: none !important;
   filter: none !important;
 }
+
+/* Modo estático explícito aplicado ao body pela página pública. */
+body.site-publico-estatico::before,
+body.site-publico-estatico::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+}
+
+body.site-publico-estatico,
+body.site-publico-estatico *,
+body.site-publico-estatico *::before,
+body.site-publico-estatico *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+body.site-publico-estatico .sp-flow-card,
+body.site-publico-estatico .sp-flow-card *,
+body.site-publico-estatico .sp-flow-card::before,
+body.site-publico-estatico .sp-flow-card::after {
+  opacity: 1 !important;
+  transform: none !important;
+  translate: none !important;
+  will-change: auto !important;
+}
