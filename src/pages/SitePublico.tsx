@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { linkWhatsAppComercial } from '../lib/comercial'
 import './site-publico.css'
 
 const recursos = [
@@ -27,6 +28,7 @@ const navegacao = [
   ['#como-funciona', 'Como funciona'],
   ['#recursos', 'Recursos'],
   ['#planos', 'Planos'],
+  ['#acesso-e-contato', 'Acesso e contato'],
   ['#duvidas', 'Perguntas'],
 ]
 
@@ -158,8 +160,25 @@ export default function SitePublico() {
           <div className="sp-start-panel"><div><span>COMECE SEM COMPROMISSO</span><h3>Conheça o sistema por 7 dias.</h3><p>Escolha um plano e use os recursos na rotina da sua oficina. Não pedimos cartão nem pagamento antecipado.</p></div><Link to="/cadastro" className="sp-button sp-button-primary">Criar minha conta <Seta /></Link></div>
         </section>
 
+        <section id="acesso-e-contato" className="sp-access-contact">
+          <div className="sp-section-kicker"><span>06</span> ACESSO ORGANIZADO E CONVERSA DIRETA</div>
+          <div className="sp-access-heading">
+            <h2>Cada pessoa no seu papel.<br /><em>Você sabe com quem falar.</em></h2>
+            <p>O Ofício do Motor organiza o trabalho da oficina por perfil de acesso. E, antes ou depois de começar, você pode conversar diretamente com a equipe.</p>
+          </div>
+          <div className="sp-access-grid">
+            <article className="sp-access-card"><span>01 / RESPONSÁVEL</span><h3>O controle fica com você.</h3><p>A conta responsável administra os cadastros, as configurações, os convites de funcionários e o financeiro da oficina.</p></article>
+            <article className="sp-access-card"><span>02 / FUNCIONÁRIO</span><h3>Cada um acompanha suas tarefas.</h3><p>O funcionário consulta as ordens de serviço atribuídas a ele e pode atualizar o andamento e registrar notas do atendimento.</p></article>
+            <article className="sp-access-card"><span>03 / CLIENTE DA OFICINA</span><h3>Orçamento simples de consultar.</h3><p>Seu cliente recebe um link para conferir os itens e aprovar ou recusar o orçamento, sem precisar criar uma conta.</p></article>
+          </div>
+          <div className="sp-contact-panel">
+            <div><span>FALAR COM A EQUIPE</span><h3>Ficou com alguma dúvida?</h3><p>Converse com a equipe pelo WhatsApp. Você pode perguntar sobre os recursos, os planos ou o início do teste gratuito.</p></div>
+            <a className="sp-button sp-button-primary" href={linkWhatsAppComercial('Olá! Estou conhecendo o Ofício do Motor e gostaria de tirar algumas dúvidas sobre o sistema.')} target="_blank" rel="noopener noreferrer">Conversar pelo WhatsApp <Seta /></a>
+          </div>
+        </section>
+
         <section id="duvidas" className="sp-faq">
-          <div className="sp-section-kicker"><span>06</span> PERGUNTAS FREQUENTES</div>
+          <div className="sp-section-kicker"><span>07</span> PERGUNTAS FREQUENTES</div>
           <div className="sp-faq-grid"><h2>Respostas claras<br /><em>para decidir com calma.</em></h2><div className="sp-faq-list">{duvidas.map(([q, a]) => <details key={q}><summary>{q}<span>＋</span></summary><p>{a}</p></details>)}</div></div>
         </section>
 
@@ -167,7 +186,7 @@ export default function SitePublico() {
         <section className="sp-final">
           <img src="https://images.unsplash.com/photo-1756575527484-2839c593ed84?auto=format&fit=crop&w=2200&q=85" alt="" loading="lazy" />
           <div className="sp-final-overlay" />
-          <div className="sp-final-content"><div className="sp-section-kicker"><span>07</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide do serviço.<br /><em>O sistema ajuda com o resto.</em></h2><p>Teste por sete dias, sem cadastrar cartão e sem pagar antes. Use o sistema na rotina da oficina e veja se ele ajuda no seu dia a dia.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
+          <div className="sp-final-content"><div className="sp-section-kicker"><span>08</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide do serviço.<br /><em>O sistema ajuda com o resto.</em></h2><p>Teste por sete dias, sem cadastrar cartão e sem pagar antes. Use o sistema na rotina da oficina e veja se ele ajuda no seu dia a dia.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
         </section>
       </main>
 
