@@ -48,7 +48,9 @@ export default function Layout() {
         ? 'Acesso ativo sem vencimento cadastrado. Entre em contato com o suporte para regularizar a assinatura.'
         : ''
   const planoCompleto = perfil!.oficina.plano === 'completo'
-  const itens = todos.filter((i) => planoCompleto || !['/financeiro', '/lembretes'].includes(i.to))
+  const itens = perfil!.papel === 'funcionario'
+    ? todos.filter((i) => ['/os', '/suporte'].includes(i.to))
+    : todos.filter((i) => planoCompleto || !['/financeiro', '/lembretes'].includes(i.to))
 
   return (
     <div className="min-h-full md:flex">
@@ -62,6 +64,7 @@ export default function Layout() {
             </div>
           </div>
           <p className="mt-5 truncate text-sm text-gray-600">{perfil?.oficina.nome}</p>
+          {perfil?.papel === 'funcionario' && <p className="mt-1 text-xs text-orange-300">Acesso de funcionário</p>}
         </div>
         <div className="listra-perigo mx-5 mb-4 rounded-sm" />
         <nav className="flex-1 space-y-1 px-3">
@@ -95,7 +98,7 @@ export default function Layout() {
           <span className="flex min-w-0 items-center gap-2"><Emblema tamanho={32} /><span className="titulo truncate text-xl text-orange-400">{perfil?.oficina.nome ?? 'Ofício do motor'}</span></span>
           <button onClick={sair} className="rounded-md border border-[#364152] px-3 py-1.5 text-sm text-gray-300">Sair</button>
         </header>
-        {faixa && (
+        {faixa && perfil?.papel === 'dono' && (
           <div className={`px-4 py-2 text-sm ${assin.ativa ? 'bg-yellow-100 text-yellow-900' : 'bg-red-600 text-white'}`}>
             {faixa}
             {!assin.ativa && suporte && (

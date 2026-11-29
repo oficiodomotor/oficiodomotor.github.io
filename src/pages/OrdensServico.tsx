@@ -5,18 +5,21 @@ import { formatarMoeda, formatarPlaca } from '../lib/formatos'
 import { COR, ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
 import { nomeVeiculo } from '../lib/veiculos'
+import { useAuth } from '../hooks/useAuth'
 
 type OS = {
   id: string
   numero: number
   status: StatusOS
-  valor_total: number
+  valor_total?: number
   criado_em: string
   clientes: { nome: string } | null
   motos: { placa: string; modelo: string | null; tipo_veiculo: 'moto' | 'carro' } | null
 }
 
 export default function OrdensServico() {
+  const { perfil } = useAuth()
+  const funcionario = perfil?.papel === 'funcionario'
   const [lista, setLista] = useState<OS[]>([])
   const [filtro, setFiltro] = useState<'abertas' | StatusOS | 'todas'>('abertas')
   const [carregando, setCarregando] = useState(true)
@@ -25,7 +28,7 @@ export default function OrdensServico() {
   useEffect(() => {
     supabase
       .from('ordens_servico')
-      .select('id, numero, status, valor_total, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)')
+      .select(funcionario ? 'id, numero, status, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)' : 'id, numero, status, valor_total, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)')
       .order('numero', { ascending: false })
       .limit(200)
       .then(({ data, error }) => {
@@ -33,7 +36,7 @@ export default function OrdensServico() {
         else setLista((data ?? []) as unknown as OS[])
         setCarregando(false)
       })
-  }, [])
+  }, [funcionario])
 
   const visiveis = lista.filter((o) =>
     filtro === 'todas' ? true : filtro === 'abertas' ? o.status !== 'entregue' && o.status !== 'cancelado' : o.status === filtro,
@@ -45,7 +48,7 @@ export default function OrdensServico() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Serviços</h1>
-        <Link to="/os/nova" className={botao}>+ Novo serviço</Link>
+        {!funcionario && <Link to="/os/nova" className={botao}>+ Novo serviço</Link>}
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -74,7 +77,7 @@ export default function OrdensServico() {
                 <div className="text-gray-700">{o.clientes?.nome}</div>
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>{o.motos ? `${nomeVeiculo(o.motos.tipo_veiculo)} · ${formatarPlaca(o.motos.placa)}${o.motos.modelo ? ' · ' + o.motos.modelo : ''}` : ''}</span>
-                  <span>{formatarMoeda(o.valor_total)}</span>
+                  {!funcionario && <span>{formatarMoeda(Number(o.valor_total ?? 0))}</span>}
                 </div>
               </Link>
             </li>

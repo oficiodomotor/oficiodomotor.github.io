@@ -5,6 +5,7 @@ import type { TipoAtendimento } from '../lib/veiculos'
 
 export type Perfil = {
   nome: string
+  papel: 'dono' | 'funcionario'
   oficina: {
     id: string
     nome: string
@@ -83,7 +84,7 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
   const ler = () =>
     supabase
       .from('usuarios')
-      .select('nome, oficinas(id, nome, telefone, endereco, logo_url, asaas_customer_id, msg_orcamento, msg_pronta, msg_lembrete, plano, status_assinatura, teste_ate, vencimento_assinatura, dia_ciclo, cancelamento_agendado, tipo_atendimento)')
+      .select('nome, papel, oficinas(id, nome, telefone, endereco, logo_url, asaas_customer_id, msg_orcamento, msg_pronta, msg_lembrete, plano, status_assinatura, teste_ate, vencimento_assinatura, dia_ciclo, cancelamento_agendado, tipo_atendimento)')
       .eq('id', session.user.id)
       .maybeSingle()
 
@@ -121,6 +122,7 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
   const of = Array.isArray(data.oficinas) ? data.oficinas[0] : data.oficinas
   return {
     nome: data.nome,
+    papel: data.papel as Perfil['papel'],
     oficina: of as Perfil['oficina'],
   }
 }

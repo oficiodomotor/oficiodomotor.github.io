@@ -15,25 +15,27 @@ type OS = {
   id: string
   numero: number
   status: StatusOS
-  valor_total: number
+  valor_total?: number
   defeito_relatado: string | null
   km_entrada: number | null
   criado_em: string
   cliente_id: string
   oficina_id: string
-  token_publico: string
+  token_publico?: string
   moto_id: string
+  mecanico_id: string | null
   clientes: { nome: string; telefone: string | null } | null
   motos: { placa: string; marca: string | null; modelo: string | null; tipo_veiculo: TipoVeiculo } | null
 }
-type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario: number; peca_id: string | null }
+type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario?: number; peca_id?: string | null }
 type Cat = { id: string; nome: string; preco: number; tipo_veiculo: TipoAtendimento }
 type Foto = { id: string; path: string; url: string }
 
 const vazio = { tipo: 'servico' as 'servico' | 'peca', catId: '', descricao: '', qtd: '1', valor: '' }
 
 export default function OSDetalhe() {
-  const { perfil } = useAuth()
+  const { perfil, session } = useAuth()
+  const funcionario = perfil?.papel === 'funcionario'
   const location = useLocation()
   const avisoNavegacao = (location.state as { aviso?: string } | null)?.aviso ?? ''
   const completo = perfil?.oficina.plano === 'completo'
@@ -51,18 +53,25 @@ export default function OSDetalhe() {
   const [fotos, setFotos] = useState<Foto[]>([])
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
+  const [historicoAtribuicao, setHistoricoAtribuicao] = useState<{ id: string; funcionario_id: string | null; criado_em: string }[]>([])
+  const [observacoes, setObservacoes] = useState<{ id: string; texto: string; autor_id: string; criado_em: string }[]>([])
+  const [novaObservacao, setNovaObservacao] = useState('')
+  const [salvandoObservacao, setSalvandoObservacao] = useState(false)
 
   const carregar = useCallback(async () => {
     try {
       const [a, b] = await Promise.all([
         supabase
           .from('ordens_servico')
-          .select('id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
+          .select(funcionario
+            ? 'id, numero, status, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)'
+            : 'id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
           .eq('id', id)
           .single(),
-        supabase
-          .from('os_itens')
-          .select('id, tipo, descricao, quantidade, valor_unitario, peca_id')
+        (funcionario
+          ? supabase.from('os_itens').select('id, tipo, descricao, quantidade')
+          : supabase.from('os_itens').select('id, tipo, descricao, quantidade, valor_unitario, peca_id'))
           .eq('os_id', id)
           .order('criado_em'),
       ])
@@ -81,7 +90,14 @@ export default function OSDetalhe() {
         setItens((b.data ?? []) as Item[])
       }
 
-      if (completo) {
+      const notas = await supabase.from('os_observacoes').select('id,texto,autor_id,criado_em').eq('os_id', id).order('criado_em')
+      if (!notas.error) setObservacoes(notas.data ?? [])
+      if (!funcionario) {
+        const historico = await supabase.from('os_historico_atribuicao').select('id,funcionario_id,criado_em').eq('os_id', id).order('criado_em', { ascending: false }).limit(10)
+        if (!historico.error) setHistoricoAtribuicao(historico.data ?? [])
+      }
+
+      if (completo && !funcionario) {
         const c = await supabase.from('os_fotos').select('id, path').eq('os_id', id).order('criado_em')
         if (c.error) {
           setFotos([])
@@ -102,15 +118,15 @@ export default function OSDetalhe() {
     } finally {
       setCarregando(false)
     }
-  }, [id, completo])
+  }, [id, completo, funcionario])
 
   useEffect(() => {
     carregar()
-    supabase.from('servicos_catalogo').select('id, nome, valor_padrao, tipo_veiculo').order('nome').then(({ data, error }) => {
+    if (!funcionario) supabase.from('servicos_catalogo').select('id, nome, valor_padrao, tipo_veiculo').order('nome').then(({ data, error }) => {
       if (error) setErro((anterior) => anterior || mensagemErro(error))
       else setServicos((data ?? []).map((s) => ({ id: s.id, nome: s.nome, preco: Number(s.valor_padrao), tipo_veiculo: s.tipo_veiculo as TipoAtendimento })))
     })
-    if (completo) {
+    if (completo && !funcionario) {
       supabase.from('pecas').select('id, nome, preco_venda, tipo_veiculo').order('nome').then(({ data, error }) => {
         if (error) setErro((anterior) => anterior || mensagemErro(error))
         else setPecas((data ?? []).map((p) => ({ id: p.id, nome: p.nome, preco: Number(p.preco_venda), tipo_veiculo: p.tipo_veiculo as TipoAtendimento })))
@@ -118,14 +134,20 @@ export default function OSDetalhe() {
     } else {
       setPecas([])
     }
-  }, [carregar, completo])
+    if (perfil?.papel === 'dono') {
+      supabase.from('usuarios').select('id,nome').eq('oficina_id', perfil.oficina.id).eq('papel', 'funcionario').order('nome')
+        .then(({ data }) => setFuncionarios(data ?? []))
+    }
+  }, [carregar, completo, funcionario, perfil?.papel, perfil?.oficina.id])
 
   async function mudarStatus(status: StatusOS) {
     if (!os || status === os.status) return
     setErro('')
-    const { error } = await supabase.from('ordens_servico').update({ status }).eq('id', os.id)
-    if (error) return setErro(mensagemErro(error))
-    if (completo && status === 'entregue' && window.confirm('Criar lembrete de retorno (troca de óleo em 90 dias ou +1.500 km)? Você pode editar depois em Lembretes.')) {
+    const resultado = funcionario
+      ? await supabase.rpc('funcionario_atualizar_status_os', { p_os: os.id, p_status: status })
+      : await supabase.from('ordens_servico').update({ status }).eq('id', os.id)
+    if (resultado.error) return setErro(mensagemErro(resultado.error))
+    if (!funcionario && completo && status === 'entregue' && window.confirm('Criar lembrete de retorno (troca de óleo em 90 dias ou +1.500 km)? Você pode editar depois em Lembretes.')) {
       const r = await supabase.from('lembretes').insert({
         moto_id: os.moto_id,
         tipo: 'oleo',
@@ -134,6 +156,28 @@ export default function OSDetalhe() {
       })
       if (r.error) setErro(mensagemErro(r.error))
     }
+    carregar()
+  }
+
+  async function atribuirFuncionario(funcionarioId: string) {
+    if (!os) return
+    const { error } = await supabase.rpc('atribuir_funcionario_os', {
+      p_os: os.id, p_funcionario: funcionarioId || null,
+    })
+    if (error) setErro(mensagemErro(error))
+    else carregar()
+  }
+
+  async function salvarObservacao(e: FormEvent) {
+    e.preventDefault()
+    if (!os || !session?.user.id || !novaObservacao.trim()) return
+    setSalvandoObservacao(true)
+    const { error } = await supabase.from('os_observacoes').insert({
+      oficina_id: os.oficina_id, os_id: os.id, autor_id: session.user.id, texto: novaObservacao.trim(),
+    })
+    setSalvandoObservacao(false)
+    if (error) return setErro(mensagemErro(error))
+    setNovaObservacao('')
     carregar()
   }
 
@@ -313,15 +357,23 @@ export default function OSDetalhe() {
           </select>
           {entregue && <p className="mt-2 text-xs text-gray-500">Atendimento concluído. Para manter o histórico correto, não é possível mudar esta etapa nem os itens.</p>}
         </label>
-        {completo && <p className="text-xs text-gray-500">As peças são descontadas do estoque quando o trabalho começa ou quando você marca como pronto ou entregue.</p>}
+        {!funcionario && <label className="block pt-1 text-sm text-gray-600">
+          Responsável pelo atendimento
+          <select className={campo} value={os.mecanico_id ?? ''} onChange={(e) => atribuirFuncionario(e.target.value)}>
+            <option value="">Sem funcionário atribuído</option>
+            {funcionarios.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
+          </select>
+        </label>}
+        {!funcionario && historicoAtribuicao.length > 0 && <div className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600"><strong>Histórico de responsáveis</strong>{historicoAtribuicao.map((h) => <p key={h.id}>{h.funcionario_id ? funcionarios.find((f) => f.id === h.funcionario_id)?.nome ?? 'Funcionário' : 'Sem responsável'} · {new Date(h.criado_em).toLocaleString('pt-BR')}</p>)}</div>}
+        {completo && !funcionario && <p className="text-xs text-gray-500">As peças são descontadas do estoque quando o trabalho começa ou quando você marca como pronto ou entregue.</p>}
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-gray-800">O que será feito?</h2>
-        {!entregue && <button className={botao} onClick={aberto ? fechar : () => setAberto(true)}>{aberto ? 'Cancelar' : '+ Adicionar serviço ou peça'}</button>}
+        <h2 className="text-lg font-bold text-gray-800">{funcionario ? 'Detalhes do serviço' : 'O que será feito?'}</h2>
+        {!funcionario && !entregue && <button className={botao} onClick={aberto ? fechar : () => setAberto(true)}>{aberto ? 'Cancelar' : '+ Adicionar serviço ou peça'}</button>}
       </div>
 
-      {aberto && (
+      {aberto && !funcionario && (
         <form onSubmit={salvarItem} className="space-y-3 rounded-xl bg-white p-4 shadow">
           <div className="flex gap-2">
             <button type="button" className={tab(f.tipo === 'servico')} onClick={() => setF({ ...vazio, tipo: 'servico' })}>Serviço</button>
@@ -364,12 +416,12 @@ export default function OSDetalhe() {
                 <div>
                   <div className="font-semibold text-gray-800">{i.descricao}</div>
                   <div className="text-sm text-gray-500">
-                    {i.tipo === 'servico' ? 'Serviço' : 'Peça'} · {i.quantidade} x {formatarMoeda(Number(i.valor_unitario))}
+                    {i.tipo === 'servico' ? 'Serviço' : 'Peça'} · {i.quantidade}{!funcionario && i.valor_unitario != null ? ' x ' + formatarMoeda(Number(i.valor_unitario)) : ''}
                   </div>
                 </div>
-                <div className="font-semibold text-gray-800">{formatarMoeda(i.quantidade * Number(i.valor_unitario))}</div>
+                {!funcionario && <div className="font-semibold text-gray-800">{formatarMoeda(i.quantidade * Number(i.valor_unitario))}</div>}
               </div>
-              {!entregue && <div className="mt-2 flex justify-end gap-2 text-sm">
+              {!funcionario && !entregue && <div className="mt-2 flex justify-end gap-2 text-sm">
                 <button onClick={() => editar(i)} className="rounded-lg bg-gray-100 px-3 py-2">Editar</button>
                 <button onClick={() => removerItem(i)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Remover</button>
               </div>}
@@ -378,12 +430,12 @@ export default function OSDetalhe() {
         </ul>
       )}
 
-      <div className="flex items-center justify-between rounded-xl bg-gray-800 p-4 text-white">
+      {!funcionario && <div className="flex items-center justify-between rounded-xl bg-gray-800 p-4 text-white">
         <span>Total</span>
         <span className="text-2xl font-bold text-orange-400">{formatarMoeda(Number(os.valor_total))}</span>
-      </div>
+      </div>}
 
-      {completo ? (
+      {!funcionario && (completo ? (
       <div className="space-y-3 rounded-xl bg-white p-4 shadow">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold text-gray-800">Fotos</h2>
@@ -407,9 +459,20 @@ export default function OSDetalhe() {
       </div>
       ) : (
         <div className="rounded-xl border border-[#364152] bg-[#101925] p-4 text-sm text-slate-300">As fotos deste atendimento estão disponíveis no Plano Completo.</div>
+      )
+
       )}
 
-      <div className="space-y-2 rounded-xl bg-white p-4 shadow">
+      <section className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <h2 className="text-lg font-bold text-gray-800">Observações do atendimento</h2>
+        {observacoes.map((nota) => <article key={nota.id} className="rounded-lg bg-gray-50 p-3"><p className="whitespace-pre-wrap text-sm text-gray-700">{nota.texto}</p><p className="mt-1 text-xs text-gray-400">{new Date(nota.criado_em).toLocaleString('pt-BR')}</p></article>)}
+        <form onSubmit={salvarObservacao} className="space-y-2">
+          <textarea className={campo} rows={3} maxLength={2000} placeholder="Registre uma observação sobre o serviço..." value={novaObservacao} onChange={(e) => setNovaObservacao(e.target.value)} />
+          <button className={botao} disabled={salvandoObservacao || !novaObservacao.trim()}>{salvandoObservacao ? 'Salvando...' : 'Adicionar observação'}</button>
+        </form>
+      </section>
+
+      {!funcionario && <div className="space-y-2 rounded-xl bg-white p-4 shadow">
         <h2 className="text-lg font-bold text-gray-800">Mostre o orçamento ao cliente</h2>
         <p className="text-sm text-gray-600">Envie um link pelo WhatsApp. O cliente vê os valores e pode aprovar ou recusar, sem criar conta.</p>
         <button className="w-full rounded-lg bg-green-600 px-4 py-3 font-semibold text-white" onClick={enviarOrcamentoWhats}>
@@ -424,7 +487,7 @@ export default function OSDetalhe() {
           <button className={botao + ' flex-1'} onClick={copiarLink}>{copiado ? 'Link copiado!' : 'Copiar link'}</button>
           <a className="flex-1 rounded-lg bg-gray-100 px-4 py-2 text-center text-gray-800" href={`${import.meta.env.BASE_URL}orcamento/${os.token_publico}`} target="_blank" rel="noreferrer">Abrir</a>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }
