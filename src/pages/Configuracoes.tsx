@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { soDigitos } from '../lib/formatos'
@@ -28,6 +28,40 @@ export default function Configuracoes() {
   const [msg, setMsg] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [emailFuncionario, setEmailFuncionario] = useState('')
+  const [nomeFuncionario, setNomeFuncionario] = useState('')
+  const [convidando, setConvidando] = useState(false)
+  const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
+  const [erroEquipe, setErroEquipe] = useState('')
+  const [msgEquipe, setMsgEquipe] = useState('')
+
+  useEffect(() => {
+    if (perfil?.papel !== 'dono') return
+    supabase.from('usuarios').select('id,nome').eq('oficina_id', of.id).eq('papel', 'funcionario').order('nome')
+      .then(({ data, error }) => {
+        if (error) setErroEquipe('Não foi possível carregar a equipe.')
+        else setFuncionarios(data ?? [])
+      })
+  }, [perfil?.papel, of.id])
+
+  async function convidarFuncionario(e: FormEvent) {
+    e.preventDefault()
+    setErroEquipe('')
+    setMsgEquipe('')
+    setConvidando(true)
+    const { data, error } = await supabase.functions.invoke('convidar-funcionario', {
+      body: { nome: nomeFuncionario.trim(), email: emailFuncionario.trim() },
+    })
+    setConvidando(false)
+    if (error || data?.error) return setErroEquipe(data?.error ?? 'Não foi possível enviar o convite.')
+    setNomeFuncionario('')
+    setEmailFuncionario('')
+    setMsgEquipe('Convite enviado. O funcionário receberá um e-mail para criar a senha e acessar a oficina.')
+    const { data: lista } = await supabase.from('usuarios').select('id,nome').eq('oficina_id', of.id).eq('papel', 'funcionario').order('nome')
+    setFuncionarios(lista ?? [])
+  }
+
+  if (perfil!.papel !== 'dono') return <p className="rounded-xl bg-white p-4 text-gray-700">As configurações da oficina são exclusivas do responsável.</p>
 
   function aviso(ok: string) {
     setErro('')
@@ -158,6 +192,22 @@ export default function Configuracoes() {
         {of.vencimento_assinatura && <p className="text-sm text-gray-600">Vencimento atual: {dataTeste(of.vencimento_assinatura)}.</p>}
         {assin.vencimentoPendente && <p className="text-sm text-amber-700">Sua assinatura ativa ainda não tem vencimento cadastrado. O acesso atual foi preservado; procure o suporte para regularização.</p>}
         {of.cancelamento_agendado && <p className="text-sm text-amber-700">A renovação foi cancelada. O acesso permanece até o vencimento.</p>}
+      </section>
+
+      <section className={cartao}>
+        <h2 className="text-lg font-semibold text-gray-800">Funcionários</h2>
+        <p className="text-sm text-gray-600">Convide cada pessoa pelo próprio e-mail. Ela terá acesso somente às ordens de serviço atribuídas a ela, sem acesso ao caixa, catálogo ou configurações.</p>
+        <form onSubmit={convidarFuncionario} className="space-y-3">
+          <input className={campo} required minLength={2} maxLength={100} placeholder="Nome do funcionário" value={nomeFuncionario} onChange={(e) => setNomeFuncionario(e.target.value)} />
+          <input className={campo} required type="email" placeholder="E-mail do funcionário" value={emailFuncionario} onChange={(e) => setEmailFuncionario(e.target.value)} />
+          <button className={botao} disabled={convidando}>{convidando ? 'Enviando convite...' : 'Convidar funcionário'}</button>
+        </form>
+        {erroEquipe && <p role="alert" className="text-sm text-red-700">{erroEquipe}</p>}
+        {msgEquipe && <p role="status" className="text-sm text-green-700">{msgEquipe}</p>}
+        <div className="space-y-2">
+          <h3 className="font-medium text-gray-800">Equipe cadastrada</h3>
+          {funcionarios.length ? funcionarios.map((f) => <div key={f.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">{f.nome}</div>) : <p className="text-sm text-gray-500">Nenhum funcionário cadastrado.</p>}
+        </div>
       </section>
 
       <CobrancaCliente />

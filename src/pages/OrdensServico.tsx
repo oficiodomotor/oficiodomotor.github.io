@@ -5,6 +5,7 @@ import { formatarMoeda, formatarPlaca } from '../lib/formatos'
 import { COR, ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
 import { nomeVeiculo } from '../lib/veiculos'
+import { useAuth } from '../hooks/useAuth'
 
 type OS = {
   id: string
@@ -17,6 +18,8 @@ type OS = {
 }
 
 export default function OrdensServico() {
+  const { perfil } = useAuth()
+  const funcionario = perfil?.papel === 'funcionario'
   const [lista, setLista] = useState<OS[]>([])
   const [filtro, setFiltro] = useState<'abertas' | StatusOS | 'todas'>('abertas')
   const [carregando, setCarregando] = useState(true)
@@ -45,7 +48,7 @@ export default function OrdensServico() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-800">Serviços</h1>
-        <Link to="/os/nova" className={botao}>+ Novo serviço</Link>
+        {!funcionario && <Link to="/os/nova" className={botao}>+ Novo serviço</Link>}
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
@@ -74,7 +77,7 @@ export default function OrdensServico() {
                 <div className="text-gray-700">{o.clientes?.nome}</div>
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>{o.motos ? `${nomeVeiculo(o.motos.tipo_veiculo)} · ${formatarPlaca(o.motos.placa)}${o.motos.modelo ? ' · ' + o.motos.modelo : ''}` : ''}</span>
-                  <span>{formatarMoeda(o.valor_total)}</span>
+                  {!funcionario && <span>{formatarMoeda(o.valor_total)}</span>}
                 </div>
               </Link>
             </li>

@@ -34,6 +34,7 @@ function Rotas() {
   const [verificandoAdmin, setVerificandoAdmin] = useState(true)
   const [tentandoPerfil, setTentandoPerfil] = useState(false)
   const planoCompleto = perfil?.oficina.plano === 'completo'
+  const funcionario = perfil?.papel === 'funcionario'
 
   useEffect(() => {
     let ativo = true
@@ -146,16 +147,16 @@ function Rotas() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Painel />} />
+        <Route index element={funcionario ? <Navigate to="/os" replace /> : <Painel />} />
         <Route path="os" element={<OrdensServico />} />
-        <Route path="os/nova" element={<NovaOS />} />
+        <Route path="os/nova" element={funcionario ? <Navigate to="/os" replace /> : <NovaOS />} />
         <Route path="os/:id" element={<OSDetalhe />} />
-        <Route path="clientes" element={<Clientes />} />
-        <Route path="clientes/:id" element={<ClienteDetalhe />} />
-        <Route path="catalogo" element={<Catalogo />} />
-        <Route path="lembretes" element={planoCompleto ? <Lembretes /> : <RecursoPlano />} />
-        <Route path="financeiro" element={planoCompleto ? <Financeiro /> : <RecursoPlano />} />
-        <Route path="configuracoes" element={<Configuracoes />} />
+        <Route path="clientes" element={funcionario ? <Navigate to="/os" replace /> : <Clientes />} />
+        <Route path="clientes/:id" element={funcionario ? <Navigate to="/os" replace /> : <ClienteDetalhe />} />
+        <Route path="catalogo" element={funcionario ? <Navigate to="/os" replace /> : <Catalogo />} />
+        <Route path="lembretes" element={funcionario ? <Navigate to="/os" replace /> : planoCompleto ? <Lembretes /> : <RecursoPlano />} />
+        <Route path="financeiro" element={funcionario ? <Navigate to="/os" replace /> : planoCompleto ? <Financeiro /> : <RecursoPlano />} />
+        <Route path="configuracoes" element={funcionario ? <Navigate to="/os" replace /> : <Configuracoes />} />
         <Route path="suporte" element={<Suporte />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
