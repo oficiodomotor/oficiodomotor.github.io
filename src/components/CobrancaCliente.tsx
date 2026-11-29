@@ -150,7 +150,7 @@ export default function CobrancaCliente() {
 
         {pendente && <div className="cc-payment-flow">
           <div className="cc-section-heading"><div><span>02 / PAGAMENTO EM ANDAMENTO</span><h3>Conclua sua ativação</h3></div><span className="cc-status-pill is-pending">{statusPagamento(pendente.status)}</span></div>
-          {oficinaQA && Number(pendente.valor) === 1 && <p className="cc-feedback cc-warning"><strong>TESTE QA — COBRANÇA REAL DE R$ 1,00.</strong> Esta cobrança foi criada exclusivamente para validar a integração em produção. Confira o recebedor no banco; não pague se o valor ou o recebedor estiver diferente.</p>}
+          {Number(pendente.valor) === 1 && <p className="cc-feedback cc-warning"><strong>ATENÇÃO — COBRANÇA PENDENTE DE R$ 1,00.</strong> Este é um registro antigo de teste. Confira o recebedor e a origem antes de pagar.</p>}
           <div className="cc-steps"><div className="is-done"><b>1</b><span>QR Code gerado</span></div><div className="is-current"><b>2</b><span>Pagamento Pix</span></div><div><b>3</b><span>Confirmação automática</span></div><div><b>4</b><span>Acesso liberado</span></div></div>
           <div className="cc-payment-summary"><div><span>PLANO</span><strong>{nomePlano(pendente.plano)}</strong></div><div><span>VALOR EXATO</span><strong className="cc-highlight">{moeda(Number(pendente.valor))}</strong></div><div><span>SOLICITADO EM</span><strong>{dataHora(pendente.criado_em)}</strong></div></div>
           {pendente.pix_payload ? <div className="cc-pix-card cc-asaas-pix">
