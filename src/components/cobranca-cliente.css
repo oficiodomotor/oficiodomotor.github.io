@@ -14,3 +14,4 @@
 .cc-cancel-payment-button:disabled{cursor:wait;opacity:.55}
 .cc-expired-note{margin:0 24px 18px;padding:12px 14px;border:1px solid #f0d49e;border-radius:9px;background:#fff9eb;color:#805313;font-size:10px;line-height:1.6}
 @media(max-width:640px){.cc-expired-note{margin-right:13px;margin-left:13px}}
+.cc-auto-release{display:flex;align-items:flex-start;gap:10px;margin-top:14px;border:1px solid #bfe3ce;border-radius:10px;background:#effaf3;padding:13px}.cc-auto-release>span{display:grid;width:25px;height:25px;flex:0 0 25px;place-items:center;border-radius:50%;background:#d7f1e1;color:#20774b;font-size:13px;font-weight:900}.cc-auto-release>div{display:flex;flex-direction:column;gap:4px}.cc-auto-release strong{color:#236b46;font-size:11px}.cc-auto-release p{margin:0;color:#4e705d;font-size:10px;line-height:1.6}
