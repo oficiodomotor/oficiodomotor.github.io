@@ -15,19 +15,19 @@ type OS = {
   id: string
   numero: number
   status: StatusOS
-  valor_total: number
+  valor_total?: number
   defeito_relatado: string | null
   km_entrada: number | null
   criado_em: string
   cliente_id: string
   oficina_id: string
-  token_publico: string
+  token_publico?: string
   moto_id: string
   mecanico_id: string | null
   clientes: { nome: string; telefone: string | null } | null
   motos: { placa: string; marca: string | null; modelo: string | null; tipo_veiculo: TipoVeiculo } | null
 }
-type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario: number; peca_id: string | null }
+type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario?: number; peca_id?: string | null }
 type Cat = { id: string; nome: string; preco: number; tipo_veiculo: TipoAtendimento }
 type Foto = { id: string; path: string; url: string }
 
@@ -64,12 +64,14 @@ export default function OSDetalhe() {
       const [a, b] = await Promise.all([
         supabase
           .from('ordens_servico')
-          .select('id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
+          .select(funcionario
+            ? 'id, numero, status, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)'
+            : 'id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
           .eq('id', id)
           .single(),
-        supabase
-          .from('os_itens')
-          .select('id, tipo, descricao, quantidade, valor_unitario, peca_id')
+        (funcionario
+          ? supabase.from('os_itens').select('id, tipo, descricao, quantidade')
+          : supabase.from('os_itens').select('id, tipo, descricao, quantidade, valor_unitario, peca_id'))
           .eq('os_id', id)
           .order('criado_em'),
       ])
@@ -404,7 +406,7 @@ export default function OSDetalhe() {
       {avisoNavegacao && <p className="rounded-lg bg-yellow-50 p-3 text-yellow-800" role="status">{avisoNavegacao}</p>}
       {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
 
-      {!funcionario && (itens.length === 0 ? (
+      {itens.length === 0 ? (
         <p className="text-gray-600">Nenhum item registrado. Use “Adicionar serviço ou peça” para montar este atendimento.</p>
       ) : (
         <ul className="space-y-2">
@@ -414,19 +416,19 @@ export default function OSDetalhe() {
                 <div>
                   <div className="font-semibold text-gray-800">{i.descricao}</div>
                   <div className="text-sm text-gray-500">
-                    {i.tipo === 'servico' ? 'Serviço' : 'Peça'} · {i.quantidade} x {formatarMoeda(Number(i.valor_unitario))}
+                    {i.tipo === 'servico' ? 'Serviço' : 'Peça'} · {i.quantidade}{!funcionario && i.valor_unitario != null ? ' x ' + formatarMoeda(Number(i.valor_unitario)) : ''}
                   </div>
                 </div>
-                <div className="font-semibold text-gray-800">{formatarMoeda(i.quantidade * Number(i.valor_unitario))}</div>
+                {!funcionario && <div className="font-semibold text-gray-800">{formatarMoeda(i.quantidade * Number(i.valor_unitario))}</div>}
               </div>
-              {!entregue && <div className="mt-2 flex justify-end gap-2 text-sm">
+              {!funcionario && !entregue && <div className="mt-2 flex justify-end gap-2 text-sm">
                 <button onClick={() => editar(i)} className="rounded-lg bg-gray-100 px-3 py-2">Editar</button>
                 <button onClick={() => removerItem(i)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Remover</button>
               </div>}
             </li>
           ))}
         </ul>
-      ))}
+      )}
 
       {!funcionario && <div className="flex items-center justify-between rounded-xl bg-gray-800 p-4 text-white">
         <span>Total</span>
