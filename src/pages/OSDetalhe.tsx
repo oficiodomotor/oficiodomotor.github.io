@@ -374,6 +374,7 @@ export default function OSDetalhe() {
           {funcionario && os.status === 'pronto' && <p className="mt-2 text-xs text-gray-500">Serviço marcado como pronto. Somente o dono pode confirmar a entrega.</p>}
           {funcionario && os.status !== 'aprovado' && os.status !== 'em_andamento' && os.status !== 'pronto' && os.status !== 'entregue' && <p className="mt-2 text-xs text-gray-500">Aguarde a aprovação do cliente ou uma ação do dono para alterar esta etapa.</p>}
           {entregue && <p className="mt-2 text-xs text-gray-500">Atendimento concluído. Para manter o histórico correto, não é possível mudar esta etapa nem os itens.</p>}
+          {!funcionario && <p className="mt-2 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">Quando houver lançamento financeiro vinculado, esta ordem de serviço não poderá ser excluída nem desvinculada do caixa. Isso preserva o histórico financeiro.</p>}
         </label>
         {!funcionario && <label className="block pt-1 text-sm text-gray-600">
           Responsável pelo atendimento
