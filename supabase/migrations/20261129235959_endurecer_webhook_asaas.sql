@@ -35,7 +35,7 @@ begin
   end if;
 
   if p_evento_id is null or length(p_evento_id) < 5
-     or p_evento_tipo <> 'PAYMENT_RECEIVED'
+     or p_evento_tipo is distinct from 'PAYMENT_RECEIVED'
      or p_asaas_payment_id is null
      or p_valor is null or p_valor <= 0 then
     raise exception 'Evento ou cobrança inválidos';
