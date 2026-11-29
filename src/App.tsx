@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { linkWhatsAppComercial } from './lib/comercial'
-import { AuthProvider, useAuth, erroCriacao } from './hooks/useAuth'
+import { AuthProvider, useAuth, erroCriacao, ERRO_CONTA_JA_VINCULADA } from './hooks/useAuth'
 import { Emblema } from './components/Cenario'
 import { supabase } from './lib/supabase'
 import './pages/cadastro-oficina.css'
@@ -80,6 +80,37 @@ function Rotas() {
   }
 
   if (!perfil) {
+    if (erroCriacao === ERRO_CONTA_JA_VINCULADA) {
+      return (
+        <main className="cadastro-erro min-h-screen flex items-center justify-center px-4 py-10">
+          <section className="cadastro-erro-card w-full max-w-lg rounded-3xl p-7 text-center sm:p-10">
+            <div className="flex items-center justify-center gap-3 text-sm font-bold tracking-widest">
+              <Emblema tamanho={42} />
+              <span>OFÍCIO DO MOTOR</span>
+            </div>
+            <h1 className="mt-8 text-3xl sm:text-4xl">Já existe um usuário vinculado</h1>
+            <p className="mt-4 leading-relaxed">
+              Esta conta já está vinculada a uma oficina. Não é necessário fazer um novo cadastro.
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-gray-300">
+              Tente entrar novamente com seu e-mail e senha. Se não lembrar a senha, escolha
+              <strong> “Esqueci minha senha” </strong>
+              na tela de login para redefini-la.
+            </p>
+            <button
+              onClick={async () => {
+                await supabase.auth.signOut()
+                navigate('/entrar', { replace: true })
+              }}
+              className="cadastro-erro-primario mt-7 w-full"
+            >
+              Ir para login
+            </button>
+          </section>
+        </main>
+      )
+    }
+
     const testeJaUtilizado = erroCriacao.toLocaleLowerCase('pt-BR').includes('já foi usado para iniciar um teste')
     const contato = linkWhatsAppComercial('Olá! Preciso de ajuda com o cadastro do Ofício do Motor.')
     return (
