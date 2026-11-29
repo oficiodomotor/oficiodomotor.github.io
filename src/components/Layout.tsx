@@ -25,7 +25,7 @@ const todos = [
   { to: '/', label: 'Painel', icone: 'painel' },
   { to: '/os', label: 'Serviços', icone: 'os' },
   { to: '/clientes', label: 'Clientes', icone: 'clientes' },
-  { to: '/catalogo', label: 'Preços', icone: 'catalogo' },
+  { to: '/catalogo', label: 'Catálogo', icone: 'catalogo' },
   { to: '/lembretes', label: 'Retornos', icone: 'lembretes' },
   { to: '/financeiro', label: 'Caixa', icone: 'financeiro' },
   { to: '/configuracoes', label: 'Ajustes', icone: 'config' },

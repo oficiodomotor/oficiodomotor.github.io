@@ -4,7 +4,7 @@ const etapas = [
   { nome: 'Visão geral', resumo: 'Veja o movimento da oficina, as ordens em andamento e os indicadores que ajudam a decidir o que merece atenção.', etiqueta: 'PAINEL DA OFICINA' },
   { nome: 'Ordens de serviço', resumo: 'Organize o atendimento por ordem, acompanhe o status e mantenha serviços e valores reunidos.', etiqueta: 'ROTINA ORGANIZADA' },
   { nome: 'Clientes e veículos', resumo: 'Localize o cadastro pelo nome ou pela placa e consulte os dados de cada veículo.', etiqueta: 'HISTÓRICO NA MÃO' },
-  { nome: 'Estoque e financeiro', resumo: 'No Plano Completo, acompanhe peças, estoque mínimo, entradas, saídas e valores a receber.', etiqueta: 'CONTROLE DO NEGÓCIO' },
+  { nome: 'Estoque e financeiro', resumo: 'No Plano Completo, organize peças por aplicação, acompanhe o que precisa repor e veja o que falta receber ou pagar.', etiqueta: 'CONTROLE DO NEGÓCIO' },
 ]
 
 const dataDemonstracao = () => new Intl.DateTimeFormat('pt-BR', {
@@ -64,11 +64,11 @@ export default function TourGuiado() {
 
               {etapa === 3 && <>
                 <div className="sp-demo-complete-grid">
-                  <div className="sp-demo-panel"><strong>Peças e estoque <small>catálogo</small></strong>
+                  <div className="sp-demo-panel"><strong>Peças e materiais <small>por veículo</small></strong>
                     {[
-                      ['Óleo 10W30','02 un.','sp-stock-low'],
-                      ['Filtro de óleo','12 un.','sp-stock-ok'],
-                      ['Pastilha de freio','01 un.','sp-stock-low'],
+                      ['Óleo 10W30 · motos','02 un.','sp-stock-low'],
+                      ['Filtro de óleo · carros','12 un.','sp-stock-ok'],
+                      ['Pastilha de freio · ambos','01 un.','sp-stock-low'],
                     ].map(row=><div className="sp-demo-stock-row" key={row[0]}><span>{row[0]}</span><b className={row[2]}>{row[1]}</b></div>)}
                     <small className="sp-demo-panel-note">Exemplo de quantidades e estoque mínimo.</small>
                   </div>

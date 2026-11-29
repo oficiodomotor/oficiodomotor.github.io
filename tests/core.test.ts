@@ -13,6 +13,7 @@ import {
 import { linkWhatsApp, msgLembrete, msgOrcamento, msgPronta } from '../src/lib/whatsapp'
 import { ROTULO, STATUS } from '../src/lib/status'
 import { dataBR, somarDias, TIPOS } from '../src/lib/lembretes'
+import { aplicavelAoVeiculo, rotuloAplicacao } from '../src/lib/veiculos'
 
 describe('mensagens de erro do banco', () => {
   it('distingue conflito de código de peça, placa e outros registros', () => {
@@ -98,6 +99,20 @@ describe('orçamento e comunicação por WhatsApp', () => {
     expect(msgPronta(moto, 150).toLowerCase()).toContain('sua honda cg 160')
     expect(msgPronta(moto, 150, 'Oi {cliente}: total {total}')).toContain('Oi Carlos: total')
     expect(msgLembrete(moto, 'troca de óleo', 'Olá {cliente}, {tipo}')).toBe('Olá Carlos, troca de óleo')
+  })
+})
+
+describe('catálogo por tipo de veículo', () => {
+  it('separa itens de motos e carros e mantém itens universais', () => {
+    expect(aplicavelAoVeiculo('moto', 'moto')).toBe(true)
+    expect(aplicavelAoVeiculo('moto', 'carro')).toBe(false)
+    expect(aplicavelAoVeiculo('carro', 'carro')).toBe(true)
+    expect(aplicavelAoVeiculo('carro', 'moto')).toBe(false)
+    expect(aplicavelAoVeiculo('ambos', 'moto')).toBe(true)
+    expect(aplicavelAoVeiculo('ambos', 'carro')).toBe(true)
+    expect(rotuloAplicacao('moto')).toBe('Só motos')
+    expect(rotuloAplicacao('carro')).toBe('Só carros')
+    expect(rotuloAplicacao('ambos')).toBe('Motos e carros')
   })
 })
 
