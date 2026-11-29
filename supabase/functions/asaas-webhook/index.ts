@@ -2,7 +2,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -15,6 +18,8 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -26,22 +31,29 @@ Deno.serve(async (req: Request) => {
   if (!webhookToken || !apiKey || !apiBase || !supabaseUrl || !serviceKey) {
     return json({ error: "Webhook not configured" }, 503);
   }
-  if (apiBase !== "https://api.asaas.com/v3") return json({ error: "This environment accepts only the Asaas production API" }, 503);
+  if (apiBase !== "https://api.asaas.com/v3") {
+    return json({ error: "This environment accepts only the Asaas production API" }, 503);
+  }
 
   const receivedToken = req.headers.get("asaas-access-token") ?? "";
   if (!safeEqual(receivedToken, webhookToken)) return json({ error: "Unauthorized" }, 401);
 
   try {
     const event = await req.json();
-    const eventId = String(event?.id ?? "");
-    const eventType = String(event?.event ?? "");
-    const asaasPaymentId = String(event?.payment?.id ?? "");
+    const eventId = typeof event?.id === "string" ? event.id : "";
+    const eventType = typeof event?.event === "string" ? event.event : "";
+    const asaasPaymentId = typeof event?.payment?.id === "string" ? event.payment.id : "";
     if (!eventId || !eventType || !asaasPaymentId) return json({ received: true, ignored: true });
     if (eventType !== "PAYMENT_RECEIVED") return json({ received: true, ignored: true });
 
+    // Never trust webhook payload fields alone: retrieve the charge from Asaas.
     const apiResponse = await fetch(apiBase + "/payments/" + encodeURIComponent(asaasPaymentId), {
       method: "GET",
-      headers: { "access_token": apiKey, "Accept": "application/json", "User-Agent": "OficioDoMotor/1.0" },
+      headers: {
+        "access_token": apiKey,
+        "Accept": "application/json",
+        "User-Agent": "OficioDoMotor/1.0",
+      },
     });
     const payment = await apiResponse.json().catch(() => ({}));
     if (!apiResponse.ok) return json({ error: "Could not verify payment with Asaas" }, 502);
@@ -49,91 +61,109 @@ Deno.serve(async (req: Request) => {
       return json({ received: true, ignored: true, reason: "Payment not received as PIX" });
     }
 
-    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
-    const pixQrCodeId = typeof payment.pixQrCodeId === "string" ? payment.pixQrCodeId : null;
-    let { data: localPayment, error: localError } = await admin
-      .from("pagamentos_assinatura")
-      .select("id,valor,status,provedor,asaas_pix_qrcode_id")
-      .eq("asaas_payment_id", asaasPaymentId)
-      .maybeSingle();
+    const amount = Number(payment.value);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return json({ error: "Invalid payment amount from Asaas" }, 400);
+    }
 
-    // Static QR payments are created by Asaas only after the payer completes
-    // the transfer. Match the received charge to the QR ID saved at generation.
-    if (!localPayment && pixQrCodeId) {
+    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+    const pixQrCodeId = typeof payment.pixQrCodeId === "string" && payment.pixQrCodeId.length
+      ? payment.pixQrCodeId
+      : null;
+    const externalReference = typeof payment.externalReference === "string"
+      ? payment.externalReference
+      : null;
+
+    const columns = "id,valor,status,provedor,asaas_payment_id,asaas_pix_qrcode_id";
+    let localPayment: {
+      id: string;
+      valor: number;
+      status: string;
+      provedor: string;
+      asaas_payment_id: string | null;
+      asaas_pix_qrcode_id: string | null;
+    } | null = null;
+
+    // Resolve the local record using exactly one authoritative reference.
+    // A static QR must match its saved QR ID. Only legacy dynamic PIX records
+    // without a saved QR may use externalReference = local UUID.
+    if (pixQrCodeId) {
       const matched = await admin.from("pagamentos_assinatura")
-        .select("id,valor,status,provedor,asaas_pix_qrcode_id")
+        .select(columns)
         .eq("asaas_pix_qrcode_id", pixQrCodeId)
         .maybeSingle();
+      if (matched.error) return json({ error: "Could not load local payment by QR reference" }, 500);
       localPayment = matched.data;
-      localError = matched.error;
-      if (localPayment && localPayment.provedor === "asaas") {
-        const { error: linkError } = await admin.from("pagamentos_assinatura").update({
-          asaas_payment_id: asaasPaymentId,
-          asaas_status: payment.status,
-        }).eq("id", localPayment.id).is("asaas_payment_id", null);
-        if (linkError) return json({ error: "Could not link received Asaas payment" }, 500);
-      }
-    }
-
-    // Compatibility with older dynamic-QR charges already created by the previous flow.
-    if (!localPayment && payment.externalReference) {
-      const fallback = await admin.from("pagamentos_assinatura")
-        .select("id,valor,status,provedor,asaas_pix_qrcode_id")
-        .eq("id", payment.externalReference)
+    } else if (externalReference && UUID_RE.test(externalReference)) {
+      const matched = await admin.from("pagamentos_assinatura")
+        .select(columns)
+        .eq("id", externalReference)
         .maybeSingle();
-      localPayment = fallback.data;
-      localError = fallback.error;
-      if (localPayment && localPayment.provedor === "asaas") {
-        await admin.from("pagamentos_assinatura").update({ asaas_payment_id: asaasPaymentId, asaas_status: payment.status }).eq("id", localPayment.id);
-      }
+      if (matched.error) return json({ error: "Could not load local payment by external reference" }, 500);
+      localPayment = matched.data;
+    } else {
+      return json({ received: true, ignored: true, reason: "Payment has no supported local reference" });
     }
 
-    if (localError) return json({ error: "Could not load local payment" }, 500);
     if (!localPayment) return json({ received: true, ignored: true, reason: "Payment not linked" });
     if (localPayment.provedor !== "asaas") return json({ error: "Payment provider mismatch" }, 400);
 
-    // For a static QR, the QR ID is the binding. For legacy dynamic charges,
-    // externalReference must match the local payment ID.
-    if (pixQrCodeId) {
-      if (localPayment.asaas_pix_qrcode_id !== pixQrCodeId) return json({ error: "Static QR reference mismatch" }, 400);
-    } else if (payment.externalReference !== localPayment.id) {
-      return json({ error: "Payment reference mismatch" }, 400);
+    // If Asaas already linked this local record to another charge, refuse it.
+    if (localPayment.asaas_payment_id && localPayment.asaas_payment_id !== asaasPaymentId) {
+      return json({ error: "Local payment is already linked to another Asaas charge" }, 409);
     }
+    if (pixQrCodeId) {
+      if (localPayment.asaas_pix_qrcode_id !== pixQrCodeId) {
+        return json({ error: "Static QR reference mismatch" }, 400);
+      }
+    } else if (localPayment.asaas_pix_qrcode_id !== null || externalReference !== localPayment.id) {
+      return json({ error: "Dynamic PIX reference mismatch" }, 400);
+    }
+
     if (Math.abs(Number(payment.value) - Number(localPayment.valor)) > 0.01) {
       return json({ error: "Payment amount mismatch" }, 400);
     }
 
-    // Um pagamento pode ter sido liquidado instantes antes do cancelamento ou
-    // da expiração, enquanto o webhook ainda estava a caminho. Como o Asaas já
-    // confirmou RECEIVED e o QR/valor foram validados acima, reabrimos somente
-    // esse registro para que a RPC aplique a ativação de forma idempotente.
-    if (localPayment.status === "cancelado" || localPayment.status === "expirado") {
-      const { data: reopened, error: reopenError } = await admin
-        .from("pagamentos_assinatura")
-        .update({ status: "aguardando_pagamento" })
+    // Associate only after every independent reference and amount check passes.
+    // The conditional UPDATE is race-safe; a concurrent conflicting link is rejected.
+    if (!localPayment.asaas_payment_id) {
+      const linked = await admin.from("pagamentos_assinatura")
+        .update({ asaas_payment_id: asaasPaymentId, asaas_status: payment.status })
         .eq("id", localPayment.id)
-        .in("status", ["cancelado", "expirado"])
-        .select("id")
+        .is("asaas_payment_id", null)
+        .select("id,asaas_payment_id")
         .maybeSingle();
-      if (reopenError) return json({ error: "Could not reopen received payment" }, 500);
-      if (!reopened) {
+      if (linked.error) return json({ error: "Could not link verified Asaas payment" }, 500);
+
+      if (!linked.data) {
         const latest = await admin.from("pagamentos_assinatura")
-          .select("status").eq("id", localPayment.id).maybeSingle();
-        if (latest.data?.status !== "confirmado") {
-          return json({ error: "Payment state changed during confirmation" }, 409);
+          .select("asaas_payment_id")
+          .eq("id", localPayment.id)
+          .maybeSingle();
+        if (latest.error || latest.data?.asaas_payment_id !== asaasPaymentId) {
+          return json({ error: "Local payment link changed during confirmation" }, 409);
         }
-        return json({ received: true, processed: true });
       }
+    } else {
+      const refreshed = await admin.from("pagamentos_assinatura")
+        .update({ asaas_status: payment.status })
+        .eq("id", localPayment.id)
+        .eq("asaas_payment_id", asaasPaymentId);
+      if (refreshed.error) return json({ error: "Could not refresh verified Asaas status" }, 500);
     }
 
-    const { data: vencimento, error: confirmError } = await admin.rpc("asaas_confirmar_pagamento", {
+    // Confirmation and subscription activation are atomic in the database.
+    // Expired/cancelled records are reopened only inside this validated RPC.
+    const { data: dueDate, error: confirmError } = await admin.rpc("asaas_confirmar_pagamento", {
       p_evento_id: eventId,
       p_evento_tipo: eventType,
       p_asaas_payment_id: asaasPaymentId,
-      p_valor: Number(payment.value),
+      p_valor: amount,
+      p_asaas_pix_qrcode_id: pixQrCodeId,
+      p_external_reference: externalReference,
     });
     if (confirmError) return json({ error: "Could not activate subscription" }, 500);
-    return json({ received: true, processed: true, dueDate: vencimento ?? null });
+    return json({ received: true, processed: true, dueDate: dueDate ?? null });
   } catch {
     return json({ error: "Invalid webhook payload" }, 400);
   }
