@@ -177,9 +177,9 @@ export default function CatalogoPecas() {
 
       <div className="flex items-center justify-between gap-3">
         <input className={campo} placeholder="Buscar por nome ou código" value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <button className={botao + ' whitespace-nowrap'} onClick={aberto ? fechar : abrirNova}>
+        {perfil?.papel === 'dono' && <button className={botao + ' whitespace-nowrap'} onClick={aberto ? fechar : abrirNova}>
           {aberto ? 'Cancelar' : '+ Nova peça'}
-        </button>
+        </button>}
       </div>
 
       {qtdBaixo > 0 && (
@@ -193,7 +193,7 @@ export default function CatalogoPecas() {
         </button>
       )}
 
-      {aberto && (
+      {aberto && perfil?.papel === 'dono' && (
         <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
           <h3 className="font-semibold text-gray-800">{editId ? 'Editar item' : 'Adicionar ao estoque'}</h3>
           <input className={campo} placeholder="Nome da peça ou material" required value={f.nome} onChange={set('nome')} />
@@ -285,7 +285,7 @@ export default function CatalogoPecas() {
                     </ol>}
                 </div>
               )}
-              {ajusteId === p.id && (
+              {ajusteId === p.id && perfil?.papel === 'dono' && (
                 <div className="mt-3 space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3">
                   <p className="text-sm font-medium text-gray-800">Registrar ajuste de estoque</p>
                   <label className="block text-sm text-gray-600">Nova quantidade
