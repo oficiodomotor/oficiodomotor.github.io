@@ -98,9 +98,11 @@ export default function CatalogoPecas() {
   }
 
   async function remover(p: Peca) {
-    if (!window.confirm(`Remover "${p.nome}" do estoque? Os históricos dos atendimentos não serão alterados.`)) return
+    if (!window.confirm(`Remover "${p.nome}" do catálogo? Se esta peça estiver vinculada a algum atendimento, a exclusão será bloqueada para preservar o histórico.`)) return
     const { error } = await supabase.from('pecas').delete().eq('id', p.id)
-    if (error) setErro(mensagemErro(error))
+    if (error) setErro(error.code === '23503'
+      ? 'Esta peça está vinculada a um ou mais atendimentos e não pode ser removida. Preserve o cadastro para manter o histórico.'
+      : mensagemErro(error))
     else await carregar()
   }
 
