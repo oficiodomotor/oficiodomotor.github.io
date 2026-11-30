@@ -199,7 +199,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
             </>
           )}
           {(modo === 'recuperar' || modo === 'redefinir') && (
-            <button type="button" onClick={() => { setModo('entrar'); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
+            <button type="button" onClick={() => { setModo('entrar'); setSenhaAlterada(false); setSenhaNova(''); setConfirmarSenha(''); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
               Voltar para entrar
             </button>
           )}
