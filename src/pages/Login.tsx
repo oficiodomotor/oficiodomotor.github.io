@@ -141,12 +141,14 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <p className="rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">
                 Funcionário: entre com seu usuário e o código fornecido pelo dono da oficina. Se esqueceu, peça ao responsável para gerar um novo código de acesso.
               </p>
+              <button type="button" onClick={() => { setModo('recuperar'); setErro(''); setAviso('') }} className="link">
                 Esqueci minha senha (responsável)
               </button>
               <a href="https://wa.me/5579998424306?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
             </>
           )}
           {(modo === 'recuperar' || modo === 'redefinir') && (
+            <button type="button" onClick={() => { setModo('entrar'); setSenhaAlterada(false); setSenhaNova(''); setConfirmarSenha(''); setErro(''); setAviso('') }} className="link">
               Voltar para entrar
             </button>
           )}
