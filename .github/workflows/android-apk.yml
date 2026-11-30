@@ -108,9 +108,19 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Build website including the official APK
+      - name: Build website and publish Android OTA bundle
         run: |
           npm run build
+          mkdir -p dist/ota/android
+          (cd dist && zip -qr ota/android/bundle.zip . -x 'ota/*' 'downloads/*')
+          OTA_SHA256=$(sha256sum dist/ota/android/bundle.zip | cut -d ' ' -f1)
+          cat > dist/ota/android/latest.json <<EOF
+          {
+            "version": "${GITHUB_SHA}",
+            "url": "https://oficiodomotor.github.io/ota/android/bundle.zip",
+            "sha256": "${OTA_SHA256}"
+          }
+          EOF
           mkdir -p dist/downloads
           cp android/app/build/outputs/apk/release/app-release.apk dist/downloads/OficioDoMotor.apk
           cp dist/index.html dist/404.html
