@@ -1,6 +1,14 @@
 export const TIPOS = ['oleo', 'revisao', 'pneu', 'outro'] as const
 export type TipoLembrete = (typeof TIPOS)[number]
 
+import { lerNumeroEstrito } from './formatos'
+
+export function validarKmPrevisto(valor: string): number | null {
+  if (!valor.trim()) return null
+  const km = lerNumeroEstrito(valor)
+  return km !== null && Number.isSafeInteger(km) && km >= 0 ? km : null
+}
+
 export const TIPO_ROTULO: Record<TipoLembrete, string> = {
   oleo: 'Troca de óleo',
   revisao: 'Revisão',
