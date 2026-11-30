@@ -38,12 +38,13 @@ Deno.serve(async (req: Request) => {
 
     const { data: os, error: erroOS } = await admin
       .from("ordens_servico")
-      .select("id, oficina_id")
+      .select("id, oficina_id, token_publico_expira_em")
       .eq("token_publico", token)
+      .gt("token_publico_expira_em", new Date().toISOString())
       .maybeSingle()
 
     if (erroOS) throw erroOS
-    if (!os) return json({ fotos: [] })
+    if (!os) return json({ error: "Orçamento não encontrado ou link expirado." }, 404)
 
     const { data: oficina, error: erroOficina } = await admin
       .from("oficinas")
