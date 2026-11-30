@@ -56,7 +56,7 @@ BEGIN
     v_origem := nullif(current_setting('app.stock_source', true), '');
     v_motivo := nullif(current_setting('app.stock_reason', true), '');
     v_os_id := nullif(current_setting('app.stock_os_id', true), '')::uuid;
-    IF v_origem NOT IN ('ajuste_manual','os_inicio','os_finalizacao','os_item') THEN
+    IF v_origem IS NULL OR v_origem NOT IN ('ajuste_manual','os_inicio','os_finalizacao','os_item') THEN
       RAISE EXCEPTION 'Alterações de estoque devem passar por uma operação identificada.'
         USING ERRCODE = '42501';
     END IF;
