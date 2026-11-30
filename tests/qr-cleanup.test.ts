@@ -55,4 +55,22 @@ describe("recuperação de QR Pix após falha", () => {
       persistedQrId: "qr-existente",
     })).toBe("delete-orphan");
   });
+  it("detecta somente pagamento PIX recebido vinculado ao QR exato", async () => {
+    const { classifyReceivedPixPayments } = await import("../supabase/functions/_shared/qr-cleanup");
+    expect(classifyReceivedPixPayments([
+      { status: "RECEIVED", billingType: "PIX", pixQrCodeId: "qr-123" },
+    ], "qr-123")).toBe(true);
+    expect(classifyReceivedPixPayments([
+      { status: "PENDING", billingType: "PIX", pixQrCodeId: "qr-123" },
+    ], "qr-123")).toBe(false);
+    expect(classifyReceivedPixPayments([
+      { status: "RECEIVED", billingType: "PIX", pixQrCodeId: "qr-outro" },
+    ], "qr-123")).toBe(false);
+  });
+
+  it("trata resposta inválida da API como estado desconhecido", async () => {
+    const { classifyReceivedPixPayments } = await import("../supabase/functions/_shared/qr-cleanup");
+    expect(classifyReceivedPixPayments(null, "qr-123")).toBe(null);
+  });
+
 });
