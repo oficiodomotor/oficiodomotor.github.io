@@ -483,12 +483,33 @@ export default function OSDetalhe() {
 
       {!funcionario && (completo ? (
       <div className="space-y-3 rounded-xl bg-white p-4 shadow">
-        <div className="flex items-center justify-between gap-3">
+        <div className="space-y-2">
           <h2 className="text-lg font-bold text-gray-800">Fotos</h2>
-          <label className={botao + ' cursor-pointer'}>
-            {enviandoFoto ? 'Enviando...' : '+ Foto'}
-            <input type="file" accept="image/*" capture="environment" multiple hidden disabled={enviandoFoto} onChange={(e) => { enviarFotos(e.target.files); e.target.value = '' }} />
-          </label>
+          <p className="text-sm text-gray-600">Tire uma foto agora ou escolha uma imagem já salva no celular.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className={botao + ' cursor-pointer text-center'}>
+              {enviandoFoto ? 'Enviando...' : '📷 Tirar foto'}
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                disabled={enviandoFoto}
+                onChange={(e) => { enviarFotos(e.target.files); e.target.value = '' }}
+              />
+            </label>
+            <label className={botao + ' cursor-pointer text-center'}>
+              {enviandoFoto ? 'Enviando...' : '🖼️ Anexar foto'}
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                disabled={enviandoFoto}
+                onChange={(e) => { enviarFotos(e.target.files); e.target.value = '' }}
+              />
+            </label>
+          </div>
         </div>
         {fotos.length === 0 ? (
           <p className="text-sm text-gray-600">Sem fotos. Elas aparecem no orçamento do cliente.</p>
