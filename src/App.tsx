@@ -161,7 +161,7 @@ function Rotas() {
         <Route path="catalogo" element={funcionario ? <Navigate to="/os" replace /> : <Catalogo />} />
         <Route path="lembretes" element={funcionario ? <Navigate to="/os" replace /> : planoCompleto ? <Lembretes /> : <RecursoPlano />} />
         <Route path="financeiro" element={funcionario ? <Navigate to="/os" replace /> : planoCompleto ? <Financeiro /> : <RecursoPlano />} />
-        <Route path="pagamentos" element={funcionario ? <Navigate to="/os" replace /> : <CobrancaCliente />} />
+        <Route path="pix" element={funcionario ? <Navigate to="/os" replace /> : <CobrancaCliente />} />
         <Route path="configuracoes" element={funcionario ? <Navigate to="/os" replace /> : <Configuracoes />} />
         <Route path="suporte" element={<Suporte />} />
         <Route path="*" element={<Navigate to="/" replace />} />
