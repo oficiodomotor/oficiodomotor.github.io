@@ -160,20 +160,21 @@ Deno.serve(async (req: Request) => {
     let responseStatus = 400;
     let recoveryMessage: string | null = null;
 
-    if (pagamentoId) {
-      const { data: currentPayment, error: lookupError } = qrId
+    try {
+      if (pagamentoId) {
+        const { data: currentPayment, error: lookupError } = qrId
         ? await admin.from("pagamentos_assinatura")
             .select("asaas_pix_qrcode_id")
             .eq("id", pagamentoId)
             .maybeSingle()
         : { data: null, error: null };
 
-      const action = decideQrFailureAction({
-        creationAttempted: qrCreationAttempted,
-        qrId,
-        lookupSucceeded: !lookupError,
-        persistedQrId: currentPayment?.asaas_pix_qrcode_id ?? null,
-      });
+        const action = decideQrFailureAction({
+          creationAttempted: qrCreationAttempted,
+          qrId,
+          lookupSucceeded: !lookupError,
+          persistedQrId: currentPayment?.asaas_pix_qrcode_id ?? null,
+        });
 
       if (action === "cancel-local") {
         const { error: cancelError } = await admin.from("pagamentos_assinatura")
@@ -232,6 +233,10 @@ Deno.serve(async (req: Request) => {
         }));
         responseStatus = 502;
       }
+      }
+    } catch {
+      console.error("PIX_QR_FAILURE_RECOVERY_FAILED", JSON.stringify({ pagamentoId }));
+      responseStatus = 502;
     }
 
     const message = error instanceof Error ? error.message : "Erro inesperado ao gerar PIX.";
