@@ -36,7 +36,8 @@ begin
   if not public.admin_eh_admin() then
     raise exception 'Acesso administrativo não autorizado' using errcode = '42501';
   end if;
-  if v_email = '' or v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+  if v_email = '' or position('@' in v_email) < 2
+     or position('.' in split_part(v_email, '@', 2)) < 2 then
     raise exception 'Informe um e-mail válido.';
   end if;
 
@@ -138,7 +139,7 @@ begin
   if v_email = '' or p_oficina_id is null then
     raise exception 'Informe o e-mail e a oficina.';
   end if;
-  if length(btrim(coalesce(p_motivo,''))) < 15 or length(btrim(p_motivo)) > 500 then
+  if length(btrim(coalesce(p_motivo,''))) < 15 or length(btrim(coalesce(p_motivo,''))) > 500 then
     raise exception 'Justificativa obrigatória (15 a 500 caracteres).';
   end if;
 
@@ -210,10 +211,10 @@ begin
   if not public.admin_eh_admin() then
     raise exception 'Acesso administrativo não autorizado' using errcode = '42501';
   end if;
-  if v_email = '' or not coalesce(p_liberar_email,false) and not coalesce(p_liberar_telefone,false) then
+  if v_email = '' or (not coalesce(p_liberar_email,false) and not coalesce(p_liberar_telefone,false)) then
     raise exception 'Selecione ao menos uma reserva para liberar.';
   end if;
-  if length(btrim(coalesce(p_motivo,''))) < 15 or length(btrim(p_motivo)) > 500 then
+  if length(btrim(coalesce(p_motivo,''))) < 15 or length(btrim(coalesce(p_motivo,''))) > 500 then
     raise exception 'Justificativa obrigatória (15 a 500 caracteres).';
   end if;
 
@@ -244,49 +245,8 @@ begin
   end if;
 
   if coalesce(p_liberar_telefone,false) then
-    if v_telefone !~ '^[1-9][1-9]9?[0-9]{8}
+    if v_telefone !~ '^[1-9][1-9]9?[0-9]{8}$' then
       raise exception 'A conta não possui telefone válido para liberar.';
-    end if;
-    delete from public.testes_usados where chave = 'tel:' || v_telefone;
-    get diagnostics v_telefone_removido = row_count;
-  end if;
-
-  if coalesce(p_liberar_email,false) then
-    delete from public.testes_usados where chave = 'email:' || v_canonico;
-    get diagnostics v_email_removido = row_count;
-  end if;
-
-  if v_email_removido + v_telefone_removido = 0 then
-    raise exception 'Nenhuma reserva encontrada para este e-mail ou telefone.';
-  end if;
-
-  insert into public.admin_auditoria_cadastros(admin_id,email,acao,motivo,detalhes)
-  values (auth.uid(),v_email,'liberar_reserva_trial',btrim(p_motivo),
-    jsonb_build_object('email_liberado',v_email_removido=1,'telefone_liberado',v_telefone_removido=1,
-      'telefone',nullif(v_telefone,''),'auth_user_id',case when v_user_found then v_user.id else null end));
-
-  return jsonb_build_object('email_liberado',v_email_removido=1,'telefone_liberado',v_telefone_removido=1);
-end;
-$$;
-
-revoke all on function public.admin_diagnosticar_cadastro(text) from public, anon;
-revoke all on function public.admin_reassociar_dono_oficina(text,uuid,text,text) from public, anon;
-revoke all on function public.admin_liberar_reserva_trial(text,boolean,boolean,text) from public, anon;
-grant execute on function public.admin_diagnosticar_cadastro(text) to authenticated;
-grant execute on function public.admin_reassociar_dono_oficina(text,uuid,text,text) to authenticated;
-grant execute on function public.admin_liberar_reserva_trial(text,boolean,boolean,text) to authenticated;
-
-comment on table public.admin_auditoria_cadastros is
-  'Auditoria imutável das ações de recuperação de cadastro executadas por administradores.';
- then
-      raise exception 'A conta não possui telefone válido para liberar.';
-    end if;
-    if exists (
-      select 1 from public.oficinas o
-      where regexp_replace(coalesce(o.telefone,''), '[^0-9]', '', 'g') = v_telefone
-        and not exists(select 1 from public.usuarios u where u.oficina_id=o.id and u.papel='dono')
-    ) then
-      raise exception 'Existe uma oficina sem responsável com este telefone. Recupere o vínculo antes de liberar o telefone.';
     end if;
     delete from public.testes_usados where chave = 'tel:' || v_telefone;
     get diagnostics v_telefone_removido = row_count;
