@@ -31,6 +31,7 @@ declare
   v_profile jsonb := null;
   v_orfas jsonb := '[]'::jsonb;
   v_alertas jsonb := '[]'::jsonb;
+  v_auditoria jsonb := '[]'::jsonb;
 begin
   if not public.admin_eh_admin() then
     raise exception 'Acesso administrativo não autorizado' using errcode = '42501';
@@ -72,12 +73,27 @@ begin
   );
 
   select coalesce(jsonb_agg(jsonb_build_object(
-    'motivo', a.motivo, 'criado_em', a.criado_em, 'revisado_em', a.revisado_em
-  ) order by a.criado_em desc), '[]'::jsonb)
+    'motivo', x.motivo, 'criado_em', x.criado_em, 'revisado_em', x.revisado_em
+  ) order by x.criado_em desc), '[]'::jsonb)
   into v_alertas
-  from public.alertas_seguranca a
-  where lower(a.email) = v_email
-  limit 20;
+  from (
+    select a.motivo,a.criado_em,a.revisado_em
+    from public.alertas_seguranca a
+    where lower(a.email) = v_email
+    order by a.criado_em desc limit 20
+  ) x;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'acao', x.acao, 'motivo', x.motivo, 'criado_em', x.criado_em,
+    'oficina_id', x.oficina_id, 'detalhes', x.detalhes
+  ) order by x.criado_em desc), '[]'::jsonb)
+  into v_auditoria
+  from (
+    select a.acao,a.motivo,a.criado_em,a.oficina_id,a.detalhes
+    from public.admin_auditoria_cadastros a
+    where lower(a.email) = v_email
+    order by a.criado_em desc limit 20
+  ) x;
 
   return jsonb_build_object(
     'email', v_email,
@@ -94,7 +110,8 @@ begin
       select 1 from public.testes_usados t where t.chave = 'tel:' || v_telefone
     ) else false end,
     'oficinas_sem_dono', v_orfas,
-    'alertas', v_alertas
+    'alertas', v_alertas,
+    'auditoria', v_auditoria
   );
 end;
 $$;
@@ -147,13 +164,12 @@ begin
     into v_oficina_nome, v_telefone_oficina
   from public.oficinas o
   where o.id = p_oficina_id
-    and not exists (
-      select 1 from public.usuarios u
-      where u.oficina_id = o.id and u.papel = 'dono'
-    )
   for update;
   if not found then
-    raise exception 'Oficina não encontrada ou já possui responsável.';
+    raise exception 'Oficina não encontrada.';
+  end if;
+  if exists (select 1 from public.usuarios u where u.oficina_id = p_oficina_id and u.papel = 'dono') then
+    raise exception 'A oficina já possui responsável.';
   end if;
   if v_telefone_oficina <> v_telefone then
     raise exception 'O telefone da conta não corresponde ao telefone da oficina. Não foi feito nenhum vínculo.';
