@@ -61,6 +61,16 @@ async function bloquearRedeExterna(context: BrowserContext, papel?: Papel) {
       return
     }
 
+    // A folha de estilos externa é simulada localmente; o navegador nunca acessa a internet.
+    if (url.hostname === 'fonts.googleapis.com') {
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'text/css' },
+        body: '',
+      })
+      return
+    }
+
     if (url.hostname !== SUPABASE_HOST) {
       requisicoesBloqueadas.push(url.origin)
       await route.abort()
