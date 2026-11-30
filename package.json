@@ -14,7 +14,8 @@
     "android:open": "cap open android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug",
     "test": "npx --yes vitest@3.2.4 run",
-    "build:test": "tsc --noEmit && vite build --mode test"
+    "build:test": "tsc --noEmit && vite build --mode test",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
