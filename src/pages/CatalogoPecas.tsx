@@ -14,6 +14,7 @@ type Peca = {
   estoque_minimo: number
   tipo_veiculo: TipoAtendimento
 }
+type MovimentoEstoque = { id: string; origem: string; quantidade_delta: number; saldo_anterior: number; saldo_posterior: number; motivo: string; criado_em: string; os_id: string | null }
 type Formulario = { nome: string; codigo: string; preco: string; qtd: string; min: string; tipoVeiculo: TipoAtendimento }
 const vazio = (tipo: TipoAtendimento): Formulario => ({ nome: '', codigo: '', preco: '', qtd: '0', min: '0', tipoVeiculo: tipo })
 const baixo = (p: Peca) => p.quantidade_estoque <= p.estoque_minimo
@@ -34,6 +35,10 @@ export default function CatalogoPecas() {
   const [ajusteQtd, setAjusteQtd] = useState('')
   const [ajusteMotivo, setAjusteMotivo] = useState('')
   const [ajustando, setAjustando] = useState(false)
+  const [historicoId, setHistoricoId] = useState<string | null>(null)
+  const [historico, setHistorico] = useState<MovimentoEstoque[]>([])
+  const [carregandoHistorico, setCarregandoHistorico] = useState(false)
+  const [erroHistorico, setErroHistorico] = useState('')
 
   async function carregar() {
     setErro('')
@@ -118,6 +123,26 @@ export default function CatalogoPecas() {
     setAjusteQtd('')
     setAjusteMotivo('')
     await carregar()
+  }
+
+  async function alternarHistorico(p: Peca) {
+    if (historicoId === p.id) {
+      setHistoricoId(null)
+      return
+    }
+    setHistoricoId(p.id)
+    setHistorico([])
+    setErroHistorico('')
+    setCarregandoHistorico(true)
+    const { data, error } = await supabase
+      .from('movimentacoes_estoque')
+      .select('id, origem, quantidade_delta, saldo_anterior, saldo_posterior, motivo, criado_em, os_id')
+      .eq('peca_id', p.id)
+      .order('criado_em', { ascending: false })
+      .limit(20)
+    setCarregandoHistorico(false)
+    if (error) setErroHistorico(mensagemErro(error))
+    else setHistorico((data ?? []) as MovimentoEstoque[])
   }
 
   async function remover(p: Peca) {
@@ -222,11 +247,34 @@ export default function CatalogoPecas() {
               <div className="mt-2 flex items-center justify-between text-sm text-gray-500">
                 <span>Mínimo: {p.estoque_minimo} un.</span>
                 <div className="flex gap-2">
+                  {perfil?.papel === 'dono' && <button type="button" onClick={() => void alternarHistorico(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-700">{historicoId === p.id ? 'Fechar histórico' : 'Histórico'}</button>}
                   <button type="button" onClick={() => { setAjusteId(ajusteId === p.id ? null : p.id); setAjusteQtd(String(p.quantidade_estoque)); setAjusteMotivo('') }} className="rounded-lg bg-blue-50 px-3 py-2 text-blue-700">Ajustar estoque</button>
                   <button type="button" onClick={() => editar(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-800">Editar</button>
                   <button type="button" onClick={() => remover(p)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Remover</button>
                 </div>
               </div>
+              {historicoId === p.id && perfil?.papel === 'dono' && (
+                <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <div className="font-medium text-sm text-gray-800">Histórico de movimentações</div>
+                  <p className="mb-2 text-xs text-gray-500">Exibindo até as 20 movimentações mais recentes registradas a partir da ativação do histórico.</p>
+                  {carregandoHistorico ? <p className="text-sm text-gray-600">Carregando histórico...</p>
+                    : erroHistorico ? <p role="alert" className="text-sm text-red-700">{erroHistorico}</p>
+                    : historico.length === 0 ? <p className="text-sm text-gray-600">Nenhuma movimentação registrada para esta peça ainda.</p>
+                    : <ol className="space-y-3">
+                      {historico.map((m) => (
+                        <li key={m.id} className="border-t border-gray-200 pt-2 text-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-gray-800">{({ cadastro_inicial: 'Saldo inicial', ajuste_manual: 'Ajuste manual', os_inicio: 'Baixa ao iniciar OS', os_finalizacao: 'Baixa ao finalizar OS', os_item: 'Alteração de item da OS' } as Record<string, string>)[m.origem] ?? 'Movimentação'}</span>
+                            <span className={m.quantidade_delta > 0 ? 'font-semibold text-green-700' : 'font-semibold text-red-700'}>{m.quantidade_delta > 0 ? '+' : ''}{m.quantidade_delta} un.</span>
+                          </div>
+                          <div className="text-xs text-gray-600">Saldo: {m.saldo_anterior} → {m.saldo_posterior} un. · {new Date(m.criado_em).toLocaleString('pt-BR')}</div>
+                          <p className="mt-1 text-gray-700">{m.motivo}</p>
+                          {m.os_id && <p className="text-xs text-gray-500">OS: {m.os_id.slice(0, 8)}</p>}
+                        </li>
+                      ))}
+                    </ol>}
+                </div>
+              )}
               {ajusteId === p.id && (
                 <div className="mt-3 space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3">
                   <p className="text-sm font-medium text-gray-800">Registrar ajuste de estoque</p>
