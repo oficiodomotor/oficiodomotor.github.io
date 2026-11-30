@@ -182,7 +182,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
             </button>
           )}
           {modo === 'redefinir' && senhaAlterada && (
-            <button type="button" onClick={() => { void supabase.auth.signOut() }} className="w-full rounded-lg bg-orange-500 py-3.5 text-lg hover:bg-orange-600">
+            <button type="button" onClick={async () => { const { error } = await supabase.auth.signOut(); if (error) { setErro("Não foi possível sair da conta. Tente novamente."); return; } setSenhaAlterada(false); setModo("entrar"); setCaptchaToken(""); setCaptchaStatus("Preparando verificação de segurança..."); setErro(""); setAviso(""); }} className="w-full rounded-lg bg-orange-500 py-3.5 text-lg hover:bg-orange-600">
               Ir para login
             </button>
           )}
@@ -199,7 +199,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
             </>
           )}
           {(modo === 'recuperar' || modo === 'redefinir') && (
-            <button type="button" onClick={() => { setModo('entrar'); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
+            <button type="button" onClick={() => { setModo('entrar'); setSenhaAlterada(false); setSenhaNova(''); setConfirmarSenha(''); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
               Voltar para entrar
             </button>
           )}
