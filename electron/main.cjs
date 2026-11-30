@@ -58,7 +58,7 @@ async function verificarAtualizacaoWindows() {
   }
   enviarStatusAtualizacao('Verificando atualizações...')
   try {
-    const response = await fetch('https://github.com/oficiodomotor/oficiodomotor.github.io/releases/latest/download/latest.json', {
+    const response = await fetch('https://github.com/oficiodomotor/oficiodomotor.github.io/releases/latest/download/latest.json?cache=' + Date.now(), {
       headers: { 'User-Agent': 'OficioDoMotor-Updater', 'Cache-Control': 'no-cache' },
     })
     if (!response.ok) throw new Error('Não foi possível consultar a versão publicada.')
