@@ -1,9 +1,20 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { verificarAtualizacaoAndroid } from '../lib/atualizacaoAndroid'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { calcularAssinatura, linkSuporte } from '../lib/assinatura'
 import { Emblema } from './Cenario'
 import IdentidadeOficina from './IdentidadeOficina'
+
+declare global {
+  interface Window {
+    oficioUpdater?: {
+      checkForUpdates: () => Promise<{ ok: boolean; updated?: boolean; message: string }>
+      onStatus: (callback: (status: { message: string; type: string }) => void) => () => void
+    }
+  }
+}
 
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -35,6 +46,41 @@ const todos = [
 
 export default function Layout() {
   const { perfil, sair } = useAuth()
+  const [verificandoAtualizacao, setVerificandoAtualizacao] = useState(false)
+  const [statusAtualizacao, setStatusAtualizacao] = useState('')
+  const ehAndroid = Capacitor.getPlatform() === 'android'
+  const ehDesktop = typeof window !== 'undefined' && !!window.oficioUpdater
+
+  useEffect(() => {
+    if (ehAndroid) {
+      let ativo = true
+      verificarAtualizacaoAndroid().then((result) => {
+        if (ativo) setStatusAtualizacao(result.updated ? 'Atualização aplicada.' : (result.message || 'Aplicativo verificado.'))
+      }).catch((error) => {
+        if (ativo) setStatusAtualizacao(error instanceof Error ? error.message : 'Não foi possível verificar atualizações.')
+      })
+      return () => { ativo = false }
+    }
+    if (window.oficioUpdater) return window.oficioUpdater.onStatus((status) => setStatusAtualizacao(status.message))
+  }, [ehAndroid])
+
+  async function verificarAtualizacoes() {
+    setVerificandoAtualizacao(true)
+    setStatusAtualizacao('Verificando atualizações...')
+    try {
+      if (ehAndroid) {
+        const result = await verificarAtualizacaoAndroid()
+        setStatusAtualizacao(result.updated ? 'Atualização aplicada.' : (result.message || 'O aplicativo já está atualizado.'))
+      } else if (window.oficioUpdater) {
+        const result = await window.oficioUpdater.checkForUpdates()
+        setStatusAtualizacao(result.message)
+      }
+    } catch (error) {
+      setStatusAtualizacao(error instanceof Error ? error.message : 'Não foi possível verificar atualizações.')
+    } finally {
+      setVerificandoAtualizacao(false)
+    }
+  }
   const assin = calcularAssinatura(perfil!.oficina.status_assinatura, perfil!.oficina.teste_ate, perfil!.oficina.vencimento_assinatura, perfil!.oficina.cancelamento_agendado)
   const suporte = linkSuporte(perfil!.oficina.nome)
   const faixa = assin.status === 'teste'
@@ -100,6 +146,14 @@ export default function Layout() {
           <button onClick={sair} className="rounded-md border border-[#364152] px-3 py-1.5 text-sm text-gray-300">Sair</button>
         </header>
         <IdentidadeOficina />
+        {(ehAndroid || ehDesktop) && (
+          <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-2 md:px-8">
+            {statusAtualizacao && <span className="text-xs text-gray-400" role="status">{statusAtualizacao}</span>}
+            <button type="button" onClick={verificarAtualizacoes} disabled={verificandoAtualizacao} className="rounded-lg border border-orange-500/60 px-3 py-2 text-xs font-semibold text-orange-300 transition hover:bg-orange-500/10 disabled:opacity-50">
+              {verificandoAtualizacao ? 'Verificando...' : 'Verificar atualizações'}
+            </button>
+          </div>
+        )}
         {faixa && perfil?.papel === 'dono' && (
           <div className={`px-4 py-2 text-sm ${assin.ativa ? 'bg-yellow-100 text-yellow-900' : 'bg-red-600 text-white'}`}>
             {faixa}
