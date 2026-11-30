@@ -12,7 +12,7 @@ import {
 } from '../src/lib/formatos'
 import { linkWhatsApp, msgLembrete, msgOrcamento, msgPronta } from '../src/lib/whatsapp'
 import { ROTULO, STATUS } from '../src/lib/status'
-import { dataBR, somarDias, TIPOS } from '../src/lib/lembretes'
+import { dataBR, somarDias, TIPOS, validarKmPrevisto } from '../src/lib/lembretes'
 import { aplicavelAoVeiculo, rotuloAplicacao } from '../src/lib/veiculos'
 
 describe('mensagens de erro do banco', () => {
@@ -120,6 +120,15 @@ describe('fluxo de OS e lembretes', () => {
   it('mantém todos os estados da ordem de serviço com rótulos', () => {
     expect(STATUS).toHaveLength(7)
     for (const status of STATUS) expect(ROTULO[status]).toBeTruthy()
+  })
+
+  it('valida quilometragem prevista sem truncar valores inválidos', () => {
+    expect(validarKmPrevisto('')).toBeNull()
+    expect(validarKmPrevisto('1500')).toBe(1500)
+    expect(validarKmPrevisto('1.500')).toBe(1500)
+    expect(validarKmPrevisto('1,5')).toBeNull()
+    expect(validarKmPrevisto('-10')).toBeNull()
+    expect(validarKmPrevisto('inválido')).toBeNull()
   })
 
   it('mantém tipos de lembrete e calcula datas sem perder o dia', () => {
