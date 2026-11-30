@@ -6,6 +6,7 @@ import { AuthProvider, useAuth, erroCriacao, ERRO_CONTA_JA_VINCULADA } from './h
 import { Emblema } from './components/Cenario'
 import { supabase } from './lib/supabase'
 import './pages/cadastro-oficina.css'
+import AtualizadorApp from './components/AtualizadorApp'
 const Layout = lazy(() => import('./components/Layout'))
 const Login = lazy(() => import('./pages/Login'))
 const Admin = lazy(() => import('./pages/Admin'))
@@ -170,6 +171,7 @@ function Rotas() {
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <AtualizadorApp />
       <Suspense fallback={<div className="p-8 text-gray-600">Carregando módulo...</div>}>
         <Routes>
           <Route path="/contratar" element={<Contratacao />} />
