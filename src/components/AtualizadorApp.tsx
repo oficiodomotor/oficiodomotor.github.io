@@ -11,13 +11,16 @@ declare global {
   }
 }
 
-export default function AtualizadorApp() {
+type Props = { somenteInterface?: boolean }
+
+function useAtualizador(somenteInterface: boolean) {
   const ehAndroid = Capacitor.getPlatform() === 'android'
   const ehDesktop = typeof window !== 'undefined' && !!window.oficioUpdater
   const [verificando, setVerificando] = useState(false)
   const [status, setStatus] = useState('')
 
   useEffect(() => {
+    if (somenteInterface) return
     if (ehAndroid) {
       let ativo = true
       verificarAtualizacaoAndroid().then((result) => {
@@ -30,7 +33,7 @@ export default function AtualizadorApp() {
     if (ehDesktop && window.oficioUpdater) {
       return window.oficioUpdater.onStatus((update) => setStatus(update.message))
     }
-  }, [ehAndroid, ehDesktop])
+  }, [ehAndroid, ehDesktop, somenteInterface])
 
   async function verificar() {
     setVerificando(true)
@@ -50,19 +53,33 @@ export default function AtualizadorApp() {
     }
   }
 
+  return { ehAndroid, ehDesktop, verificando, status, verificar }
+}
+
+export function PainelAtualizacao() {
+  const { ehAndroid, ehDesktop, verificando, status, verificar } = useAtualizador(true)
   if (!ehAndroid && !ehDesktop) return null
 
   return (
-    <div className="fixed bottom-24 right-3 z-[60] flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 md:bottom-4">
-      {status && <span role="status" className="max-w-full rounded-lg bg-[#17212d] px-3 py-2 text-right text-xs text-gray-200 shadow-lg">{status}</span>}
+    <section className="space-y-3 rounded-xl bg-white p-4 shadow">
+      <div>
+        <h2 className="text-lg font-semibold text-gray-800">Atualizações</h2>
+        <p className="mt-1 text-sm text-gray-600">Mantenha o Ofício do Motor atualizado para receber melhorias e correções.</p>
+      </div>
       <button
         type="button"
-        onClick={verificar}
+        onClick={() => void verificar()}
         disabled={verificando}
-        className="rounded-lg border border-orange-500/70 bg-[#101820] px-3 py-2 text-xs font-semibold text-orange-300 shadow-lg transition hover:bg-orange-500/10 disabled:opacity-50"
+        className="rounded-lg bg-orange-500 px-5 py-3 font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60"
       >
         {verificando ? 'Verificando...' : 'Verificar atualizações'}
       </button>
-    </div>
+      {status && <p role="status" aria-live="polite" className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700">{status}</p>}
+    </section>
   )
+}
+
+export default function AtualizadorApp({ somenteInterface = false }: Props) {
+  useAtualizador(somenteInterface)
+  return null
 }
