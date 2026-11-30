@@ -6,6 +6,13 @@ on:
   push:
     tags: ['desktop-v*']
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'electron/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/desktop.yml'
 
 permissions:
   contents: write
@@ -58,4 +65,39 @@ jobs:
         with:
           name: Ofício do motor ${{ github.ref_name }}
           files: instaladores/*
+          generate_release_notes: true
+  windows-auto-update-release:
+    name: Publish Windows update for the installed app
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Set a monotonically increasing release version
+        shell: pwsh
+        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+      - name: Build Windows installer
+        run: npm run desktop:win -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Generate installer checksum
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter *.exe | Select-Object -First 1
+          if (-not $installer) { throw "Windows installer was not generated." }
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Encoding ascii -Path ($installer.FullName + ".sha256") -Value ($hash + "  " + $installer.Name)
+      - name: Publish versioned GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v1.0.${{ github.run_number }}
+          name: Ofício do Motor 1.0.${{ github.run_number }}
+          files: |
+            release/*.exe
+            release/*.sha256
+          make_latest: true
           generate_release_notes: true
