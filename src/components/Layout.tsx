@@ -30,7 +30,7 @@ const todos = [
   { to: '/catalogo', label: 'Catálogo', icone: 'catalogo' },
   { to: '/lembretes', label: 'Retornos', icone: 'lembretes' },
   { to: '/financeiro', label: 'Caixa', icone: 'financeiro' },
-  { to: '/pagamentos', label: 'Pagamentos', icone: 'pagamentos' },
+  { to: '/pix', label: 'Pix', icone: 'pagamentos' },
   { to: '/configuracoes', label: 'Ajustes', icone: 'config' },
   { to: '/suporte', label: 'Ajuda', icone: 'suporte' },
 ]
