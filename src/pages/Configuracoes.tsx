@@ -7,7 +7,6 @@ import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsapp'
 import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
-import CobrancaCliente from '../components/CobrancaCliente'
 
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
@@ -375,8 +374,6 @@ export default function Configuracoes() {
           )) : <p className="text-sm text-gray-500">Nenhum funcionário cadastrado.</p>}
         </div>
       </section>
-
-      <CobrancaCliente />
 
     </div>
   )

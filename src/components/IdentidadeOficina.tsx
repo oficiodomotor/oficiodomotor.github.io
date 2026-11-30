@@ -17,7 +17,6 @@ export default function IdentidadeOficina() {
         <strong>{titulo}</strong>
         <small>{tipo === 'moto' ? 'Cada detalhe da rotina sobre duas rodas.' : tipo === 'carro' ? 'Organização para cada serviço automotivo.' : 'Uma gestão completa para os dois mundos.'}</small>
       </div>
-      <span className="oi-marca" aria-hidden="true">{tipo === 'moto' ? '🏍️' : tipo === 'carro' ? '🚗' : '🏍️  🚗'}</span>
     </section>
   )
 }

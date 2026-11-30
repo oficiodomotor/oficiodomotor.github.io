@@ -9,6 +9,5 @@
 .oi-conteudo span{color:#e9a24b;font-size:8px;font-weight:800;letter-spacing:.17em}
 .oi-conteudo strong{font-size:clamp(14px,2vw,19px);font-weight:800;letter-spacing:.035em;text-transform:uppercase}
 .oi-conteudo small{color:#d0d5da;font-size:10px}
-.oi-marca{position:absolute;right:clamp(16px,5vw,56px);font-size:clamp(26px,4vw,42px);filter:drop-shadow(0 3px 10px #000)}
-@media(max-width:640px){.oficina-identidade{min-height:86px}.oi-conteudo{max-width:80%;padding:12px 16px}.oi-conteudo span{font-size:7px}.oi-conteudo small{font-size:9px}.oi-marca{right:13px;font-size:25px}.oi-sombra{background:linear-gradient(90deg,rgba(5,9,13,.96),rgba(5,9,13,.78) 68%,rgba(5,9,13,.42))}}
+@media(max-width:640px){.oficina-identidade{min-height:86px}.oi-conteudo{max-width:80%;padding:12px 16px}.oi-conteudo span{font-size:7px}.oi-conteudo small{font-size:9px}.oi-sombra{background:linear-gradient(90deg,rgba(5,9,13,.96),rgba(5,9,13,.78) 68%,rgba(5,9,13,.42))}}
 @media(prefers-reduced-motion:reduce){.oficina-identidade *{scroll-behavior:auto!important}}
