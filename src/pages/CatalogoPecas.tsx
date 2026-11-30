@@ -253,10 +253,14 @@ export default function CatalogoPecas() {
               <div className="mt-2 flex items-center justify-between text-sm text-gray-500">
                 <span>Mínimo: {p.estoque_minimo} un.</span>
                 <div className="flex gap-2">
-                  {perfil?.papel === 'dono' && <button type="button" onClick={() => void alternarHistorico(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-700">{historicoId === p.id ? 'Fechar histórico' : 'Histórico'}</button>}
-                  <button type="button" onClick={() => { setAjusteId(ajusteId === p.id ? null : p.id); setAjusteQtd(String(p.quantidade_estoque)); setAjusteMotivo('') }} className="rounded-lg bg-blue-50 px-3 py-2 text-blue-700">Ajustar estoque</button>
-                  <button type="button" onClick={() => editar(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-800">Editar</button>
-                  <button type="button" onClick={() => remover(p)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Remover</button>
+                  {perfil?.papel === 'dono' && (
+                    <>
+                      <button type="button" onClick={() => void alternarHistorico(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-700">{historicoId === p.id ? 'Fechar histórico' : 'Histórico'}</button>
+                      <button type="button" onClick={() => { setAjusteId(ajusteId === p.id ? null : p.id); setAjusteQtd(String(p.quantidade_estoque)); setAjusteMotivo('') }} className="rounded-lg bg-blue-50 px-3 py-2 text-blue-700">Ajustar estoque</button>
+                      <button type="button" onClick={() => editar(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-800">Editar</button>
+                      <button type="button" onClick={() => remover(p)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Remover</button>
+                    </>
+                  )}
                 </div>
               </div>
               {historicoId === p.id && perfil?.papel === 'dono' && (
