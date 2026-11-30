@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { classifyReceivedPixPayments } from "../_shared/qr-cleanup.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -45,16 +46,39 @@ Deno.serve(async (req: Request) => {
     if (payment.status !== "aguardando_pagamento") return json({ success: false, error: "Esta cobrança não está mais pendente." }, 409);
     if (!payment.asaas_pix_qrcode_id) return json({ success: false, error: "O QR Code não está vinculado à cobrança. Fale com o suporte." }, 409);
     const qrId = encodeURIComponent(payment.asaas_pix_qrcode_id);
+    // Check the provider before deleting anything. If the status cannot be
+    // verified, preserve the local pending record and leave the QR untouched.
+    const beforeDelete = await asaas("/payments?pixQrCodeId=" + qrId + "&billingType=PIX&limit=100&offset=0", apiKey, apiBase);
+    if (!beforeDelete.response.ok) {
+      return json({ success: false, error: "Não foi possível confirmar se o QR já foi pago. A cobrança foi preservada; tente novamente mais tarde." }, 502);
+    }
+    const paidBeforeDelete = classifyReceivedPixPayments(beforeDelete.data?.data, payment.asaas_pix_qrcode_id);
+    if (paidBeforeDelete === null) {
+      return json({ success: false, error: "O Asaas retornou uma resposta inválida. A cobrança e o QR foram preservados." }, 502);
+    }
+    if (paidBeforeDelete) {
+      return json({ success: false, error: "O Asaas já identificou um pagamento. Aguarde a confirmação automática e atualize a tela." }, 409);
+    }
+
     const deletion = await asaas("/pix/qrCodes/static/" + qrId, apiKey, apiBase, "DELETE");
     if (!deletion.response.ok && deletion.response.status !== 404) {
       const message = Array.isArray(deletion.data?.errors) ? deletion.data.errors.map((e: { description?: string }) => e.description).filter(Boolean).join("; ") : "Não foi possível cancelar o QR Code no Asaas.";
       console.error("ASAAS_QR_DELETE_FAILED", JSON.stringify({ paymentId, status: deletion.response.status, message }));
       return json({ success: false, error: message }, 502);
     }
-    const lookup = await asaas("/payments?pixQrCodeId=" + qrId + "&limit=100", apiKey, apiBase);
-    if (!lookup.response.ok) return json({ success: false, error: "O QR foi removido, mas não foi possível conferir se houve pagamento. Atualize a tela em instantes." }, 502);
-    const received = Array.isArray(lookup.data?.data) ? lookup.data.data.some((item: { status?: string }) => item.status === "RECEIVED") : false;
-    if (received) return json({ success: false, error: "O Asaas já identificou um pagamento. Aguarde a confirmação automática e atualize a tela." }, 409);
+    // Check again to catch a payment racing with QR deletion. Never mark the
+    // local payment cancelled when the provider response is unknown or paid.
+    const afterDelete = await asaas("/payments?pixQrCodeId=" + qrId + "&billingType=PIX&limit=100&offset=0", apiKey, apiBase);
+    if (!afterDelete.response.ok) {
+      return json({ success: false, error: "O QR foi removido, mas não foi possível confirmar se houve pagamento. A cobrança local foi preservada; atualize a tela." }, 502);
+    }
+    const paidAfterDelete = classifyReceivedPixPayments(afterDelete.data?.data, payment.asaas_pix_qrcode_id);
+    if (paidAfterDelete === null) {
+      return json({ success: false, error: "O QR foi removido, mas o estado do pagamento é desconhecido. A cobrança local foi preservada." }, 502);
+    }
+    if (paidAfterDelete) {
+      return json({ success: false, error: "O Asaas identificou um pagamento durante o cancelamento. Aguarde a confirmação automática e atualize a tela." }, 409);
+    }
     const { data: canceled, error: updateError } = await admin.from("pagamentos_assinatura")
       .update({ status: "cancelado", asaas_status: "CANCELLED" })
       .eq("id", paymentId).eq("oficina_id", oficinaId).eq("status", "aguardando_pagamento")
