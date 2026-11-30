@@ -58,22 +58,28 @@ async function verificarAtualizacaoWindows() {
   }
   enviarStatusAtualizacao('Verificando atualizações...')
   try {
-    const response = await fetch('https://api.github.com/repos/oficiodomotor/oficiodomotor.github.io/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'OficioDoMotor-Updater' },
+    const response = await fetch('https://github.com/oficiodomotor/oficiodomotor.github.io/releases/latest/download/latest.json', {
+      headers: { 'User-Agent': 'OficioDoMotor-Updater', 'Cache-Control': 'no-cache' },
     })
     if (!response.ok) throw new Error('Não foi possível consultar a versão publicada.')
-    const release = await response.json()
-    const match = /^desktop-v(\d+\.\d+\.\d+)$/.exec(release.tag_name || '')
-    if (!match) throw new Error('A versão publicada não possui um identificador válido.')
-    const latestVersion = match[1]
+    const manifest = await response.json()
+    const latestVersion = manifest.version
+    const installerUrl = new URL(manifest.url)
+    const expected = String(manifest.sha256 || '').toLowerCase()
+    if (!/^\d+\.\d+\.\d+$/.test(latestVersion || '') ||
+        installerUrl.protocol !== 'https:' ||
+        installerUrl.hostname !== 'github.com' ||
+        !installerUrl.pathname.startsWith('/oficiodomotor/oficiodomotor.github.io/releases/download/desktop-v') ||
+        !/^[a-f0-9]{64}$/.test(expected)) {
+      throw new Error('O manifesto de atualização não é válido ou não é confiável.')
+    }
     if (compararVersoes(latestVersion, app.getVersion()) <= 0) {
       const message = 'O Ofício do Motor já está atualizado.'
       enviarStatusAtualizacao(message, 'success')
       return { ok: true, updated: false, message }
     }
-    const installer = (release.assets || []).find(asset => asset.name.endsWith('.exe'))
-    const checksumAsset = installer && (release.assets || []).find(asset => asset.name === installer.name + '.sha256')
-    if (!installer || !checksumAsset) throw new Error('A publicação não contém o instalador e sua verificação de integridade.')
+    const installerName = path.basename(installerUrl.pathname)
+    if (!installerName.toLowerCase().endsWith('.exe')) throw new Error('A publicação não contém um instalador Windows válido.')
     const choice = await dialog.showMessageBox(janela || undefined, {
       type: 'info', title: 'Atualização disponível',
       message: 'Uma nova versão do Ofício do Motor está disponível.',
@@ -86,14 +92,10 @@ async function verificarAtualizacaoWindows() {
       return { ok: true, updated: false, message }
     }
     enviarStatusAtualizacao('Baixando a atualização...')
-    const safeName = installer.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const safeName = installerName.replace(/[^a-zA-Z0-9._-]/g, '_')
     const installerPath = path.join(os.tmpdir(), safeName)
-    const checksumPath = installerPath + '.sha256'
-    await baixarArquivo(installer.browser_download_url, installerPath)
-    await baixarArquivo(checksumAsset.browser_download_url, checksumPath)
-    const expected = fs.readFileSync(checksumPath, 'utf8').trim().split(/\s+/)[0].toLowerCase()
+    await baixarArquivo(installerUrl.toString(), installerPath)
     const actual = await calcularSha256(installerPath)
-    fs.rmSync(checksumPath, { force: true })
     if (!/^[a-f0-9]{64}$/.test(expected) || actual !== expected) {
       fs.rmSync(installerPath, { force: true })
       throw new Error('A verificação de integridade do instalador falhou. Nada foi instalado.')
