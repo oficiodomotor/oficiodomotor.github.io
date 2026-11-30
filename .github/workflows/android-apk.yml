@@ -111,8 +111,9 @@ jobs:
       - name: Build website and publish Android OTA bundle
         run: |
           npm run build
+          (cd dist && zip -qr /tmp/oficio-android-bundle.zip .)
           mkdir -p dist/ota/android
-          (cd dist && zip -qr ota/android/bundle.zip . -x 'ota/*' 'downloads/*')
+          cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
           OTA_SHA256=$(sha256sum dist/ota/android/bundle.zip | cut -d ' ' -f1)
           cat > dist/ota/android/latest.json <<EOF
           {
