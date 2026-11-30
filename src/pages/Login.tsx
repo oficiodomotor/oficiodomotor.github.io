@@ -1,12 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Turnstile } from '@marsidev/react-turnstile'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
 import { URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
 
 const campo = 'campo'
-const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
 const urlRedirecionamentoAuth = () => import.meta.env.MODE === 'test' ? window.location.origin : urlSite()
 const urlRecuperacaoSenha = () => {
   const destino = new URL(urlRedirecionamentoAuth())
@@ -24,8 +22,6 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [linkWindows, setLinkWindows] = useState<string | null>(null)
-  const [captchaToken, setCaptchaToken] = useState('')
-  const [captchaStatus, setCaptchaStatus] = useState('Preparando verificação de segurança...')
   const [senhaAlterada, setSenhaAlterada] = useState(false)
 
   useEffect(() => {
@@ -40,12 +36,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
     setEnviando(true)
     try {
       if (modo === 'recuperar') {
-        if (!turnstileSiteKey || !captchaToken) {
-          setErro('Conclua a verificação de segurança antes de solicitar a recuperação.')
-          return
-        }
-        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: urlRecuperacaoSenha(), captchaToken })
-        setCaptchaToken('')
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: urlRecuperacaoSenha() })
         if (error) setErro(error.message)
         else setAviso('Se houver uma conta vinculada a esse e-mail, enviaremos um link para redefinir a senha. Confira sua caixa de entrada e o spam.')
       } else if (modo === 'redefinir') {
@@ -64,10 +55,6 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           }
         }
       } else if (modo === 'entrar') {
-        if (!turnstileSiteKey || !captchaToken) {
-          setErro('Conclua a verificação de segurança antes de entrar.')
-          return
-        }
         const credencial = email.includes('@')
           ? email.trim()
           : (() => {
@@ -78,8 +65,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           setErro('Informe um usuário válido (3 a 24 caracteres) ou o e-mail do responsável.')
           return
         }
-        const { error } = await supabase.auth.signInWithPassword({ email: credencial, password: senha, options: { captchaToken } })
-        setCaptchaToken('')
+        const { error } = await supabase.auth.signInWithPassword({ email: credencial, password: senha })
         if (error) {
           if (error.code === 'email_not_confirmed') setErro('Este e-mail ainda não foi confirmado. Confira sua caixa de entrada.')
           else if (error.code === 'too_many_requests') setErro('Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.')
@@ -129,43 +115,6 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           {modo === 'entrar' && (
             <input className={campo} type="password" autoComplete="current-password" placeholder="Senha (mín. 6 caracteres)" minLength={6} value={senha} onChange={(e) => setSenha(e.target.value)} required />
           )}
-          {(modo === 'entrar' || modo === 'recuperar') && (
-            <div className="flex flex-col items-center gap-2 py-2">
-              {turnstileSiteKey ? (
-                <>
-                  <Turnstile
-                    key={modo}
-                    siteKey={turnstileSiteKey}
-                    options={{ action: modo === 'entrar' ? 'login' : 'recuperar_senha', language: 'pt-BR', theme: 'light' }}
-                    scriptOptions={{
-                      onError: () => {
-                        setCaptchaToken('')
-                        setCaptchaStatus('Não foi possível carregar o script do Cloudflare.')
-                        setErro('Falha ao carregar a verificação de segurança. Confira a conexão do aplicativo.')
-                      },
-                    }}
-                    onLoadScript={() => setCaptchaStatus('Script do Cloudflare carregado. Inicializando verificação...')}
-                    onWidgetLoad={() => setCaptchaStatus('Verificação carregada. Aguardando confirmação...')}
-                    onSuccess={token => { setCaptchaToken(token); setCaptchaStatus('Verificação concluída.'); setErro('') }}
-                    onExpire={() => { setCaptchaToken(''); setCaptchaStatus('A verificação expirou. Faça novamente.') }}
-                    onUnsupported={() => {
-                      setCaptchaToken('')
-                      setCaptchaStatus('O navegador interno do aplicativo não é compatível com a verificação.')
-                      setErro('O navegador interno não é compatível com o Cloudflare Turnstile.')
-                    }}
-                    onError={(codigoErro) => {
-                      setCaptchaToken('')
-                      setCaptchaStatus(`Falha no desafio do Cloudflare (código ${codigoErro || 'não informado'}).`)
-                      setErro(`Falha na verificação do Cloudflare (código ${codigoErro || 'não informado'}). Atualize a página e tente novamente.`)
-                    }}
-                  />
-                  <p className="text-xs text-gray-500" role="status">{captchaStatus}</p>
-                </>
-              ) : (
-                <p className="text-sm text-red-600">A verificação de segurança está indisponível. Tente novamente mais tarde.</p>
-              )}
-            </div>
-          )}
           {modo === 'redefinir' && !senhaAlterada && (
             <>
               <input className={campo} type="password" placeholder="Nova senha (mín. 8 caracteres)" minLength={8} value={senhaNova} onChange={(e) => setSenhaNova(e.target.value)} required />
@@ -177,12 +126,12 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           {aviso && <p className="text-sm text-green-700">{aviso}</p>}
 
           {!senhaAlterada && (
-            <button disabled={enviando || (['entrar', 'recuperar'].includes(modo) && (!turnstileSiteKey || !captchaToken))} className="w-full rounded-lg bg-orange-500 py-3.5 text-lg hover:bg-orange-600 disabled:opacity-60">
+            <button disabled={enviando} className="w-full rounded-lg bg-orange-500 py-3.5 text-lg hover:bg-orange-600 disabled:opacity-60">
               {enviando ? 'Aguarde...' : modo === 'entrar' ? 'Entrar' : modo === 'recuperar' ? 'Enviar link de recuperação' : 'Salvar nova senha'}
             </button>
           )}
           {modo === 'redefinir' && senhaAlterada && (
-            <button type="button" onClick={async () => { const { error } = await supabase.auth.signOut(); if (error) { setErro("Não foi possível sair da conta. Tente novamente."); return; } setSenhaAlterada(false); setModo("entrar"); setCaptchaToken(""); setCaptchaStatus("Preparando verificação de segurança..."); setErro(""); setAviso(""); }} className="w-full rounded-lg bg-orange-500 py-3.5 text-lg hover:bg-orange-600">
+            <button type="button" onClick={async () => { const { error } = await supabase.auth.signOut(); if (error) { setErro("Não foi possível sair da conta. Tente novamente."); return; } setSenhaAlterada(false); setModo("entrar");  setErro(""); setAviso(""); }} className="w-full rounded-lg bg-orange-500 py-3.5 text-lg hover:bg-orange-600">
               Ir para login
             </button>
           )}
@@ -192,14 +141,12 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <p className="rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">
                 Funcionário: entre com seu usuário e o código fornecido pelo dono da oficina. Se esqueceu, peça ao responsável para gerar um novo código de acesso.
               </p>
-              <button type="button" onClick={() => { setModo('recuperar'); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
                 Esqueci minha senha (responsável)
               </button>
               <a href="https://wa.me/5579998424306?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
             </>
           )}
           {(modo === 'recuperar' || modo === 'redefinir') && (
-            <button type="button" onClick={() => { setModo('entrar'); setSenhaAlterada(false); setSenhaNova(''); setConfirmarSenha(''); setCaptchaToken(''); setCaptchaStatus('Preparando verificação de segurança...'); setErro(''); setAviso('') }} className="link">
               Voltar para entrar
             </button>
           )}
