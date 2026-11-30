@@ -1,7 +1,7 @@
+import { lerNumeroEstrito } from './formatos'
+
 export const TIPOS = ['oleo', 'revisao', 'pneu', 'outro'] as const
 export type TipoLembrete = (typeof TIPOS)[number]
-
-import { lerNumeroEstrito } from './formatos'
 
 export function validarKmPrevisto(valor: string): number | null {
   if (!valor.trim()) return null
