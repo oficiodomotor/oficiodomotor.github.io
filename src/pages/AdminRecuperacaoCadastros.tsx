@@ -15,6 +15,7 @@ type Diagnostico = {
   reserva_telefone_usada: boolean
   oficinas_sem_dono: Array<{id:string;nome:string;telefone:string|null;plano:string;status_assinatura:string;criado_em:string;telefone_compativel:boolean}>
   alertas: Array<{motivo:string;criado_em:string;revisado_em:string|null}>
+  auditoria: Array<{acao:string;motivo:string;criado_em:string;oficina_id:string|null;detalhes:Record<string,unknown>}>
 }
 
 const campo = 'mt-1 w-full rounded-xl border border-white/10 bg-[#090f17] px-3 py-2.5 text-sm text-white outline-none focus:border-orange-400'
@@ -102,6 +103,7 @@ export default function AdminRecuperacaoCadastros() {
         <p className="mt-3 text-xs text-slate-500">Conta criada: {data(diagnostico.auth_criado_em)} · Último acesso: {data(diagnostico.ultimo_login)}</p>
         <label className="mt-4 block text-sm font-semibold text-slate-300">Justificativa da ação (obrigatória)<textarea className={campo} rows={3} maxLength={500} value={motivo} onChange={e=>setMotivo(e.target.value)} placeholder="Ex.: conta anterior excluída por engano; identidade e titularidade conferidas."/></label>
         {diagnostico.alertas.length>0&&<div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3"><p className="text-sm font-semibold text-amber-200">Histórico de bloqueios de teste</p>{diagnostico.alertas.map((a,i)=><p key={i} className="mt-1 text-xs text-slate-300">{a.motivo.replaceAll('_',' ')} · {data(a.criado_em)} · {a.revisado_em?'revisado':'pendente'}</p>)}</div>}
+        {diagnostico.auditoria.length>0&&<div className="mt-4 rounded-xl border border-white/10 p-3"><p className="text-sm font-semibold">Histórico de ações administrativas</p>{diagnostico.auditoria.map((a,i)=><p key={i} className="mt-2 text-xs text-slate-300">{a.acao==='reassociar_dono'?'Oficina recuperada':'Reserva de teste liberada'} · {data(a.criado_em)}<br/>{a.motivo}</p>)}</div>}
       </div>
 
       {diagnostico.oficinas_sem_dono.length>0&&<div className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5">
