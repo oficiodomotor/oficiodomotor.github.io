@@ -4,22 +4,21 @@ name: App desktop (Windows e Mac)
 # e anexa os arquivos numa Release do GitHub (é de lá que o botão do site baixa).
 on:
   push:
-    tags: ['desktop-v*']
-  workflow_dispatch:
-  push:
     branches: [main]
+    tags: ['desktop-v*']
     paths:
       - 'electron/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/desktop.yml'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   build:
-    if: github.event_name != 'push'
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
