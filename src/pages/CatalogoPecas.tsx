@@ -93,7 +93,7 @@ export default function CatalogoPecas() {
     }
     const { error } = editId
       ? await supabase.from('pecas').update(dados).eq('id', editId)
-      : await supabase.from('pecas').insert({ ...dados, quantidade_estoque: quantidade })
+      : await supabase.from('pecas').insert({ ...dados, quantidade_estoque: quantidade ?? 0 })
     setSalvando(false)
     if (error) return setErro(mensagemErro(error))
     fechar()
