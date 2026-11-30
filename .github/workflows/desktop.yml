@@ -30,6 +30,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Usar a versão informada na tag
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        shell: bash
+        run: npm version "${GITHUB_REF_NAME#desktop-v}" --no-git-tag-version
       - name: Gerar instalador
         run: npm run ${{ matrix.script }} -- --publish never
         env:
@@ -54,6 +58,16 @@ jobs:
         with:
           path: instaladores
           merge-multiple: true
+      - name: Gerar manifesto de atualização Windows
+        shell: bash
+        run: |
+          installer=$(find instaladores -maxdepth 1 -type f -name '*win*.exe' | head -n 1)
+          test -n "$installer"
+          version="${GITHUB_REF_NAME#desktop-v}"
+          hash=$(sha256sum "$installer" | cut -d ' ' -f1)
+          sha256sum "$installer" > "$installer.sha256"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "$installer")"
+          printf '{"version":"%s","url":"%s","sha256":"%s"}\n' "$version" "$url" "$hash" > instaladores/latest.json
       - uses: softprops/action-gh-release@v2
         with:
           name: Ofício do motor ${{ github.ref_name }}

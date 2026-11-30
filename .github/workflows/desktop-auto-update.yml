@@ -1,0 +1,60 @@
+name: Publish Windows automatic updates
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'electron/**'
+      - 'src/**'
+      - 'public/**'
+      - 'vite.config.ts'
+      - 'capacitor.config.ts'
+      - '.env.production'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/desktop-auto-update.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  windows-auto-update-release:
+    name: Build and publish Windows updater release
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Set a monotonically increasing release version
+        shell: pwsh
+        run: npm version "1.1.${{ github.run_number }}" --no-git-tag-version
+      - name: Build Windows installer
+        run: npm run desktop:win -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Generate checksum and update manifest
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem release -Filter *.exe | Select-Object -First 1
+          if (-not $installer) { throw "Windows installer was not generated." }
+          $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Encoding ascii -Path ($installer.FullName + ".sha256") -Value ($hash + "  " + $installer.Name)
+          $version = "1.1.${{ github.run_number }}"
+          $tag = "desktop-v$version"
+          $manifest = @{ version = $version; url = "https://github.com/${{ github.repository }}/releases/download/$tag/$($installer.Name)"; sha256 = $hash } | ConvertTo-Json -Compress
+          Set-Content -Encoding utf8 -Path "release/latest.json" -Value $manifest
+      - name: Publish versioned GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-v1.1.${{ github.run_number }}
+          name: Ofício do Motor 1.1.${{ github.run_number }}
+          files: |
+            release/*.exe
+            release/*.sha256
+            release/latest.json
+          make_latest: true
+          generate_release_notes: true
