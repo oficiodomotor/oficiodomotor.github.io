@@ -44,14 +44,14 @@ public class OtaUpdaterPlugin extends Plugin {
                 }
 
                 try {
-                    JSONObject manifest = new JSONObject(new String(readUrl(new URL(MANIFEST_URL), 1024 * 1024), "UTF-8"));
+                    JSONObject manifest = new JSONObject(new String(readUrl(new URL(MANIFEST_URL + "?cache=" + System.currentTimeMillis()), 1024 * 1024), "UTF-8"));
                     String version = manifest.getString("version");
                     String bundleUrl = manifest.getString("url");
                     String expectedHash = manifest.getString("sha256").toLowerCase(Locale.ROOT);
                     if (!version.matches("[A-Za-z0-9._-]{1,80}")) throw new Exception("Versão OTA inválida.");
                     if (!expectedHash.matches("[a-f0-9]{64}")) throw new Exception("Hash OTA inválido.");
 
-                    URL parsedBundleUrl = new URL(bundleUrl);
+                    URL parsedBundleUrl = new URL(bundleUrl + "?v=" + version);
                     if (!"https".equals(parsedBundleUrl.getProtocol()) || !TRUSTED_HOST.equals(parsedBundleUrl.getHost())) {
                         throw new Exception("O endereço do pacote OTA não é confiável.");
                     }
