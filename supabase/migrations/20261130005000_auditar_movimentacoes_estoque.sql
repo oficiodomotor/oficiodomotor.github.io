@@ -146,6 +146,7 @@ GRANT EXECUTE ON FUNCTION public.ajustar_estoque_peca(uuid, integer, text) TO au
 
 -- A tela pode editar dados cadastrais, mas nunca sobrescrever o saldo diretamente.
 REVOKE UPDATE ON TABLE public.pecas FROM authenticated;
+REVOKE UPDATE (quantidade_estoque) ON TABLE public.pecas FROM authenticated;
 GRANT UPDATE (nome, codigo, preco_venda, estoque_minimo, tipo_veiculo)
   ON TABLE public.pecas TO authenticated;
 
