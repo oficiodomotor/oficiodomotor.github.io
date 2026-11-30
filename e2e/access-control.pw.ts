@@ -2,8 +2,9 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const SUPABASE_HOST = 'fake-project.supabase.co'
 type Papel = 'dono' | 'funcionario'
+type TipoAtendimentoTeste = 'moto' | 'carro' | 'ambos'
 
-function perfilDeTeste(papel: Papel) {
+function perfilDeTeste(papel: Papel, tipoAtendimento: TipoAtendimentoTeste = 'moto') {
   return {
     nome: papel === 'dono' ? 'Responsável E2E' : 'Funcionário E2E',
     papel,
@@ -25,12 +26,12 @@ function perfilDeTeste(papel: Papel) {
       vencimento_assinatura: '2027-12-31',
       dia_ciclo: 1,
       cancelamento_agendado: false,
-      tipo_atendimento: 'moto',
+      tipo_atendimento: tipoAtendimento,
     },
   }
 }
 
-async function bloquearRedeExterna(context: BrowserContext, papel?: Papel) {
+async function bloquearRedeExterna(context: BrowserContext, papel?: Papel, tipoAtendimento: TipoAtendimentoTeste = 'moto') {
   const requisicoesBloqueadas: string[] = []
   const idUsuario = papel === 'funcionario' ? 'usuario-funcionario-e2e' : 'usuario-dono-e2e'
   const usuario = {
@@ -108,7 +109,7 @@ async function bloquearRedeExterna(context: BrowserContext, papel?: Papel) {
       await route.fulfill({
         status: 200,
         headers: cors,
-        body: JSON.stringify(perfilDeTeste(papel)),
+        body: JSON.stringify(perfilDeTeste(papel, tipoAtendimento)),
       })
       return
     }
@@ -194,6 +195,8 @@ test('responsável autenticado consegue abrir a área de clientes', async ({ con
 
   await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible()
   await expect(page.getByText('Ainda não há clientes cadastrados.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Identidade visual: Oficina de motocicletas' })).toBeVisible()
+  await expect(page.locator('.oi-fotos img[src="/img/oficina-moto-real.jpg"]')).toHaveCount(1)
   expect(bloqueadas).toEqual([])
 })
 
@@ -211,5 +214,31 @@ test('funcionário fica restrito às rotas permitidas', async ({ context, page }
     await expect(page).toHaveURL(/\/os\/?$/)
   }
 
+  expect(bloqueadas).toEqual([])
+})
+
+
+test('oficina somente de carros recebe imagens automotivas', async ({ context, page }) => {
+  const bloqueadas = await bloquearRedeExterna(context, 'dono', 'carro')
+  await iniciarSessao(page, 'dono')
+
+  await page.goto('/clientes')
+
+  await expect(page.getByRole('region', { name: 'Identidade visual: Oficina automotiva' })).toBeVisible()
+  await expect(page.locator('.oi-fotos img')).toHaveCount(1)
+  await expect(page.locator('.oi-fotos img[src="/img/mecanico-carro-real.jpg"]')).toHaveCount(1)
+  expect(bloqueadas).toEqual([])
+})
+
+test('oficina que atende motos e carros recebe as duas imagens', async ({ context, page }) => {
+  const bloqueadas = await bloquearRedeExterna(context, 'dono', 'ambos')
+  await iniciarSessao(page, 'dono')
+
+  await page.goto('/clientes')
+
+  await expect(page.getByRole('region', { name: 'Identidade visual: Oficina de motos e carros' })).toBeVisible()
+  await expect(page.locator('.oi-fotos img')).toHaveCount(2)
+  await expect(page.locator('.oi-fotos img[src="/img/oficina-moto-real.jpg"]')).toHaveCount(1)
+  await expect(page.locator('.oi-fotos img[src="/img/mecanico-carro-real.jpg"]')).toHaveCount(1)
   expect(bloqueadas).toEqual([])
 })

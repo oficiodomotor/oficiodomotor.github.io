@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { calcularAssinatura, linkSuporte } from '../lib/assinatura'
 import { Emblema } from './Cenario'
+import IdentidadeOficina from './IdentidadeOficina'
 
 const Svg = ({ children }: { children: ReactNode }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -98,6 +99,7 @@ export default function Layout() {
           <span className="flex min-w-0 items-center gap-2"><Emblema tamanho={32} /><span className="titulo truncate text-xl text-orange-400">{perfil?.oficina.nome ?? 'Ofício do motor'}</span></span>
           <button onClick={sair} className="rounded-md border border-[#364152] px-3 py-1.5 text-sm text-gray-300">Sair</button>
         </header>
+        <IdentidadeOficina />
         {faixa && perfil?.papel === 'dono' && (
           <div className={`px-4 py-2 text-sm ${assin.ativa ? 'bg-yellow-100 text-yellow-900' : 'bg-red-600 text-white'}`}>
             {faixa}

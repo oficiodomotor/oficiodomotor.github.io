@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { dataTeste } from '../lib/assinatura'
@@ -28,6 +28,8 @@ export default function CobrancaCliente() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [copiado, setCopiado] = useState(false)
+  const [irParaQr, setIrParaQr] = useState(false)
+  const qrRef = useRef<HTMLDivElement>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -56,6 +58,7 @@ export default function CobrancaCliente() {
     if (error || !data?.success) { setErro(data?.error || error?.message || 'Não foi possível gerar o PIX. Tente novamente.'); return }
     await recarregarPerfil()
     setAviso('QR Code Pix gerado pelo Asaas. Pague pelo QR Code ou copie e cole o código no aplicativo do seu banco.')
+    setIrParaQr(true)
     await carregar()
   }
 
@@ -84,6 +87,16 @@ export default function CobrancaCliente() {
   }
 
   const pendente = pagamentos.find(p => p.provedor === 'asaas' && p.status === 'aguardando_pagamento')
+
+  useEffect(() => {
+    if (!irParaQr || !pendente?.pix_encoded_image) return
+    const frame = window.requestAnimationFrame(() => {
+      qrRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      qrRef.current?.focus({ preventScroll: true })
+      setIrParaQr(false)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [irParaQr, pendente?.id, pendente?.pix_encoded_image])
 
   // O webhook do Asaas confirma o recebimento no servidor; a tela acompanha a atualização.
   useEffect(() => {
@@ -153,7 +166,7 @@ export default function CobrancaCliente() {
           {Number(pendente.valor) === 1 && <p className="cc-feedback cc-warning"><strong>ATENÇÃO — COBRANÇA PENDENTE DE R$ 1,00.</strong> Este é um registro antigo de teste. Confira o recebedor e a origem antes de pagar.</p>}
           <div className="cc-steps"><div className="is-done"><b>1</b><span>QR Code gerado</span></div><div className="is-current"><b>2</b><span>Pagamento Pix</span></div><div><b>3</b><span>Confirmação automática</span></div><div><b>4</b><span>Acesso liberado</span></div></div>
           <div className="cc-payment-summary"><div><span>PLANO</span><strong>{nomePlano(pendente.plano)}</strong></div><div><span>VALOR EXATO</span><strong className="cc-highlight">{moeda(Number(pendente.valor))}</strong></div><div><span>SOLICITADO EM</span><strong>{dataHora(pendente.criado_em)}</strong></div></div>
-          {pendente.pix_payload ? <div className="cc-pix-card cc-asaas-pix">
+          {pendente.pix_payload ? <div ref={qrRef} tabIndex={-1} aria-label="QR Code Pix para pagamento" className="cc-pix-card cc-asaas-pix">
             <div className="cc-pix-top"><span className="cc-pix-symbol">PIX</span><div><strong>QR Code Pix gerado pelo Asaas</strong><small>Escaneie o QR Code ou use o código Copia e Cola.</small></div></div>
             {pendente.pix_encoded_image && <img className="cc-asaas-qr" src={'data:image/png;base64,' + pendente.pix_encoded_image} alt="QR Code PIX para pagamento" />}
             <div className="cc-pix-detail"><span>PIX COPIA E COLA</span><strong className="cc-pix-key">{pendente.pix_payload}</strong></div>
