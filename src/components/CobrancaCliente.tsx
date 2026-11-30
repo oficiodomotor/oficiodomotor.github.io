@@ -115,8 +115,8 @@ export default function CobrancaCliente() {
     if (!rolarAtePix || !pendente?.pix_payload || !pixCardRef.current) return
     const quadro = window.requestAnimationFrame(() => {
       pixCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      setRolarAtePix(false)
     })
-    setRolarAtePix(false)
     return () => window.cancelAnimationFrame(quadro)
   }, [rolarAtePix, pendente?.id, pendente?.pix_payload])
 
