@@ -64,6 +64,9 @@ describe("recuperação de QR Pix após falha", () => {
       { status: "PENDING", billingType: "PIX", pixQrCodeId: "qr-123" },
     ], "qr-123")).toBe(false);
     expect(classifyReceivedPixPayments([
+      { status: "CONFIRMED", billingType: "PIX", pixQrCodeId: "qr-123" },
+    ], "qr-123")).toBe(true);
+    expect(classifyReceivedPixPayments([
       { status: "RECEIVED", billingType: "PIX", pixQrCodeId: "qr-outro" },
     ], "qr-123")).toBe(false);
   });
