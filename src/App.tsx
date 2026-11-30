@@ -22,6 +22,7 @@ const OSDetalhe = lazy(() => import('./pages/OSDetalhe'))
 const OrcamentoPublico = lazy(() => import('./pages/OrcamentoPublico'))
 const Lembretes = lazy(() => import('./pages/Lembretes'))
 const Financeiro = lazy(() => import('./pages/Financeiro'))
+const CobrancaCliente = lazy(() => import('./components/CobrancaCliente'))
 const RecursoPlano = lazy(() => import('./components/RecursoPlano'))
 const SitePublico = lazy(() => import('./pages/SitePublico'))
 const Contratacao = lazy(() => import('./pages/Contratacao'))
@@ -160,6 +161,7 @@ function Rotas() {
         <Route path="catalogo" element={funcionario ? <Navigate to="/os" replace /> : <Catalogo />} />
         <Route path="lembretes" element={funcionario ? <Navigate to="/os" replace /> : planoCompleto ? <Lembretes /> : <RecursoPlano />} />
         <Route path="financeiro" element={funcionario ? <Navigate to="/os" replace /> : planoCompleto ? <Financeiro /> : <RecursoPlano />} />
+        <Route path="pagamentos" element={funcionario ? <Navigate to="/os" replace /> : <CobrancaCliente />} />
         <Route path="configuracoes" element={funcionario ? <Navigate to="/os" replace /> : <Configuracoes />} />
         <Route path="suporte" element={<Suporte />} />
         <Route path="*" element={<Navigate to="/" replace />} />
