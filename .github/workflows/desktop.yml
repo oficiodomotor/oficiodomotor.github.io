@@ -79,7 +79,7 @@ jobs:
       - run: npm ci
       - name: Set a monotonically increasing release version
         shell: pwsh
-        run: npm version "1.0.${{ github.run_number }}" --no-git-tag-version
+        run: npm version "1.1.${{ github.run_number }}" --no-git-tag-version
       - name: Build Windows installer
         run: npm run desktop:win -- --publish never
         env:
@@ -94,8 +94,8 @@ jobs:
       - name: Publish versioned GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: desktop-v1.0.${{ github.run_number }}
-          name: Ofício do Motor 1.0.${{ github.run_number }}
+          tag_name: desktop-v1.1.${{ github.run_number }}
+          name: Ofício do Motor 1.1.${{ github.run_number }}
           files: |
             release/*.exe
             release/*.sha256
