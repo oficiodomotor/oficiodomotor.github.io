@@ -89,6 +89,7 @@ jobs:
       - name: Build web app and sync Capacitor
         run: |
           npm run build
+          rm -f dist/downloads/OficioDoMotor.apk
           npx cap sync android
 
       - name: Build signed release APK
