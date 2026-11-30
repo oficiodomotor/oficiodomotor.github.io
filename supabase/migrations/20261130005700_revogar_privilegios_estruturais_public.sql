@@ -3,9 +3,6 @@
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public
 FROM anon, authenticated;
 
--- Keep future tables created by either migration owner from inheriting these privileges.
+-- Prevent future public tables created by the application migration owner from inheriting them.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
-REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated;
-
-ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin IN SCHEMA public
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated;
