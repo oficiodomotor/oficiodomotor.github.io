@@ -22,6 +22,7 @@ type OS = {
   cliente_id: string
   oficina_id: string
   token_publico?: string
+  token_publico_expira_em?: string
   moto_id: string
   mecanico_id: string | null
   clientes: { nome: string; telefone: string | null } | null
@@ -53,6 +54,7 @@ export default function OSDetalhe() {
   const [fotos, setFotos] = useState<Foto[]>([])
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [renovandoLink, setRenovandoLink] = useState(false)
   const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
   const [historicoAtribuicao, setHistoricoAtribuicao] = useState<{ id: string; funcionario_id: string | null; criado_em: string }[]>([])
   const [observacoes, setObservacoes] = useState<{ id: string; texto: string; autor_id: string; criado_em: string }[]>([])
@@ -66,7 +68,7 @@ export default function OSDetalhe() {
           .from('ordens_servico')
           .select(funcionario
             ? 'id, numero, status, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)'
-            : 'id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
+            : 'id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico, token_publico_expira_em, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
           .eq('id', id)
           .single(),
         (funcionario
@@ -285,6 +287,10 @@ export default function OSDetalhe() {
 
   async function copiarLink() {
     if (!os) return
+    if (os.token_publico_expira_em && new Date(os.token_publico_expira_em).getTime() <= Date.now()) {
+      setErro('Este link expirou. Gere um novo link antes de compartilhar.')
+      return
+    }
     const link = `${urlSite()}orcamento/${os.token_publico}`
     try {
       await navigator.clipboard.writeText(link)
@@ -292,6 +298,23 @@ export default function OSDetalhe() {
       setTimeout(() => setCopiado(false), 2000)
     } catch {
       window.prompt('Copie o link do orçamento:', link)
+    }
+  }
+
+  async function renovarLink() {
+    if (!os || renovandoLink) return
+    if (!window.confirm('Gerar um novo link de orçamento? O link anterior deixará de funcionar e o novo será válido por 30 dias.')) return
+    setRenovandoLink(true)
+    setErro('')
+    try {
+      const { data, error } = await supabase.rpc('renovar_link_orcamento', { p_os_id: os.id })
+      if (error) throw error
+      if (typeof data !== 'string' || data === 'nao_permitido') throw new Error('Não foi possível renovar este link. Verifique se você é o dono da oficina e se o orçamento ainda está aberto.')
+      setOs((atual) => atual ? { ...atual, token_publico: data, token_publico_expira_em: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() } : atual)
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível gerar um novo link.')
+    } finally {
+      setRenovandoLink(false)
     }
   }
 
@@ -303,6 +326,10 @@ export default function OSDetalhe() {
   function enviarOrcamentoWhats() {
     const d = dadosMsg()
     if (!os || !d) return
+    if (os.token_publico_expira_em && new Date(os.token_publico_expira_em).getTime() <= Date.now()) {
+      setErro('Este link expirou. Gere um novo link antes de enviar ao cliente.')
+      return
+    }
     const link = linkWhatsApp(os.clientes?.telefone, msgOrcamento(d, `${urlSite()}orcamento/${os.token_publico}`, perfil?.oficina.msg_orcamento))
     if (!link) return setErro('O cliente não tem um telefone válido com DDD. Corrija no cadastro do cliente.')
     window.open(link, '_blank', 'noopener')
@@ -502,6 +529,8 @@ export default function OSDetalhe() {
             Avisar cliente: veículo pronto
           </button>
         )}
+        {os.token_publico_expira_em && <p className="text-xs text-gray-500">Link válido até {new Date(os.token_publico_expira_em).toLocaleString('pt-BR')}</p>}
+        {(os.status === 'orcamento' || os.status === 'aguardando_aprovacao') && <button className="w-full rounded-lg bg-orange-100 px-4 py-2 font-semibold text-orange-800 disabled:opacity-50" onClick={renovarLink} disabled={renovandoLink}>{renovandoLink ? 'Gerando novo link...' : 'Gerar novo link (30 dias)'}</button>}
         <div className="flex gap-2">
           <button className={botao + ' flex-1'} onClick={copiarLink}>{copiado ? 'Link copiado!' : 'Copiar link'}</button>
           <a className="flex-1 rounded-lg bg-gray-100 px-4 py-2 text-center text-gray-800" href={`${import.meta.env.BASE_URL}orcamento/${os.token_publico}`} target="_blank" rel="noreferrer">Abrir</a>
