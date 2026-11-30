@@ -186,6 +186,39 @@ export default function Configuracoes() {
     )
   }
 
+  const variaveisMensagem = [
+    { chave: '{cliente}', descricao: 'Primeiro nome do cliente', exemplo: 'João' },
+    { chave: '{veiculo}', descricao: 'Marca e modelo do veículo', exemplo: 'Honda CG 160' },
+    { chave: '{tipoVeiculo}', descricao: 'Tipo do veículo', exemplo: 'moto' },
+    { chave: '{placa}', descricao: 'Placa formatada', exemplo: 'ABC-1D23' },
+    { chave: '{link}', descricao: 'Link para visualizar e aprovar o orçamento', exemplo: 'https://exemplo.com/orcamento' },
+    { chave: '{total}', descricao: 'Valor total formatado', exemplo: 'R$ 250,00' },
+    { chave: '{tipo}', descricao: 'Tipo de serviço do lembrete', exemplo: 'troca de óleo' },
+    { chave: '{veiculoComArtigo}', descricao: 'Veículo com artigo (sua moto / seu carro)', exemplo: 'sua Honda CG 160' },
+    { chave: '{veiculoComArtigoInicial}', descricao: 'Igual à anterior, com inicial maiúscula', exemplo: 'Sua Honda CG 160' },
+    { chave: '{veiculoComPreposicao}', descricao: 'Veículo com preposição (da sua moto / do seu carro)', exemplo: 'da sua Honda CG 160' },
+    { chave: '{moto}', descricao: 'Variável antiga mantida para compatibilidade', exemplo: 'Honda CG 160' },
+  ]
+
+  function visualizarModelo(modelo: string) {
+    const exemplos: Record<string, string> = {
+      cliente: 'João', veiculo: 'Honda CG 160', tipoVeiculo: 'moto', placa: 'ABC-1D23',
+      link: 'https://exemplo.com/orcamento', total: 'R$ 250,00', tipo: 'troca de óleo',
+      veiculoComArtigo: 'sua Honda CG 160', veiculoComArtigoInicial: 'Sua Honda CG 160',
+      veiculoComPreposicao: 'da sua Honda CG 160', moto: 'Honda CG 160',
+    }
+    return modelo.replace(/\{(\w+)\}/g, (token, chave: string) => exemplos[chave] ?? token)
+  }
+
+  async function copiarVariavel(chave: string) {
+    try {
+      await navigator.clipboard.writeText(chave)
+      aviso(`Variável ${chave} copiada.`)
+    } catch {
+      setErro('Não foi possível copiar automaticamente. Selecione a variável e copie manualmente.')
+    }
+  }
+
   async function enviarLogo(e: ChangeEvent<HTMLInputElement>) {
     const arq = e.target.files?.[0]
     e.target.value = ''
@@ -242,25 +275,72 @@ export default function Configuracoes() {
       </form>
 
       <form onSubmit={salvarMensagens} className={cartao}>
-        <h2 className="text-lg font-semibold text-gray-800">Mensagens para seus clientes</h2>
-        <p className="text-sm text-gray-600">
-          Use: {'{cliente}'} {'{veiculo}'} {'{tipoVeiculo}'} {'{placa}'} {'{link}'} {'{total}'} {'{tipo}'} (a variável {'{moto}'} antiga continua funcionando).
-        </p>
-        <label className="block text-sm font-medium text-gray-700">Orçamento (use {'{link}'})</label>
-        <textarea className={campo} rows={3} maxLength={1000} value={mOrc} onChange={(e) => setMOrc(e.target.value)} />
-        <label className="block text-sm font-medium text-gray-700">Veículo pronto (use {'{total}'})</label>
-        <textarea className={campo} rows={3} maxLength={1000} value={mPronta} onChange={(e) => setMPronta(e.target.value)} />
-        <label className="block text-sm font-medium text-gray-700">Lembrete de retorno (use {'{tipo}'})</label>
-        <textarea className={campo} rows={3} maxLength={1000} value={mLemb} onChange={(e) => setMLemb(e.target.value)} />
+        <div>
+          <h2 className="text-lg font-semibold text-gray-800">Mensagens para seus clientes</h2>
+          <p className="mt-1 text-sm text-gray-600">Personalize os textos enviados pelo WhatsApp. Toque em uma variável para copiá-la e use-a no ponto desejado da mensagem.</p>
+        </div>
+
+        <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
+          <h3 className="font-semibold text-gray-800">Variáveis disponíveis</h3>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {variaveisMensagem.map((variavel) => (
+              <button
+                key={variavel.chave}
+                type="button"
+                onClick={() => void copiarVariavel(variavel.chave)}
+                className="min-w-0 rounded-lg border border-orange-200 bg-white p-2 text-left transition hover:border-orange-400 hover:bg-orange-50"
+                title={`Copiar ${variavel.chave}`}
+              >
+                <span className="block break-all font-mono text-sm font-semibold text-orange-700">{variavel.chave}</span>
+                <span className="mt-1 block text-xs leading-snug text-gray-600">{variavel.descricao}</span>
+                <span className="mt-1 block text-xs text-gray-400">Ex.: {variavel.exemplo}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-gray-500">A variável antiga {'{moto}'} continua funcionando em mensagens já personalizadas.</p>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-gray-700">Orçamento <span className="font-normal text-gray-500">— inclui o link de aprovação</span></label>
+          <textarea className={campo} rows={4} maxLength={1000} value={mOrc} onChange={(e) => setMOrc(e.target.value)} />
+          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Prévia da mensagem</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-700">{visualizarModelo(mOrc)}</p>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-gray-700">Veículo pronto <span className="font-normal text-gray-500">— inclui o valor total</span></label>
+          <textarea className={campo} rows={4} maxLength={1000} value={mPronta} onChange={(e) => setMPronta(e.target.value)} />
+          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Prévia da mensagem</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-700">{visualizarModelo(mPronta)}</p>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-gray-700">Lembrete de retorno <span className="font-normal text-gray-500">— inclui o tipo de serviço</span></label>
+          <textarea className={campo} rows={4} maxLength={1000} value={mLemb} onChange={(e) => setMLemb(e.target.value)} />
+          <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Prévia da mensagem</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-700">{visualizarModelo(mLemb)}</p>
+          </div>
+        </div>
+
         <div className="flex flex-wrap gap-3">
-          <button disabled={ocupado} className={botao}>Salvar mensagens</button>
+          <button disabled={ocupado} className="rounded-lg bg-amber-500 px-5 py-3 font-semibold text-white hover:bg-amber-600 disabled:opacity-60">
+            {ocupado ? 'Salvando...' : 'Salvar mensagens'}
+          </button>
           <button
             type="button"
-            className="rounded-lg bg-gray-200 px-5 py-3 font-medium text-gray-800"
+            disabled={ocupado}
+            className="rounded-lg border border-gray-300 bg-white px-5 py-3 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
             onClick={() => {
+              if (!window.confirm('Restaurar os três modelos originais? Suas edições atuais serão substituídas nesta tela. Para gravar a restauração, depois toque em “Salvar mensagens”.')) return
               setMOrc(MODELO_ORCAMENTO)
               setMPronta(MODELO_PRONTA)
               setMLemb(MODELO_LEMBRETE)
+              aviso('Modelos padrão carregados. Toque em “Salvar mensagens” para confirmar a restauração.')
             }}
           >
             Restaurar padrão
