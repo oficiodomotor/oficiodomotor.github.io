@@ -5,7 +5,6 @@ import { supabase } from '../lib/supabase'
 import { formatarMoeda } from '../lib/formatos'
 import { hojeISO } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
-import { Chave, Engrenagem, Velocimetro } from '../components/Cenario'
 import { botao } from './Clientes'
 import { nomeVeiculoPlural, nomeVeiculoSingular } from '../lib/veiculos'
 
@@ -25,6 +24,7 @@ export default function Painel() {
   const completo = perfil?.oficina.plano === 'completo'
   const veiculoSingular = nomeVeiculoSingular(perfil?.oficina.tipo_atendimento ?? 'moto')
   const veiculoPlural = nomeVeiculoPlural(perfil?.oficina.tipo_atendimento ?? 'moto')
+  const tipoAtendimento = perfil?.oficina.tipo_atendimento ?? 'moto'
   const podeVerFinanceiro = completo
 
   useEffect(() => {
@@ -73,18 +73,19 @@ export default function Painel() {
   const abertas = r ? STATUS.filter((s) => (r.porStatus[s] ?? 0) > 0) : []
 
   const totalAbertas = r ? Object.values(r.porStatus).reduce((s, n) => s + (n ?? 0), 0) : 0
-  const escala = Math.max(8, ...abertas.map((s) => r?.porStatus[s] ?? 0))
 
   return (
     <div className="space-y-6">
-      <section className="heroi">
-        <Engrenagem className="engrenagem-fundo" />
-        <Chave className="chave-fundo" />
+      <section className={`heroi heroi--${tipoAtendimento}`}>
+        <div className="heroi-fotos" aria-hidden="true">
+          {tipoAtendimento !== 'carro' && <img src="/img/oficina-moto-real.jpg" alt="" />}
+          {tipoAtendimento !== 'moto' && <img src="/img/mecanico-carro-real.jpg" alt="" />}
+        </div>
         <div className="heroi-veu" aria-hidden="true" />
         <div className="heroi-conteudo">
           <p className="saudacao">Olá, {perfil?.nome}</p>
           <h1>{perfil?.oficina.nome}</h1>
-          <p className="mt-2 text-gray-600">
+          <p className="mt-2 text-gray-200">
             {r ? (totalAbertas === 0 ? 'Tudo em dia. Nenhum veículo em serviço agora.' : `${totalAbertas} ${totalAbertas === 1 ? veiculoSingular : veiculoPlural} em serviço na oficina.`) : 'Abrindo sua oficina...'}
           </p>
           <Link to="/os/nova" className={`${botao} mt-5 inline-block`}>+ Novo serviço</Link>
@@ -103,8 +104,9 @@ export default function Painel() {
             ) : (
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {abertas.map((s) => (
-                  <Link key={s} to="/os">
-                    <Velocimetro valor={r.porStatus[s] ?? 0} max={escala} rotulo={ROTULO[s]} />
+                  <Link key={s} to="/os" className="painel-status-card">
+                    <strong className="painel-status-numero">{r.porStatus[s] ?? 0}</strong>
+                    <span className="painel-status-rotulo">{ROTULO[s]}</span>
                   </Link>
                 ))}
               </div>
