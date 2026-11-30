@@ -15,6 +15,10 @@ on:
       - '.env.production'
       - 'android/**'
       - '.github/workflows/android-apk.yml'
+      - '.github/workflows/desktop.yml'
+      - '.github/workflows/native-update-validation.yml'
+      - '.github/workflows/pages.yml'
+      - 'electron/**'
   workflow_dispatch:
 
 permissions:
