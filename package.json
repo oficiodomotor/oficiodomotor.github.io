@@ -53,6 +53,7 @@
     },
     "files": [
       "dist/**/*",
+      "!dist/downloads/**/*",
       "electron/**/*",
       "build/icon.png",
       "package.json"
