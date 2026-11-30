@@ -100,6 +100,7 @@ export default function AdminRecuperacaoCadastros() {
           <div className="rounded-xl bg-white/[0.03] p-3"><p className="text-xs text-slate-400">Reserva do telefone</p><p className="mt-1 font-semibold">{diagnostico.reserva_telefone_usada?'Já utilizada':'Disponível'}</p></div>
         </div>
         <p className="mt-3 text-xs text-slate-500">Conta criada: {data(diagnostico.auth_criado_em)} · Último acesso: {data(diagnostico.ultimo_login)}</p>
+        <label className="mt-4 block text-sm font-semibold text-slate-300">Justificativa da ação (obrigatória)<textarea className={campo} rows={3} maxLength={500} value={motivo} onChange={e=>setMotivo(e.target.value)} placeholder="Ex.: conta anterior excluída por engano; identidade e titularidade conferidas."/></label>
         {diagnostico.alertas.length>0&&<div className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3"><p className="text-sm font-semibold text-amber-200">Histórico de bloqueios de teste</p>{diagnostico.alertas.map((a,i)=><p key={i} className="mt-1 text-xs text-slate-300">{a.motivo.replaceAll('_',' ')} · {data(a.criado_em)} · {a.revisado_em?'revisado':'pendente'}</p>)}</div>}
       </div>
 
@@ -120,7 +121,7 @@ export default function AdminRecuperacaoCadastros() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={liberarEmail} onChange={e=>setLiberarEmail(e.target.checked)} disabled={!diagnostico.reserva_email_usada}/> Liberar reserva deste e-mail</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={liberarTelefone} onChange={e=>setLiberarTelefone(e.target.checked)} disabled={!diagnostico.reserva_telefone_usada||!diagnostico.auth_existe||!diagnostico.email_confirmado||!telefoneValido}/> Liberar reserva deste telefone</label>
         </div>
-        <label className="mt-4 block text-sm font-semibold text-slate-300">Justificativa (obrigatória)<textarea className={campo} rows={3} maxLength={500} value={motivo} onChange={e=>setMotivo(e.target.value)} placeholder="Ex.: conta anterior excluída por engano; identidade e titularidade conferidas."/></label>
+        
         <button disabled={busy||motivo.trim().length<15||(!liberarEmail&&!liberarTelefone)} onClick={()=>void liberarReservas()} className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-sm font-bold text-amber-200 disabled:opacity-40">Liberar reservas selecionadas</button>
       </div>}
     </>}
