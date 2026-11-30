@@ -6,7 +6,7 @@ import { reduzirImagem } from '../lib/imagem'
 import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsapp'
 import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
-import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
+import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'\nimport { PainelAtualizacao } from '../components/AtualizadorApp'
 
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
