@@ -264,22 +264,22 @@ BEGIN
   END IF;
 
   FOR v IN
-    SELECT movimento.peca_id, movimento.oficina_id,
+    SELECT movimento.peca_id, movimento.oficina_id, movimento.os_id,
            sum(movimento.delta)::integer AS delta
       FROM (
-        SELECT OLD.peca_id, OLD.oficina_id, OLD.quantidade::bigint AS delta
+        SELECT OLD.peca_id, OLD.oficina_id, OLD.os_id, OLD.quantidade::bigint AS delta
          WHERE TG_OP IN ('UPDATE','DELETE') AND v_old_baixado AND OLD.peca_id IS NOT NULL
         UNION ALL
-        SELECT NEW.peca_id, NEW.oficina_id, -NEW.quantidade::bigint AS delta
+        SELECT NEW.peca_id, NEW.oficina_id, NEW.os_id, -NEW.quantidade::bigint AS delta
          WHERE TG_OP IN ('UPDATE','INSERT') AND v_new_baixado AND NEW.peca_id IS NOT NULL
       ) AS movimento
-     GROUP BY movimento.peca_id,movimento.oficina_id
+     GROUP BY movimento.peca_id,movimento.oficina_id,movimento.os_id
     HAVING sum(movimento.delta) <> 0
-     ORDER BY movimento.oficina_id,movimento.peca_id
+     ORDER BY movimento.oficina_id,movimento.peca_id,movimento.os_id
   LOOP
     PERFORM set_config('app.stock_source','os_item',true);
     PERFORM set_config('app.stock_reason','Ajuste automático por alteração de item da OS',true);
-    PERFORM set_config('app.stock_os_id','',true);
+    PERFORM set_config('app.stock_os_id',v.os_id::text,true);
     UPDATE public.pecas AS p
        SET quantidade_estoque = p.quantidade_estoque + v.delta
      WHERE p.id=v.peca_id AND p.oficina_id=v.oficina_id
