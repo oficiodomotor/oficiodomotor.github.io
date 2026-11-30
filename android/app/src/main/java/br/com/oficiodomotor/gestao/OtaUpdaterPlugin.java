@@ -56,7 +56,7 @@ public class OtaUpdaterPlugin extends Plugin {
                         throw new Exception("O endereço do pacote OTA não é confiável.");
                     }
 
-                    if (!version.equals(installedVersion)) {
+                    if (!version.equals(installedVersion) || existingDir == null) {
                         File otaRoot = new File(getContext().getFilesDir(), "ota");
                         if (!otaRoot.exists() && !otaRoot.mkdirs()) throw new Exception("Não foi possível preparar a pasta de atualização.");
                         File zipFile = new File(otaRoot, version + ".zip.part");
@@ -121,6 +121,8 @@ public class OtaUpdaterPlugin extends Plugin {
         connection.setConnectTimeout(12000);
         connection.setReadTimeout(20000);
         connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
+        connection.setRequestProperty("Cache-Control", "no-cache");
         try {
             if (connection.getResponseCode() != 200) throw new java.io.IOException("Servidor de atualizações indisponível.");
             try (InputStream input = connection.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -184,7 +186,7 @@ public class OtaUpdaterPlugin extends Plugin {
                 if (++entries > 10000) throw new Exception("Pacote contém arquivos demais.");
                 File outputFile = new File(destination, entry.getName());
                 String canonical = outputFile.getCanonicalPath();
-                if (!canonical.startsWith(root)) throw new Exception("Pacote contém caminho inválido.");
+                if (!canonical.startsWith(root) && !(entry.isDirectory() && canonical.equals(destination.getCanonicalPath()))) throw new Exception("Pacote contém caminho inválido.");
                 if (entry.isDirectory()) {
                     if (!outputFile.mkdirs() && !outputFile.isDirectory()) throw new Exception("Falha ao criar diretório.");
                 } else {
