@@ -11,3 +11,18 @@ export function decideQrFailureAction(input: {
   if (input.persistedQrId === input.qrId) return "preserve-pending";
   return "delete-orphan";
 }
+
+export function classifyReceivedPixPayments(rows: unknown, qrId: string): boolean | null {
+  if (!Array.isArray(rows)) return null;
+  return rows.some((row) => {
+    if (!row || typeof row !== "object") return false;
+    const payment = row as {
+      status?: unknown;
+      billingType?: unknown;
+      pixQrCodeId?: unknown;
+    };
+    return payment.status === "RECEIVED"
+      && payment.billingType === "PIX"
+      && payment.pixQrCodeId === qrId;
+  });
+}
