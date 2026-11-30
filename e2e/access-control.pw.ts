@@ -71,13 +71,25 @@ async function bloquearRedeExterna(context: BrowserContext, papel?: Papel) {
       return
     }
 
-    // A consulta da Release usada no link do instalador é respondida com uma lista vazia.
+    // A consulta da Release usada no link do instalador é simulada sem acessar o GitHub.
     if (url.hostname === 'api.github.com' && url.pathname === '/repos/oficiodomotor/oficiodomotor.github.io/releases/latest') {
-      await route.fulfill({
-        status: 200,
-        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
-        body: JSON.stringify({ assets: [] }),
-      })
+      if (metodo === 'OPTIONS') {
+        await route.fulfill({
+          status: 204,
+          headers: {
+            'access-control-allow-origin': '*',
+            'access-control-allow-methods': 'GET,OPTIONS',
+            'access-control-allow-headers': 'accept',
+          },
+          body: '',
+        })
+      } else {
+        await route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+          body: JSON.stringify({ assets: [] }),
+        })
+      }
       return
     }
 
