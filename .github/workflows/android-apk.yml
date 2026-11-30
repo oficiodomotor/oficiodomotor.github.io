@@ -114,6 +114,9 @@ jobs:
           (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*')
           mkdir -p dist/ota/android
           cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
+          OTA_BUNDLE_SIZE=$(stat -c%s dist/ota/android/bundle.zip)
+          echo "Android OTA bundle size: ${OTA_BUNDLE_SIZE} bytes"
+          test "$OTA_BUNDLE_SIZE" -le 157286400
           OTA_SHA256=$(sha256sum dist/ota/android/bundle.zip | cut -d ' ' -f1)
           cat > dist/ota/android/latest.json <<EOF
           {
