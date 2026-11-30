@@ -6,7 +6,7 @@ export default function IdentidadeOficina() {
   const tipo = perfil?.oficina.tipo_atendimento ?? 'moto'
   const titulo = tipo === 'moto' ? 'Oficina de motocicletas' : tipo === 'carro' ? 'Oficina automotiva' : 'Oficina de motos e carros'
   return (
-    <section className={`oficina-identidade oficina-identidade--${tipo}`} aria-label={`Identidade visual: ${titulo}`}>
+    <section className={`oficina-identidade oficina-identidade--${tipo}`} aria-label={`Identidade visual: ${titulo}`} data-tipo-atendimento={tipo}>
       <div className="oi-fotos" aria-hidden="true">
         {tipo !== 'carro' && <img src="/img/oficina-moto-real.jpg" alt="" />}
         {tipo !== 'moto' && <img src="/img/mecanico-carro-real.jpg" alt="" />}
