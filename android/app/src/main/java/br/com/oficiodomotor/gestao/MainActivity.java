@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(OtaUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
         // O Turnstile precisa de recursos completos do WebView para carregar seus desafios.
