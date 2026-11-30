@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { classifyReceivedPixPayments, decideQrFailureAction } from "../_shared/qr-cleanup.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -32,11 +33,59 @@ async function asaas(path: string, apiKey: string, apiBase: string, init?: Reque
   return data;
 }
 
+async function consultarPagamentoRecebidoQr(qrId: string, apiKey: string, apiBase: string): Promise<boolean | null> {
+  try {
+    const params = new URLSearchParams({
+      pixQrCodeId: qrId,
+      billingType: "PIX",
+      limit: "100",
+      offset: "0",
+    });
+    const response = await fetch(apiBase + "/payments?" + params.toString(), {
+      method: "GET",
+      headers: {
+        "access_token": apiKey,
+        "Accept": "application/json",
+        "User-Agent": "OficioDoMotor/1.0",
+      },
+    });
+    if (!response.ok) return null;
+    const result = await response.json().catch(() => null);
+    return classifyReceivedPixPayments(result?.data, qrId);
+  } catch {
+    return null;
+  }
+}
+
+async function deletarQrStatic(qrId: string, apiKey: string, apiBase: string): Promise<boolean> {
+  try {
+    const response = await fetch(apiBase + "/pix/qrCodes/static/" + encodeURIComponent(qrId), {
+      method: "DELETE",
+      headers: {
+        "access_token": apiKey,
+        "Accept": "application/json",
+        "User-Agent": "OficioDoMotor/1.0",
+      },
+    });
+    if (response.ok || response.status === 404) return true;
+    console.error("ASAAS_ORPHAN_QR_DELETE_FAILED", JSON.stringify({ status: response.status }));
+    return false;
+  } catch {
+    console.error("ASAAS_ORPHAN_QR_DELETE_FAILED", JSON.stringify({ reason: "network_error" }));
+    return false;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ success: false, error: "Método não permitido." }, 405);
 
   let pagamentoId: string | null = null;
+  let qrCreationAttempted = false;
+  let qrId: string | null = null;
+  let qrPayload: string | null = null;
+  let qrEncodedImage: string | null = null;
+  let qrExpiresAt: string | null = null;
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -94,6 +143,7 @@ Deno.serve(async (req: Request) => {
 
     // Static QR: no payer/customer registration is required. It is fixed-value,
     // single-use and expires after 3 hours. Asaas creates the payment on receipt.
+    qrCreationAttempted = true;
     const qr = await asaas("/pix/qrCodes/static", apiKey, apiBase, {
       method: "POST",
       body: JSON.stringify({
@@ -107,29 +157,156 @@ Deno.serve(async (req: Request) => {
       }),
     });
 
-    if (!qr.id || !qr.payload) throw new Error("O Asaas não retornou o identificador e o código do QR Code Pix.");
-    if (!qr.encodedImage) throw new Error("O Asaas não retornou a imagem do QR Code Pix.");
+    // Capture provider identifiers immediately so any later failure can clean up
+    // the QR or preserve a traceable pending payment.
+    qrId = typeof qr?.id === "string" && qr.id.length ? qr.id : null;
+    qrPayload = typeof qr?.payload === "string" && qr.payload.length ? qr.payload : null;
+    qrEncodedImage = typeof qr?.encodedImage === "string" && qr.encodedImage.length ? qr.encodedImage : null;
+    qrExpiresAt = typeof qr?.expirationDate === "string"
+      ? qr.expirationDate
+      : new Date(Date.now() + 10800 * 1000).toISOString();
 
-    const expiresAt = qr.expirationDate ?? new Date(Date.now() + 10800 * 1000).toISOString();
+    if (!qrId || !qrPayload) throw new Error("O Asaas não retornou o identificador e o código do QR Code Pix.");
+    if (!qrEncodedImage) throw new Error("O Asaas não retornou a imagem do QR Code Pix.");
+
+    const expiresAt = qrExpiresAt;
     const { data: savedPayment, error: updateError } = await admin.from("pagamentos_assinatura").update({
-      asaas_pix_qrcode_id: qr.id,
+      asaas_pix_qrcode_id: qrId,
       asaas_status: "PENDING",
-      pix_payload: qr.payload,
-      pix_encoded_image: qr.encodedImage,
+      pix_payload: qrPayload,
+      pix_encoded_image: qrEncodedImage,
       pix_expira_em: expiresAt,
     }).eq("id", pagamentoId).eq("status", "aguardando_pagamento").select("id").maybeSingle();
 
     if (updateError || !savedPayment) throw new Error("O QR Code foi criado, mas não foi possível vinculá-lo ao pagamento local. Não tente pagar; contate o suporte.");
     return json({ success: true, paymentId: pagamentoId, expiresAt });
   } catch (error) {
-    if (pagamentoId) {
-      // A QR code is not shown to the payer unless its ID and payload were saved.
-      await admin.from("pagamentos_assinatura").update({ status: "cancelado" })
-        .eq("id", pagamentoId)
-        .eq("status", "aguardando_pagamento")
-        .is("asaas_pix_qrcode_id", null);
+    let responseStatus = 400;
+    let recoveryMessage: string | null = null;
+
+    try {
+      if (pagamentoId) {
+        const { data: currentPayment, error: lookupError } = qrId
+          ? await admin.from("pagamentos_assinatura")
+              .select("asaas_pix_qrcode_id")
+              .eq("id", pagamentoId)
+              .maybeSingle()
+          : { data: null, error: null };
+
+        const action = decideQrFailureAction({
+          creationAttempted: qrCreationAttempted,
+          qrId,
+          lookupSucceeded: !lookupError,
+          persistedQrId: currentPayment?.asaas_pix_qrcode_id ?? null,
+        });
+
+        if (action === "cancel-local") {
+          const { error: cancelError } = await admin.from("pagamentos_assinatura")
+            .update({ status: "cancelado" })
+            .eq("id", pagamentoId)
+            .eq("status", "aguardando_pagamento")
+            .is("asaas_pix_qrcode_id", null);
+          if (cancelError) console.error("LOCAL_PIX_PAYMENT_CANCEL_FAILED", JSON.stringify({ pagamentoId }));
+        } else if (action === "delete-orphan" && qrId && apiKey && apiBase) {
+          // Never delete a QR while Asaas reports a received payment or its
+          // payment list cannot be verified. A late webhook must retain its link.
+          const received = await consultarPagamentoRecebidoQr(qrId, apiKey, apiBase);
+          if (received !== false) {
+            responseStatus = 502;
+            if (!currentPayment?.asaas_pix_qrcode_id) {
+              const { data: recovered, error: recoveryError } = await admin.from("pagamentos_assinatura")
+                .update({
+                  asaas_pix_qrcode_id: qrId,
+                  asaas_status: received ? "RECEIVED" : "PENDING",
+                  pix_payload: qrPayload,
+                  pix_encoded_image: qrEncodedImage,
+                  pix_expira_em: qrExpiresAt,
+                })
+                .eq("id", pagamentoId)
+                .eq("status", "aguardando_pagamento")
+                .is("asaas_pix_qrcode_id", null)
+                .select("id")
+                .maybeSingle();
+
+              if (recoveryError || !recovered) {
+                console.error("LOCAL_PIX_QR_RECOVERY_LINK_FAILED", JSON.stringify({ pagamentoId }));
+              } else {
+                recoveryMessage = received
+                  ? "O Asaas já identificou um pagamento para este QR. A referência foi preservada para confirmação. Atualize a tela e contate o suporte."
+                  : "Não foi possível confirmar se o QR foi pago. A referência foi preservada para conferência. Não tente novamente; atualize a tela e contate o suporte.";
+              }
+            }
+          } else {
+            const qrRemoved = await deletarQrStatic(qrId, apiKey, apiBase);
+            responseStatus = qrRemoved ? 400 : 502;
+            if (!currentPayment?.asaas_pix_qrcode_id) {
+              if (qrRemoved) {
+                // Keep the QR ID even after deletion so a payment racing with
+                // cleanup can still be matched by a later webhook/reconciliation.
+                const { error: cancelError } = await admin.from("pagamentos_assinatura")
+                  .update({
+                    status: "cancelado",
+                    asaas_status: "CANCELLED",
+                    asaas_pix_qrcode_id: qrId,
+                    pix_payload: qrPayload,
+                    pix_encoded_image: qrEncodedImage,
+                    pix_expira_em: qrExpiresAt,
+                  })
+                  .eq("id", pagamentoId)
+                  .eq("status", "aguardando_pagamento")
+                  .is("asaas_pix_qrcode_id", null);
+                if (cancelError) {
+                  console.error("LOCAL_PIX_PAYMENT_CANCEL_FAILED", JSON.stringify({ pagamentoId }));
+                  responseStatus = 502;
+                }
+              } else {
+                // If the provider could not delete the orphan, attach its ID locally so
+                // a later webhook/reconciliation can still identify an eventual payment.
+                const { data: recovered, error: recoveryError } = await admin.from("pagamentos_assinatura")
+                  .update({
+                    asaas_pix_qrcode_id: qrId,
+                    asaas_status: "PENDING",
+                    pix_payload: qrPayload,
+                    pix_encoded_image: qrEncodedImage,
+                    pix_expira_em: qrExpiresAt,
+                  })
+                  .eq("id", pagamentoId)
+                  .eq("status", "aguardando_pagamento")
+                  .is("asaas_pix_qrcode_id", null)
+                  .select("id")
+                  .maybeSingle();
+
+                if (recoveryError || !recovered) {
+                  console.error("LOCAL_PIX_QR_RECOVERY_LINK_FAILED", JSON.stringify({ pagamentoId }));
+                } else {
+                  recoveryMessage = "O QR Code foi mantido vinculado ao pagamento para conferência. Atualize a tela antes de tentar novamente ou contate o suporte.";
+                }
+              }
+            }
+          }
+        } else {
+          // Ambiguous provider outcome or database lookup failure: do not cancel
+          // the payment and do not delete a QR whose local linkage is uncertain.
+          console.error("PIX_QR_FAILURE_PRESERVED", JSON.stringify({
+            pagamentoId,
+            creationAttempted: qrCreationAttempted,
+            hasQrId: Boolean(qrId),
+            lookupFailed: Boolean(lookupError),
+          }));
+          responseStatus = 502;
+        }
+      }
+    } catch {
+      console.error("PIX_QR_FAILURE_RECOVERY_FAILED", JSON.stringify({ pagamentoId }));
+      responseStatus = 502;
     }
+
     const message = error instanceof Error ? error.message : "Erro inesperado ao gerar PIX.";
-    return json({ success: false, error: message }, 400);
+    return json({
+      success: false,
+      error: recoveryMessage ?? (responseStatus === 502
+        ? "Não foi possível confirmar ou limpar o QR Code com segurança. Não faça uma nova tentativa; atualize a tela e contate o suporte."
+        : message),
+    }, responseStatus);
   }
 });
