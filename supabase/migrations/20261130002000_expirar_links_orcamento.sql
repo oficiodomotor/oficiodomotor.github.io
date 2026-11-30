@@ -12,7 +12,9 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  if tg_op = 'INSERT' or new.token_publico is distinct from old.token_publico then
+  if tg_op = 'INSERT' then
+    new.token_publico_expira_em := now() + interval '30 days';
+  elsif new.token_publico is distinct from old.token_publico then
     new.token_publico_expira_em := now() + interval '30 days';
   end if;
   return new;
