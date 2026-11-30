@@ -219,8 +219,16 @@ begin
     raise exception 'Para liberar o telefone, primeiro localize a conta confirmada correspondente.';
   end if;
 
+  if v_telefone <> '' and exists (
+    select 1 from public.oficinas o
+    where regexp_replace(coalesce(o.telefone,''), '[^0-9]', '', 'g') = v_telefone
+      and not exists(select 1 from public.usuarios u where u.oficina_id=o.id and u.papel='dono')
+  ) then
+    raise exception 'Existe uma oficina sem responsável com este telefone. Recupere o vínculo antes de liberar reservas.';
+  end if;
+
   if coalesce(p_liberar_telefone,false) then
-    if v_telefone !~ '^[1-9][1-9]9?[0-9]{8}$' then
+    if v_telefone ! '^[1-9][1-9]9?[0-9]{8}$' then
       raise exception 'A conta não possui telefone válido para liberar.';
     end if;
     if exists (
