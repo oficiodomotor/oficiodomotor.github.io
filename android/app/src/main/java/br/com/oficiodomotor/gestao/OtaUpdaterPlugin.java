@@ -144,6 +144,8 @@ public class OtaUpdaterPlugin extends Plugin {
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
         connection.setInstanceFollowRedirects(false);
+        connection.setUseCaches(false);
+        connection.setRequestProperty("Cache-Control", "no-cache");
         try {
             if (connection.getResponseCode() != 200) throw new java.io.IOException("Download OTA indisponível.");
             try (InputStream input = new BufferedInputStream(connection.getInputStream());
