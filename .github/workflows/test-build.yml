@@ -25,6 +25,18 @@ jobs:
         run: npm ci
       - name: Executar testes automatizados
         run: npm test
+      - name: Instalar Chromium para testes E2E
+        run: npx playwright install --with-deps chromium
+      - name: Executar testes E2E isolados
+        run: npm run test:e2e
+      - name: Guardar relatório dos testes E2E
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Gerar aplicativo conectado ao Supabase de testes
         env:
           # Cloudflare's public always-pass test sitekey. Never use it in production.
