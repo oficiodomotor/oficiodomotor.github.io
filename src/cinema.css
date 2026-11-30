@@ -134,3 +134,55 @@ main { animation: tela-entra 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
   background:
     linear-gradient(180deg, rgba(15, 21, 28, 0.9) 0%, rgba(10, 15, 20, 0.55) 45%, rgba(10, 15, 20, 0.96) 100%),
     url('/img/bancada.jpg') 30% 60% / cover no-repeat; }
+
+
+/* Identidade visual por tipo de oficina: fotografias locais, sem chamadas externas. */
+.oficina-tema-moto .heroi::before {
+  background-image: url('/img/oficina-moto-real.jpg');
+  background-position: 68% 48%;
+}
+.oficina-tema-carro .heroi::before {
+  background-image: url('/img/mecanico-carro-real.jpg');
+  background-position: 68% 48%;
+}
+.oficina-tema-ambos .heroi::before {
+  background-image: url('/img/mecanico-carro-real.jpg'), url('/img/oficina-moto-real.jpg');
+  background-size: 50% 100%, 50% 100%;
+  background-position: right center, left center;
+}
+.oficina-tema-moto .menu-lateral::before {
+  background-image:
+    linear-gradient(180deg, rgba(15, 21, 28, .9), rgba(10, 15, 20, .62) 45%, rgba(10, 15, 20, .96)),
+    url('/img/oficina-moto-real.jpg');
+  background-position: center, 62% center;
+}
+.oficina-tema-carro .menu-lateral::before {
+  background-image:
+    linear-gradient(180deg, rgba(15, 21, 28, .9), rgba(10, 15, 20, .62) 45%, rgba(10, 15, 20, .96)),
+    url('/img/mecanico-carro-real.jpg');
+  background-position: center, 62% center;
+}
+.oficina-tema-ambos .menu-lateral::before {
+  background-image:
+    linear-gradient(180deg, rgba(15, 21, 28, .9), rgba(10, 15, 20, .62) 45%, rgba(10, 15, 20, .96)),
+    url('/img/oficina-motos-carros.svg');
+  background-position: center, center;
+  background-size: cover;
+}
+.cc-pix-card[id="pix-qr-code"] { scroll-margin-block: 1.25rem; }
+
+.tipo-oficina-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  margin-top: .7rem;
+  border: 1px solid rgba(242, 160, 61, .35);
+  border-radius: 999px;
+  background: rgba(8, 13, 19, .72);
+  padding: .4rem .75rem;
+  color: #f4c27f;
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .03em;
+}
+.tipo-oficina-chip > span { font-size: 1rem; }
