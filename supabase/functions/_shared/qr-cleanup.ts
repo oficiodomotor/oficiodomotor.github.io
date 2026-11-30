@@ -21,7 +21,7 @@ export function classifyReceivedPixPayments(rows: unknown, qrId: string): boolea
       billingType?: unknown;
       pixQrCodeId?: unknown;
     };
-    return payment.status === "RECEIVED"
+    return (payment.status === "RECEIVED" || payment.status === "CONFIRMED")
       && payment.billingType === "PIX"
       && payment.pixQrCodeId === qrId;
   });
