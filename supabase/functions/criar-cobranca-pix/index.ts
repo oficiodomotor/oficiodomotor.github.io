@@ -163,11 +163,11 @@ Deno.serve(async (req: Request) => {
     try {
       if (pagamentoId) {
         const { data: currentPayment, error: lookupError } = qrId
-        ? await admin.from("pagamentos_assinatura")
-            .select("asaas_pix_qrcode_id")
-            .eq("id", pagamentoId)
-            .maybeSingle()
-        : { data: null, error: null };
+          ? await admin.from("pagamentos_assinatura")
+              .select("asaas_pix_qrcode_id")
+              .eq("id", pagamentoId)
+              .maybeSingle()
+          : { data: null, error: null };
 
         const action = decideQrFailureAction({
           creationAttempted: qrCreationAttempted,
@@ -176,63 +176,63 @@ Deno.serve(async (req: Request) => {
           persistedQrId: currentPayment?.asaas_pix_qrcode_id ?? null,
         });
 
-      if (action === "cancel-local") {
-        const { error: cancelError } = await admin.from("pagamentos_assinatura")
-          .update({ status: "cancelado" })
-          .eq("id", pagamentoId)
-          .eq("status", "aguardando_pagamento")
-          .is("asaas_pix_qrcode_id", null);
-        if (cancelError) console.error("LOCAL_PIX_PAYMENT_CANCEL_FAILED", JSON.stringify({ pagamentoId }));
-      } else if (action === "delete-orphan" && qrId && apiKey && apiBase) {
-        const qrRemoved = await deletarQrStatic(qrId, apiKey, apiBase);
-        if (qrRemoved) {
-          // Only cancel the local record when it still has no QR linked.
-          // A different QR already linked to this payment must remain untouched.
-          if (!currentPayment?.asaas_pix_qrcode_id) {
-            const { error: cancelError } = await admin.from("pagamentos_assinatura")
-              .update({ status: "cancelado", asaas_status: "CANCELLED" })
-              .eq("id", pagamentoId)
-              .eq("status", "aguardando_pagamento")
-              .is("asaas_pix_qrcode_id", null);
-            if (cancelError) console.error("LOCAL_PIX_PAYMENT_CANCEL_FAILED", JSON.stringify({ pagamentoId }));
-          }
-        } else {
-          responseStatus = 502;
-          if (!currentPayment?.asaas_pix_qrcode_id) {
-            // If the provider could not delete the orphan, attach its ID locally so
-            // a later webhook/reconciliation can still identify an eventual payment.
-            const { data: recovered, error: recoveryError } = await admin.from("pagamentos_assinatura")
-              .update({
-                asaas_pix_qrcode_id: qrId,
-                asaas_status: "PENDING",
-                pix_payload: qrPayload,
-                pix_encoded_image: qrEncodedImage,
-                pix_expira_em: qrExpiresAt,
-              })
-              .eq("id", pagamentoId)
-              .eq("status", "aguardando_pagamento")
-              .is("asaas_pix_qrcode_id", null)
-              .select("id")
-              .maybeSingle();
+        if (action === "cancel-local") {
+          const { error: cancelError } = await admin.from("pagamentos_assinatura")
+            .update({ status: "cancelado" })
+            .eq("id", pagamentoId)
+            .eq("status", "aguardando_pagamento")
+            .is("asaas_pix_qrcode_id", null);
+          if (cancelError) console.error("LOCAL_PIX_PAYMENT_CANCEL_FAILED", JSON.stringify({ pagamentoId }));
+        } else if (action === "delete-orphan" && qrId && apiKey && apiBase) {
+          const qrRemoved = await deletarQrStatic(qrId, apiKey, apiBase);
+          if (qrRemoved) {
+            // Only cancel the local record when it still has no QR linked.
+            // A different QR already linked to this payment must remain untouched.
+            if (!currentPayment?.asaas_pix_qrcode_id) {
+              const { error: cancelError } = await admin.from("pagamentos_assinatura")
+                .update({ status: "cancelado", asaas_status: "CANCELLED" })
+                .eq("id", pagamentoId)
+                .eq("status", "aguardando_pagamento")
+                .is("asaas_pix_qrcode_id", null);
+              if (cancelError) console.error("LOCAL_PIX_PAYMENT_CANCEL_FAILED", JSON.stringify({ pagamentoId }));
+            }
+          } else {
+            responseStatus = 502;
+            if (!currentPayment?.asaas_pix_qrcode_id) {
+              // If the provider could not delete the orphan, attach its ID locally so
+              // a later webhook/reconciliation can still identify an eventual payment.
+              const { data: recovered, error: recoveryError } = await admin.from("pagamentos_assinatura")
+                .update({
+                  asaas_pix_qrcode_id: qrId,
+                  asaas_status: "PENDING",
+                  pix_payload: qrPayload,
+                  pix_encoded_image: qrEncodedImage,
+                  pix_expira_em: qrExpiresAt,
+                })
+                .eq("id", pagamentoId)
+                .eq("status", "aguardando_pagamento")
+                .is("asaas_pix_qrcode_id", null)
+                .select("id")
+                .maybeSingle();
 
-            if (recoveryError || !recovered) {
-              console.error("LOCAL_PIX_QR_RECOVERY_LINK_FAILED", JSON.stringify({ pagamentoId }));
-            } else {
-              recoveryMessage = "O QR Code foi mantido vinculado ao pagamento para conferência. Atualize a tela antes de tentar novamente ou contate o suporte.";
+              if (recoveryError || !recovered) {
+                console.error("LOCAL_PIX_QR_RECOVERY_LINK_FAILED", JSON.stringify({ pagamentoId }));
+              } else {
+                recoveryMessage = "O QR Code foi mantido vinculado ao pagamento para conferência. Atualize a tela antes de tentar novamente ou contate o suporte.";
+              }
             }
           }
+        } else {
+          // Ambiguous provider outcome or database lookup failure: do not cancel
+          // the payment and do not delete a QR whose local linkage is uncertain.
+          console.error("PIX_QR_FAILURE_PRESERVED", JSON.stringify({
+            pagamentoId,
+            creationAttempted: qrCreationAttempted,
+            hasQrId: Boolean(qrId),
+            lookupFailed: Boolean(lookupError),
+          }));
+          responseStatus = 502;
         }
-      } else {
-        // Ambiguous provider outcome or database lookup failure: do not cancel
-        // the payment and do not delete a QR whose local linkage is uncertain.
-        console.error("PIX_QR_FAILURE_PRESERVED", JSON.stringify({
-          pagamentoId,
-          creationAttempted: qrCreationAttempted,
-          hasQrId: Boolean(qrId),
-          lookupFailed: Boolean(lookupError),
-        }));
-        responseStatus = 502;
-      }
       }
     } catch {
       console.error("PIX_QR_FAILURE_RECOVERY_FAILED", JSON.stringify({ pagamentoId }));
