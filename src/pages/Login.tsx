@@ -49,8 +49,8 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
         if (error) setErro(error.message)
         else setAviso('Se houver uma conta vinculada a esse e-mail, enviaremos um link para redefinir a senha. Confira sua caixa de entrada e o spam.')
       } else if (modo === 'redefinir') {
-        if (senhaNova.length < 6) {
-          setErro('A nova senha precisa ter pelo menos 6 caracteres.')
+        if (senhaNova.length < 8) {
+          setErro('A nova senha precisa ter pelo menos 8 caracteres.')
         } else if (senhaNova !== confirmarSenha) {
           setErro('As senhas não conferem.')
         } else {
@@ -168,8 +168,8 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           )}
           {modo === 'redefinir' && !senhaAlterada && (
             <>
-              <input className={campo} type="password" placeholder="Nova senha (mín. 6 caracteres)" minLength={6} value={senhaNova} onChange={(e) => setSenhaNova(e.target.value)} required />
-              <input className={campo} type="password" placeholder="Confirme a nova senha" minLength={6} value={confirmarSenha} onChange={(e) => setConfirmarSenha(e.target.value)} required />
+              <input className={campo} type="password" placeholder="Nova senha (mín. 8 caracteres)" minLength={8} value={senhaNova} onChange={(e) => setSenhaNova(e.target.value)} required />
+              <input className={campo} type="password" placeholder="Confirme a nova senha" minLength={8} value={confirmarSenha} onChange={(e) => setConfirmarSenha(e.target.value)} required />
             </>
           )}
 
