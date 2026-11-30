@@ -30,6 +30,10 @@ export default function CatalogoPecas() {
   const [editId, setEditId] = useState<string | null>(null)
   const [f, setF] = useState<Formulario>(() => vazio(tipoAtendimento))
   const [salvando, setSalvando] = useState(false)
+  const [ajusteId, setAjusteId] = useState<string | null>(null)
+  const [ajusteQtd, setAjusteQtd] = useState('')
+  const [ajusteMotivo, setAjusteMotivo] = useState('')
+  const [ajustando, setAjustando] = useState(false)
 
   async function carregar() {
     setErro('')
@@ -75,7 +79,7 @@ export default function CatalogoPecas() {
     const quantidade = lerNumeroEstrito(f.qtd)
     const minimo = lerNumeroEstrito(f.min)
     if (f.preco.trim() && (preco === null || preco < 0)) return setErro('Informe um preço válido e igual ou maior que zero.')
-    if (quantidade === null || !Number.isSafeInteger(quantidade) || quantidade < 0) return setErro('A quantidade em estoque deve ser um número inteiro igual ou maior que zero.')
+    if (!editId && (quantidade === null || !Number.isSafeInteger(quantidade) || quantidade < 0)) return setErro('A quantidade em estoque deve ser um número inteiro igual ou maior que zero.')
     if (minimo === null || !Number.isSafeInteger(minimo) || minimo < 0) return setErro('O estoque mínimo deve ser um número inteiro igual ou maior que zero.')
     if (!tipoVeiculo) return setErro('Escolha para qual veículo esta peça será usada.')
 
@@ -84,16 +88,35 @@ export default function CatalogoPecas() {
       nome: f.nome.trim(),
       codigo: f.codigo.trim() || null,
       preco_venda: preco ?? 0,
-      quantidade_estoque: quantidade,
       estoque_minimo: minimo,
       tipo_veiculo: tipoVeiculo,
     }
     const { error } = editId
       ? await supabase.from('pecas').update(dados).eq('id', editId)
-      : await supabase.from('pecas').insert(dados)
+      : await supabase.from('pecas').insert({ ...dados, quantidade_estoque: quantidade })
     setSalvando(false)
     if (error) return setErro(mensagemErro(error))
     fechar()
+    await carregar()
+  }
+
+  async function ajustarEstoque(p: Peca) {
+    const quantidade = lerNumeroEstrito(ajusteQtd)
+    const motivo = ajusteMotivo.trim()
+    if (quantidade === null || !Number.isSafeInteger(quantidade) || quantidade < 0) return setErro('Informe uma quantidade inteira igual ou maior que zero.')
+    if (motivo.length < 5) return setErro('Explique o motivo do ajuste (mínimo de 5 caracteres).')
+    setErro('')
+    setAjustando(true)
+    const { error } = await supabase.rpc('ajustar_estoque_peca', {
+      p_peca_id: p.id,
+      p_nova_quantidade: quantidade,
+      p_motivo: motivo,
+    })
+    setAjustando(false)
+    if (error) return setErro(mensagemErro(error))
+    setAjusteId(null)
+    setAjusteQtd('')
+    setAjusteMotivo('')
     await carregar()
   }
 
@@ -158,10 +181,11 @@ export default function CatalogoPecas() {
             <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">Este item será usado em {tipoAtendimento === 'moto' ? 'motos' : 'carros'}.</p>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm text-gray-600">
+            {!editId && <label className="text-sm text-gray-600">
               Quantos tem agora?
               <input className={campo} inputMode="numeric" value={f.qtd} onChange={set('qtd')} />
-            </label>
+            </label>}
+            {editId && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600">O saldo atual não é alterado ao editar os dados da peça. Use “Ajustar estoque” para registrar uma movimentação com justificativa.</p>}
             <label className="text-sm text-gray-600">
               Avisar quando chegar a:
               <input className={campo} inputMode="numeric" value={f.min} onChange={set('min')} />
@@ -198,10 +222,26 @@ export default function CatalogoPecas() {
               <div className="mt-2 flex items-center justify-between text-sm text-gray-500">
                 <span>Mínimo: {p.estoque_minimo} un.</span>
                 <div className="flex gap-2">
+                  <button type="button" onClick={() => { setAjusteId(ajusteId === p.id ? null : p.id); setAjusteQtd(String(p.quantidade_estoque)); setAjusteMotivo('') }} className="rounded-lg bg-blue-50 px-3 py-2 text-blue-700">Ajustar estoque</button>
                   <button type="button" onClick={() => editar(p)} className="rounded-lg bg-gray-100 px-3 py-2 text-gray-800">Editar</button>
                   <button type="button" onClick={() => remover(p)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Remover</button>
                 </div>
               </div>
+              {ajusteId === p.id && (
+                <div className="mt-3 space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3">
+                  <p className="text-sm font-medium text-gray-800">Registrar ajuste de estoque</p>
+                  <label className="block text-sm text-gray-600">Nova quantidade
+                    <input className={campo} inputMode="numeric" value={ajusteQtd} onChange={(e) => setAjusteQtd(e.target.value)} />
+                  </label>
+                  <label className="block text-sm text-gray-600">Motivo obrigatório
+                    <textarea className={campo} rows={2} maxLength={500} placeholder="Ex.: contagem física, entrada de compra, perda ou correção" value={ajusteMotivo} onChange={(e) => setAjusteMotivo(e.target.value)} />
+                  </label>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setAjusteId(null)} className="rounded-lg bg-white px-3 py-2 text-gray-700">Cancelar</button>
+                    <button type="button" disabled={ajustando} onClick={() => void ajustarEstoque(p)} className={botao}>{ajustando ? 'Registrando...' : 'Confirmar ajuste'}</button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>
