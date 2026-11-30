@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
-import { formatarPlaca, lerNumero, mensagemErro } from '../lib/formatos'
+import { formatarPlaca, mensagemErro } from '../lib/formatos'
 import { botao, campo } from './Clientes'
 import { linkWhatsApp, msgLembrete } from '../lib/whatsapp'
 import { useAuth } from '../hooks/useAuth'
-import { TIPOS, TIPO_ROTULO, TIPO_TEXTO, dataBR, hojeISO, somarDias, type TipoLembrete } from '../lib/lembretes'
+import { TIPOS, TIPO_ROTULO, TIPO_TEXTO, dataBR, hojeISO, somarDias, validarKmPrevisto, type TipoLembrete } from '../lib/lembretes'
 import { nomeVeiculo, type TipoVeiculo } from '../lib/veiculos'
 
 type Lembrete = {
@@ -69,8 +69,9 @@ export default function Lembretes() {
   async function salvar(e: FormEvent) {
     e.preventDefault()
     setErro('')
-    const km = f.km.trim() ? Math.trunc(lerNumero(f.km)) : null
+    const km = validarKmPrevisto(f.km)
     if (!f.motoId) return setErro('Escolha o veículo.')
+    if (f.km.trim() && km === null) return setErro('Informe uma quilometragem inteira igual ou maior que zero.')
     if (!f.data && km === null) return setErro('Informe a data ou a quilometragem.')
     setSalvando(true)
     const { error } = await supabase
