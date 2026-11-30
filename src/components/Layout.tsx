@@ -48,12 +48,13 @@ export default function Layout() {
         ? 'Acesso ativo sem vencimento cadastrado. Entre em contato com o suporte para regularizar a assinatura.'
         : ''
   const planoCompleto = perfil!.oficina.plano === 'completo'
+  const tipoAtendimento = perfil!.oficina.tipo_atendimento || 'moto'
   const itens = perfil!.papel === 'funcionario'
     ? todos.filter((i) => ['/os', '/suporte'].includes(i.to))
     : todos.filter((i) => planoCompleto || !['/financeiro', '/lembretes'].includes(i.to))
 
   return (
-    <div className="min-h-full md:flex">
+    <div className={`min-h-full md:flex oficina-tema oficina-tema-${tipoAtendimento}`} data-oficina-tipo={tipoAtendimento}>
       <aside className="menu-lateral hidden md:flex md:w-64 md:flex-col text-white">
         <div className="px-5 pb-5 pt-7">
           <div className="marca">

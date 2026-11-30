@@ -7,7 +7,7 @@ import { hojeISO } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { Chave, Engrenagem, Velocimetro } from '../components/Cenario'
 import { botao } from './Clientes'
-import { nomeVeiculoPlural, nomeVeiculoSingular } from '../lib/veiculos'
+import { nomeVeiculoPlural, nomeVeiculoSingular, rotuloAplicacao } from '../lib/veiculos'
 
 type Resumo = {
   porStatus: Partial<Record<StatusOS, number>>
@@ -84,6 +84,10 @@ export default function Painel() {
         <div className="heroi-conteudo">
           <p className="saudacao">Olá, {perfil?.nome}</p>
           <h1>{perfil?.oficina.nome}</h1>
+          <span className="tipo-oficina-chip" aria-label={rotuloAplicacao(perfil?.oficina.tipo_atendimento ?? 'moto')}>
+            <span aria-hidden="true">{perfil?.oficina.tipo_atendimento === 'carro' ? '🚗' : perfil?.oficina.tipo_atendimento === 'ambos' ? '🚗 🏍️' : '🏍️'}</span>
+            {rotuloAplicacao(perfil?.oficina.tipo_atendimento ?? 'moto')}
+          </span>
           <p className="mt-2 text-gray-600">
             {r ? (totalAbertas === 0 ? 'Tudo em dia. Nenhum veículo em serviço agora.' : `${totalAbertas} ${totalAbertas === 1 ? veiculoSingular : veiculoPlural} em serviço na oficina.`) : 'Abrindo sua oficina...'}
           </p>
