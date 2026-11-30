@@ -244,7 +244,41 @@ begin
   end if;
 
   if coalesce(p_liberar_telefone,false) then
-    if v_telefone ! '^[1-9][1-9]9?[0-9]{8}$' then
+    if v_telefone !~ '^[1-9][1-9]9?[0-9]{8}
+      raise exception 'A conta não possui telefone válido para liberar.';
+    end if;
+    delete from public.testes_usados where chave = 'tel:' || v_telefone;
+    get diagnostics v_telefone_removido = row_count;
+  end if;
+
+  if coalesce(p_liberar_email,false) then
+    delete from public.testes_usados where chave = 'email:' || v_canonico;
+    get diagnostics v_email_removido = row_count;
+  end if;
+
+  if v_email_removido + v_telefone_removido = 0 then
+    raise exception 'Nenhuma reserva encontrada para este e-mail ou telefone.';
+  end if;
+
+  insert into public.admin_auditoria_cadastros(admin_id,email,acao,motivo,detalhes)
+  values (auth.uid(),v_email,'liberar_reserva_trial',btrim(p_motivo),
+    jsonb_build_object('email_liberado',v_email_removido=1,'telefone_liberado',v_telefone_removido=1,
+      'telefone',nullif(v_telefone,''),'auth_user_id',case when v_user_found then v_user.id else null end));
+
+  return jsonb_build_object('email_liberado',v_email_removido=1,'telefone_liberado',v_telefone_removido=1);
+end;
+$$;
+
+revoke all on function public.admin_diagnosticar_cadastro(text) from public, anon;
+revoke all on function public.admin_reassociar_dono_oficina(text,uuid,text,text) from public, anon;
+revoke all on function public.admin_liberar_reserva_trial(text,boolean,boolean,text) from public, anon;
+grant execute on function public.admin_diagnosticar_cadastro(text) to authenticated;
+grant execute on function public.admin_reassociar_dono_oficina(text,uuid,text,text) to authenticated;
+grant execute on function public.admin_liberar_reserva_trial(text,boolean,boolean,text) to authenticated;
+
+comment on table public.admin_auditoria_cadastros is
+  'Auditoria imutável das ações de recuperação de cadastro executadas por administradores.';
+ then
       raise exception 'A conta não possui telefone válido para liberar.';
     end if;
     if exists (
