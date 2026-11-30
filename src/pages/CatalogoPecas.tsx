@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
 import { rotuloAplicacao, type TipoAtendimento } from '../lib/veiculos'
@@ -39,6 +39,7 @@ export default function CatalogoPecas() {
   const [historico, setHistorico] = useState<MovimentoEstoque[]>([])
   const [carregandoHistorico, setCarregandoHistorico] = useState(false)
   const [erroHistorico, setErroHistorico] = useState('')
+  const historicoRequestId = useRef(0)
 
   async function carregar() {
     setErro('')
@@ -127,9 +128,13 @@ export default function CatalogoPecas() {
 
   async function alternarHistorico(p: Peca) {
     if (historicoId === p.id) {
+      historicoRequestId.current += 1
       setHistoricoId(null)
+      setHistorico([])
+      setCarregandoHistorico(false)
       return
     }
+    const requestId = ++historicoRequestId.current
     setHistoricoId(p.id)
     setHistorico([])
     setErroHistorico('')
@@ -140,6 +145,7 @@ export default function CatalogoPecas() {
       .eq('peca_id', p.id)
       .order('criado_em', { ascending: false })
       .limit(20)
+    if (requestId !== historicoRequestId.current) return
     setCarregandoHistorico(false)
     if (error) setErroHistorico(mensagemErro(error))
     else setHistorico((data ?? []) as MovimentoEstoque[])
