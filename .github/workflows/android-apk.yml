@@ -80,6 +80,12 @@ jobs:
       - name: Run automated tests
         run: npm test
 
+      - name: Set increasing Android package version
+        run: |
+          VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          sed -i "s/versionCode [0-9]*/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.2.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+
       - name: Build web app and sync Capacitor
         run: |
           npm run build
