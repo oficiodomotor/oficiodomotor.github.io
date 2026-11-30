@@ -71,6 +71,16 @@ async function bloquearRedeExterna(context: BrowserContext, papel?: Papel) {
       return
     }
 
+    // A consulta da Release usada no link do instalador é respondida com uma lista vazia.
+    if (url.hostname === 'api.github.com' && url.pathname === '/repos/oficiodomotor/oficiodomotor.github.io/releases/latest') {
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+        body: JSON.stringify({ assets: [] }),
+      })
+      return
+    }
+
     if (url.hostname !== SUPABASE_HOST) {
       requisicoesBloqueadas.push(url.origin)
       await route.abort()
