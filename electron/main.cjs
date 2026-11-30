@@ -122,7 +122,7 @@ function abrirJanela() {
     title: 'Ofício do motor',
     icon: ICONE,
     autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   })
 
   // Links externos (WhatsApp, etc.) abrem no navegador padrão.
@@ -159,6 +159,9 @@ app.whenReady().then(() => {
     Menu.setApplicationMenu(null)
   }
   abrirJanela()
+  if (process.platform === 'win32' && app.isPackaged) {
+    setTimeout(() => { void verificarAtualizacaoWindows() }, 6000)
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) abrirJanela()
