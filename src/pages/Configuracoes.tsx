@@ -7,6 +7,7 @@ import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsapp'
 import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
+import { PainelAtualizacao } from '../components/AtualizadorApp'
 
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
@@ -210,6 +211,7 @@ export default function Configuracoes() {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold text-gray-800">Configurações</h1>
+      <PainelAtualizacao />
       {msg && <p className="rounded-lg bg-green-100 p-3 text-green-800">{msg}</p>}
       {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
 
