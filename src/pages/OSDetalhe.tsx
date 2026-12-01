@@ -268,6 +268,32 @@ export default function OSDetalhe() {
     const urls = new Map((assinadas ?? []).map((foto) => [foto.path, foto.signedUrl]))
     const carregadas = data.map((foto) => ({ ...foto, url: urls.get(foto.path) ?? '' })).filter((foto) => foto.url)
 
+    // Se a página foi recriada pelo Chrome durante a captura, mantém o marcador
+    // até a consulta confirmar que a galeria recebeu uma foto nova.
+    try {
+      const chaveRetornoWeb = 'oficio:camera:web-retorno'
+      const salvo = localStorage.getItem(chaveRetornoWeb)
+      if (salvo) {
+        const retorno = JSON.parse(salvo) as {
+          osId?: string
+          iniciadoEm?: number
+          quantidadeAnterior?: number
+        }
+        const marcadorValido = retorno.osId === id
+          && typeof retorno.iniciadoEm === 'number'
+          && Date.now() - retorno.iniciadoEm <= 180_000
+        const quantidadeAnterior = Number(retorno.quantidadeAnterior ?? 0)
+        if (!marcadorValido) {
+          localStorage.removeItem(chaveRetornoWeb)
+        } else if (carregadas.length > quantidadeAnterior) {
+          localStorage.removeItem(chaveRetornoWeb)
+          setAvisoFoto('Foto salva no atendimento.')
+        }
+      }
+    } catch {
+      localStorage.removeItem('oficio:camera:web-retorno')
+    }
+
     // Só remove a cópia local depois que o servidor confirmar o registro.
     const idsConfirmados = new Set(data.map((foto) => foto.id))
     lerFotosPendentes(id).filter((foto) => idsConfirmados.has(foto.id))
@@ -335,6 +361,32 @@ export default function OSDetalhe() {
       window.removeEventListener('focus', aoRetomar)
       window.removeEventListener('pageshow', aoRetomar)
       document.removeEventListener('visibilitychange', aoMudarVisibilidade)
+    }
+  }, [id])
+
+  // O Chrome pode recriar a página ao voltar da câmera externa.
+  // Este marcador persistente permite repetir a consulta mesmo após um reload.
+  useEffect(() => {
+    if (!id) return
+    const chaveRetornoWeb = 'oficio:camera:web-retorno'
+    try {
+      const salvo = localStorage.getItem(chaveRetornoWeb)
+      if (!salvo) return
+      const retorno = JSON.parse(salvo) as {
+        osId?: string
+        iniciadoEm?: number
+        quantidadeAnterior?: number
+      }
+      const valido = retorno.osId === id
+        && typeof retorno.iniciadoEm === 'number'
+        && Date.now() - retorno.iniciadoEm <= 180_000
+      if (!valido) {
+        localStorage.removeItem(chaveRetornoWeb)
+        return
+      }
+      setRevisaoRetornoApp((versao) => versao + 1)
+    } catch {
+      localStorage.removeItem(chaveRetornoWeb)
     }
   }, [id])
 
@@ -1046,6 +1098,19 @@ export default function OSDetalhe() {
                     capture="environment"
                     hidden
                     disabled={enviandoFoto}
+                    onClick={() => {
+                      // O navegador pode recarregar a página ao retornar do app Câmera.
+                      // Registra o estado da galeria antes de abrir a câmera externa.
+                      try {
+                        localStorage.setItem('oficio:camera:web-retorno', JSON.stringify({
+                          osId: os.id,
+                          iniciadoEm: Date.now(),
+                          quantidadeAnterior: fotos.length,
+                        }))
+                      } catch {
+                        // A captura continua disponível mesmo sem armazenamento local.
+                      }
+                    }}
                     onChange={(e) => {
                       const arquivos = e.currentTarget.files ? Array.from(e.currentTarget.files) : []
                       e.currentTarget.value = ''
@@ -1053,6 +1118,12 @@ export default function OSDetalhe() {
                         void enviarFotos(arquivos).finally(() => {
                           setRevisaoRetornoApp((versao) => versao + 1)
                         })
+                      } else {
+                        try {
+                          localStorage.removeItem('oficio:camera:web-retorno')
+                        } catch {
+                          // Ignora indisponibilidade do armazenamento local.
+                        }
                       }
                     }}
                   />
