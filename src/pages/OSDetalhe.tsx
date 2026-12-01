@@ -975,7 +975,7 @@ export default function OSDetalhe() {
           <p className="text-sm text-gray-600">Tire uma foto agora ou escolha uma imagem já salva no celular.</p>
           <div className="grid grid-cols-2 gap-2">
             {typeof window !== 'undefined' && !('oficioUpdater' in window) && (
-              Capacitor.getPlatform() === 'android' ? (
+              (Capacitor.getPlatform() === 'android' || (typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia))) ? (
                 <button
                   type="button"
                   className={botao + ' w-full text-center'}
