@@ -37,8 +37,16 @@ export async function verificarAtualizacaoAndroid(): Promise<OtaResult> {
 
   const result = await OtaUpdater.installLatest()
   if (result.updated && result.path) {
+    // A captura também pode começar enquanto o pacote OTA está sendo baixado.
+    // Verifica novamente antes de alterar a origem da WebView e antes do reload.
+    if (localStorage.getItem('oficio:camera:os-id')) {
+      return { updated: false, message: 'Atualização adiada para concluir a foto.' }
+    }
     await WebView.setServerBasePath({ path: result.path })
     await WebView.persistServerBasePath()
+    if (localStorage.getItem('oficio:camera:os-id')) {
+      return { updated: false, message: 'Atualização preparada; será aplicada após a captura.' }
+    }
     window.location.reload()
   }
   return result
