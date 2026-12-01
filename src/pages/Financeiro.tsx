@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
 import { dataBR, hojeISO } from '../lib/lembretes'
@@ -138,15 +139,11 @@ export default function Financeiro() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800">Caixa da oficina</h1>
-          <p className="mt-1 text-sm text-gray-600">Veja o que já entrou, o que saiu e o que falta receber ou pagar.</p>
-        </div>
-        <button className={botao + ' whitespace-nowrap'} onClick={() => setAberto(!aberto)}>
-          {aberto ? 'Cancelar' : '+ Novo movimento'}
-        </button>
-      </div>
+      <CabecalhoPagina
+        titulo="Caixa da oficina"
+        descricao="Veja o que entrou, o que saiu e o que ainda falta receber ou pagar."
+        acao={<button className={botao + ' whitespace-nowrap'} onClick={() => setAberto(!aberto)}>{aberto ? 'Cancelar' : '+ Novo movimento'}</button>}
+      />
 
       {aberto && (
         <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
