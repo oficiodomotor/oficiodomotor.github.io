@@ -16,10 +16,11 @@ async function iniciarAplicacao() {
     try {
       await CapacitorApp.addListener('appRestoredResult', (resultado) => {
         if (resultado.pluginId !== 'Camera' || (resultado.methodName !== 'getPhoto' && resultado.methodName !== 'takePhoto')) return
-        if (resultado.success) {
-          guardarResultadoCamera(resultado.data as ResultadoFotoCamera)
+        const foto = resultado.data as ResultadoFotoCamera | null | undefined
+        if (resultado.success && foto) {
+          guardarResultadoCamera(foto)
         } else {
-          guardarResultadoCamera(null, resultado.error?.message || 'A câmera não conseguiu recuperar a foto capturada.')
+          guardarResultadoCamera(null, resultado.error?.message || 'O Android retornou a captura sem os dados da imagem.')
         }
       })
     } catch (erro) {

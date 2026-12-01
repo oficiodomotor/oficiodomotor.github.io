@@ -13,8 +13,18 @@ const WebView = registerPlugin<{
   persistServerBasePath: () => Promise<void>
 }>('WebView')
 
+function estaNaTelaDeAtendimento() {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+  const atual = window.location.pathname
+  const rota = base && atual.startsWith(base) ? atual.slice(base.length) || '/' : atual
+  return rota === '/os' || rota.startsWith('/os/')
+}
+
 export async function verificarAtualizacaoAndroid(): Promise<OtaResult> {
   if (Capacitor.getPlatform() !== 'android') return { updated: false }
+  if (estaNaTelaDeAtendimento()) {
+    return { updated: false, message: 'Atualização adiada até sair do atendimento.' }
+  }
 
   const atividadeCameraAoIniciar = localStorage.getItem('oficio:camera:last-activity') || ''
   const cameraAtivaOuUsadaDuranteVerificacao = () =>
@@ -44,13 +54,16 @@ export async function verificarAtualizacaoAndroid(): Promise<OtaResult> {
   if (result.updated && result.path) {
     // Além da câmera ainda aberta, detecta uma captura que começou e terminou
     // enquanto o pacote era baixado. Assim o OTA não recarrega a tela logo após a foto.
-    if (cameraAtivaOuUsadaDuranteVerificacao()) {
-      return { updated: false, message: 'Atualização adiada para não interromper a captura da foto.' }
+    if (estaNaTelaDeAtendimento() || cameraAtivaOuUsadaDuranteVerificacao()) {
+      return { updated: false, message: 'Atualização adiada para não interromper o atendimento ou a captura da foto.' }
     }
     await WebView.setServerBasePath({ path: result.path })
+    if (estaNaTelaDeAtendimento() || cameraAtivaOuUsadaDuranteVerificacao()) {
+      return { updated: false, message: 'Atualização preparada; será aplicada depois do atendimento.' }
+    }
     await WebView.persistServerBasePath()
-    if (cameraAtivaOuUsadaDuranteVerificacao()) {
-      return { updated: false, message: 'Atualização preparada; será aplicada depois da captura.' }
+    if (estaNaTelaDeAtendimento() || cameraAtivaOuUsadaDuranteVerificacao()) {
+      return { updated: false, message: 'Atualização adiada para não interromper o atendimento ou a captura da foto.' }
     }
     window.location.reload()
   }
