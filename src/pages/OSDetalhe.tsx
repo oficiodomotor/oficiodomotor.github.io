@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { Camera } from '@capacitor/camera'
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import { App as CapacitorApp } from '@capacitor/app'
 import { consumirResultadoCamera, observarResultadoCamera, registrarConclusaoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -534,12 +534,14 @@ export default function OSDetalhe() {
       // Usa a API atual do Capacitor; getPhoto era o fluxo legado no Android.
       localStorage.setItem('oficio:camera:os-id', os.id)
       localStorage.setItem('oficio:camera:started-at', String(Date.now()))
-      const resultado = await Camera.takePhoto({
+      const resultado = await Camera.getPhoto({
         quality: 90,
-        targetWidth: 1600,
-        targetHeight: 1600,
-        editable: 'no',
+        width: 1600,
+        height: 1600,
+        allowEditing: false,
         correctOrientation: true,
+        source: CameraSource.Camera,
+        resultType: CameraResultType.Uri,
       })
       const caminho = resultado.webPath || ''
       if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
