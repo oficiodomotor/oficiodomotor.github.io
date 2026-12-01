@@ -120,7 +120,8 @@ select option { background: #10151c; color: var(--cromo); }
 }
 .item-menu {
   position: relative; display: flex; align-items: center; gap: 0.75rem;
-  border-radius: 0.6rem; padding: 0.7rem 1rem; color: #b6bdc9;
+  border-radius: 0.6rem; padding: 0.75rem 1rem; color: #b6bdc9;
+  line-height: 1.25;
   transition: background 0.15s, color 0.15s;
 }
 .item-menu:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
@@ -135,13 +136,53 @@ select option { background: #10151c; color: var(--cromo); }
 .item-menu svg { width: 1.3rem; height: 1.3rem; flex: none; }
 
 .barra-celular {
-  background: rgba(11, 16, 22, 0.92);
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0.45rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.45rem 0.65rem calc(env(safe-area-inset-bottom) + 0.45rem);
+  background: rgba(11, 16, 22, 0.96);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--linha);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
 }
-.aba-celular { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: center; gap: 2px; padding: 0.55rem 0 0.5rem; font-size: 11px; color: #8d97a6; }
-.aba-celular svg { width: 1.45rem; height: 1.45rem; }
-.aba-celular.ativo { color: var(--tungstenio); }
+.barra-celular::-webkit-scrollbar { display: none; }
+.aba-celular {
+  display: flex;
+  flex: 0 0 4.5rem;
+  min-width: 4.5rem;
+  max-width: 4.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0.25rem;
+  border: 1px solid transparent;
+  border-radius: 0.8rem;
+  color: #8d97a6;
+  font-size: 10px;
+  line-height: 1.15;
+  scroll-snap-align: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.aba-celular span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aba-celular svg { width: 1.4rem; height: 1.4rem; flex: none; }
+.aba-celular.ativo {
+  color: var(--tungstenio);
+  background: rgba(242, 160, 61, 0.10);
+  border-color: rgba(242, 160, 61, 0.22);
+}
 
 /* placa de moto (marca) */
 .placa {
