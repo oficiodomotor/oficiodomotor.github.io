@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
+import { App as CapacitorApp } from '@capacitor/app'
 import { consumirResultadoCamera, observarResultadoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -97,6 +98,7 @@ export default function OSDetalhe() {
   const [avisoFoto, setAvisoFoto] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [renovandoLink, setRenovandoLink] = useState(false)
+  const [revisaoRetornoApp, setRevisaoRetornoApp] = useState(0)
   const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
   const [historicoAtribuicao, setHistoricoAtribuicao] = useState<{ id: string; funcionario_id: string | null; criado_em: string }[]>([])
   const [observacoes, setObservacoes] = useState<{ id: string; texto: string; autor_id: string; criado_em: string }[]>([])
@@ -209,6 +211,32 @@ export default function OSDetalhe() {
       return [...carregadas, ...preservadas]
     })
   }, [id, completo, funcionario])
+
+  // Ao voltar de uma atividade nativa (como a câmera), a WebView pode ter
+  // retomado com o estado React anterior. Força uma nova leitura da galeria.
+  useEffect(() => {
+    if (!id || Capacitor.getPlatform() !== 'android') return
+
+    let ativo = true
+    let removerListener: (() => void) | null = null
+
+    void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) setRevisaoRetornoApp((versao) => versao + 1)
+    }).then((listener) => {
+      if (!ativo) void listener.remove()
+      else removerListener = () => { void listener.remove() }
+    }).catch(() => {})
+
+    return () => {
+      ativo = false
+      removerListener?.()
+    }
+  }, [id])
+
+  useEffect(() => {
+    if (!revisaoRetornoApp || !id || enviandoFoto) return
+    void carregarFotos()
+  }, [revisaoRetornoApp, id, enviandoFoto, carregarFotos])
 
   const carregar = useCallback(async () => {
     try {
@@ -532,6 +560,7 @@ export default function OSDetalhe() {
     } finally {
       localStorage.removeItem('oficio:camera:os-id')
       localStorage.removeItem('oficio:camera:started-at')
+      setRevisaoRetornoApp((versao) => versao + 1)
     }
   }
 
@@ -568,6 +597,7 @@ export default function OSDetalhe() {
       } finally {
         localStorage.removeItem('oficio:camera:os-id')
         localStorage.removeItem('oficio:camera:started-at')
+        setRevisaoRetornoApp((versao) => versao + 1)
       }
     }
 
