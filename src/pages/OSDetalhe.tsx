@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
+import { Camera } from '@capacitor/camera'
 import { App as CapacitorApp } from '@capacitor/app'
-import { consumirResultadoCamera, observarResultadoCamera } from '../lib/cameraRestaurada'
+import { consumirResultadoCamera, observarResultadoCamera, registrarConclusaoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca, formatarTelefone, lerNumero, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
@@ -531,17 +531,14 @@ export default function OSDetalhe() {
     setAvisoFoto('')
     setEnviandoFoto(true)
     try {
-      // No Android, usa o fluxo Camera.getPhoto com ACTION_IMAGE_CAPTURE.
-      // Ele grava em arquivo temporário e usa o FileProvider já declarado no Manifest.
+      // Usa a API atual do Capacitor; getPhoto era o fluxo legado no Android.
       localStorage.setItem('oficio:camera:os-id', os.id)
       localStorage.setItem('oficio:camera:started-at', String(Date.now()))
-      const resultado = await Camera.getPhoto({
+      const resultado = await Camera.takePhoto({
         quality: 90,
-        width: 1600,
-        height: 1600,
-        allowEditing: false,
-        resultType: CameraResultType.Uri,
-        source: CameraSource.Camera,
+        targetWidth: 1600,
+        targetHeight: 1600,
+        editable: 'no',
         correctOrientation: true,
       })
       const caminho = resultado.webPath || ''
@@ -557,6 +554,7 @@ export default function OSDetalhe() {
       const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao acessar a câmera.'
       if (!/cancel|cancelado/i.test(detalhe)) setErro(`Não foi possível tirar a foto: ${detalhe}`)
     } finally {
+      registrarConclusaoCamera()
       localStorage.removeItem('oficio:camera:os-id')
       localStorage.removeItem('oficio:camera:started-at')
       setRevisaoRetornoApp((versao) => versao + 1)
@@ -573,6 +571,7 @@ export default function OSDetalhe() {
       if (!pendente) return
 
       if (pendente.erro) {
+        registrarConclusaoCamera()
         localStorage.removeItem('oficio:camera:os-id')
         localStorage.removeItem('oficio:camera:started-at')
         setErro(`Não foi possível recuperar a foto: ${pendente.erro}`)
@@ -594,6 +593,7 @@ export default function OSDetalhe() {
         const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao recuperar a foto.'
         setErro(`Não foi possível processar a foto: ${detalhe}`)
       } finally {
+        registrarConclusaoCamera()
         localStorage.removeItem('oficio:camera:os-id')
         localStorage.removeItem('oficio:camera:started-at')
         setRevisaoRetornoApp((versao) => versao + 1)

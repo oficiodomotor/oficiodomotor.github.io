@@ -2,8 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Capacitor } from '@capacitor/core'
 import { App as CapacitorApp } from '@capacitor/app'
-import type { CameraPhoto } from '@capacitor/camera'
-import { guardarResultadoCamera } from './lib/cameraRestaurada'
+import { guardarResultadoCamera, type ResultadoFotoCamera } from './lib/cameraRestaurada'
 import './index.css'
 import './oficina.css'
 import './cinema.css'
@@ -16,9 +15,9 @@ async function iniciarAplicacao() {
     // o appRestoredResult durante a inicialização da WebView.
     try {
       await CapacitorApp.addListener('appRestoredResult', (resultado) => {
-        if (resultado.pluginId !== 'Camera' || resultado.methodName !== 'getPhoto') return
+        if (resultado.pluginId !== 'Camera' || (resultado.methodName !== 'getPhoto' && resultado.methodName !== 'takePhoto')) return
         if (resultado.success) {
-          guardarResultadoCamera(resultado.data as CameraPhoto)
+          guardarResultadoCamera(resultado.data as ResultadoFotoCamera)
         } else {
           guardarResultadoCamera(null, resultado.error?.message || 'A câmera não conseguiu recuperar a foto capturada.')
         }
