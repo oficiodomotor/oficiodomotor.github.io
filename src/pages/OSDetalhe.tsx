@@ -459,7 +459,7 @@ export default function OSDetalhe() {
     else carregar()
   }
 
-  async function enviarFotos(lista: FileList | File[] | null) {
+  async function enviarFotos(lista: FileList | File[] | null, imagemJaReduzida = false) {
     if (!os || !lista?.length) return
     setErro('')
     setAvisoFoto('')
@@ -488,12 +488,18 @@ export default function OSDetalhe() {
           ])
 
           let blob: Blob
-          try {
-            blob = await reduzirImagem(arq)
-          } catch {
-            // Alguns aparelhos/formatos não permitem createImageBitmap;
-            // nesse caso, envia o arquivo original em vez de descartar a foto.
+          if (imagemJaReduzida) {
+            // A câmera interna já gera JPEG limitado a 1600 px; não criar
+            // outro bitmap/canvas no Android, reduzindo o pico de memória.
             blob = arq
+          } else {
+            try {
+              blob = await reduzirImagem(arq)
+            } catch {
+              // Alguns aparelhos/formatos não permitem createImageBitmap;
+              // nesse caso, envia o arquivo original em vez de descartar a foto.
+              blob = arq
+            }
           }
 
           const contentType = blob.type || arq.type || 'image/jpeg'
@@ -647,7 +653,8 @@ export default function OSDetalhe() {
 
       fecharCameraInterna()
       const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' })
-      await enviarFotos([arquivo])
+      // O JPEG já foi dimensionado no canvas da câmera; evita nova decodificação.
+      await enviarFotos([arquivo], true)
     } catch (erroCaptura) {
       const detalhe = erroCaptura instanceof Error ? erroCaptura.message : 'Erro ao capturar a imagem.'
       setErro(`Não foi possível tirar a foto: ${detalhe}`)
