@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 
@@ -42,7 +43,7 @@ export default function Suporte() {
     await carregar()
   }
   return <div className="space-y-6">
-    <header><p className="text-sm font-semibold uppercase tracking-wider text-orange-600">Atendimento</p><h1 className="mt-1 text-2xl font-bold text-gray-900">Suporte e melhorias</h1><p className="mt-2 text-sm text-gray-600">Peça correções, tire dúvidas ou solicite recursos exclusivos para sua oficina.</p></header>
+    <CabecalhoPagina contexto="Estamos aqui para ajudar" titulo="Ajuda e melhorias" descricao="Tire dúvidas, conte o que não está funcionando ou sugira uma melhoria para sua oficina." />
     {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
     {aviso && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{aviso}</p>}
     <form onSubmit={enviar} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
