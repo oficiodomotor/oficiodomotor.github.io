@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { formatarPlaca, mensagemErro } from '../lib/formatos'
 import { botao, campo } from './Clientes'
@@ -121,10 +122,11 @@ export default function Lembretes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Hora de chamar o cliente</h1>
-        <button className={botao} onClick={aberto ? () => setAberto(false) : abrirForm}>{aberto ? 'Cancelar' : '+ Novo retorno'}</button>
-      </div>
+      <CabecalhoPagina
+        titulo="Retornos e lembretes"
+        descricao="Lembre seus clientes da próxima revisão, troca de óleo ou manutenção na hora certa."
+        acao={<button className={botao} onClick={aberto ? () => setAberto(false) : abrirForm}>{aberto ? 'Cancelar' : '+ Novo retorno'}</button>}
+      />
 
       {aberto && (
         <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
