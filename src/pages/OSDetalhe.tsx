@@ -263,9 +263,19 @@ export default function OSDetalhe() {
         const up = await supabase.storage.from('os-fotos').upload(path, blob, { contentType: 'image/jpeg' })
         if (up.error) throw up.error
         caminhoEnviado = path
-        const ins = await supabase.from('os_fotos').insert({ os_id: os.id, path })
+        const ins = await supabase.from('os_fotos').insert({ os_id: os.id, path }).select('id, path').single()
         if (ins.error) throw ins.error
         enviadas += 1
+
+        // Atualiza a galeria com a foto recém-salva, sem depender de uma
+        // nova consulta que pode ocorrer antes de o registro ficar visível.
+        const { data: urlFoto, error: erroUrlFoto } = await supabase.storage.from('os-fotos').createSignedUrl(path, 300)
+        if (!erroUrlFoto && urlFoto?.signedUrl) {
+          setFotos((atuais) => [
+            ...atuais.filter((foto) => foto.id !== ins.data.id),
+            { id: ins.data.id, path: ins.data.path, url: urlFoto.signedUrl },
+          ])
+        }
       } catch (e) {
         const erroOriginal = mensagemErro(e as { message: string })
         if (caminhoEnviado) {
@@ -280,7 +290,6 @@ export default function OSDetalhe() {
     }
     setEnviandoFoto(false)
     if (enviadas > 0) setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
-    await carregar()
   }
 
   async function tirarFoto() {
