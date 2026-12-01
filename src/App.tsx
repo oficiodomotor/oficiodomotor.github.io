@@ -46,6 +46,12 @@ function RestaurarRotaCamera() {
   return null
 }
 
+function AtualizadorPorRota() {
+  const { pathname } = useLocation()
+  const estaEmAtendimento = pathname === '/os' || pathname.startsWith('/os/')
+  return <AtualizadorApp somenteInterface={estaEmAtendimento} />
+}
+
 function Rotas() {
   const { session, perfil, carregando, recuperacao, recarregarPerfil } = useAuth()
   const location = useLocation()
@@ -192,7 +198,7 @@ export default function App() {
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <RestaurarRotaCamera />
       {/* Não aplicar OTA automaticamente dentro de um atendimento: o Android pode recriar o processo ao voltar da câmera. A atualização manual continua disponível nas Configurações. */}
-      <AtualizadorApp somenteInterface={window.location.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '').startsWith('/os/')} />
+      <AtualizadorPorRota />
       <Suspense fallback={<div className="p-8 text-gray-600">Carregando módulo...</div>}>
         <Routes>
           <Route path="/contratar" element={<Contratacao />} />
