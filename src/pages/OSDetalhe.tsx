@@ -266,30 +266,56 @@ export default function OSDetalhe() {
     })
   }, [id, completo, funcionario])
 
-  // Ao voltar de uma atividade nativa (como a câmera), a WebView pode ter
-  // retomado com o estado React anterior. Força uma nova leitura da galeria.
+  // Ao voltar da câmera, o Android pode recriar a Activity/WebView e os
+  // eventos de foco podem chegar antes de o resultado da foto terminar de salvar.
+  // Observa os três sinais de retorno e agenda novas leituras da galeria.
   useEffect(() => {
     if (!id || Capacitor.getPlatform() !== 'android') return
 
     let ativo = true
     let removerListener: (() => void) | null = null
+    const revisarGaleria = () => {
+      if (document.visibilityState !== 'hidden') {
+        setRevisaoRetornoApp((versao) => versao + 1)
+      }
+    }
 
     void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) setRevisaoRetornoApp((versao) => versao + 1)
+      if (isActive) revisarGaleria()
     }).then((listener) => {
       if (!ativo) void listener.remove()
       else removerListener = () => { void listener.remove() }
     }).catch(() => {})
 
+    window.addEventListener('focus', revisarGaleria)
+    document.addEventListener('visibilitychange', revisarGaleria)
+
     return () => {
       ativo = false
       removerListener?.()
+      window.removeEventListener('focus', revisarGaleria)
+      document.removeEventListener('visibilitychange', revisarGaleria)
     }
   }, [id])
 
+  // Faz leituras repetidas depois do retorno: a primeira pode ocorrer enquanto
+  // o Android ainda está entregando/restaurando o resultado da câmera. Se o
+  // envio estiver em andamento, espera enviandoFoto voltar a false e recomeça.
   useEffect(() => {
     if (!revisaoRetornoApp || !id || enviandoFoto) return
-    void carregarFotos()
+
+    let ativo = true
+    const timers = [0, 700, 1800, 3500].map((atraso) => window.setTimeout(() => {
+      if (!ativo || enviandoFoto) return
+      // Descarta respostas de consultas iniciadas antes desta nova leitura.
+      versaoFotosRef.current += 1
+      void carregarFotos()
+    }, atraso))
+
+    return () => {
+      ativo = false
+      timers.forEach((timer) => window.clearTimeout(timer))
+    }
   }, [revisaoRetornoApp, id, enviandoFoto, carregarFotos])
 
   const carregar = useCallback(async () => {
