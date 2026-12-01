@@ -70,7 +70,7 @@ export default function Layout() {
           {perfil?.papel === 'funcionario' && <p className="mt-1 text-xs text-orange-300">Acesso de funcionário</p>}
         </div>
         <div className="listra-perigo mx-5 mb-4 rounded-sm" />
-        <nav className="flex-1 space-y-1 px-3">
+        <nav className="flex-1 space-y-2 px-3">
           {itens.map((i) => (
             <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => `item-menu ${isActive ? 'ativo' : ''}`}>
               {icones[i.icone]}
@@ -120,11 +120,11 @@ export default function Layout() {
         </main>
       </div>
 
-      <nav className="barra-celular fixed inset-x-0 bottom-0 z-10 flex justify-around pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav className="barra-celular fixed inset-x-0 bottom-0 z-10 flex overflow-x-auto px-2 md:hidden" aria-label="Navegação principal">
         {itens.map((i) => (
-          <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => `aba-celular ${isActive ? 'ativo' : ''}`} aria-label={i.label}>
+          <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => `aba-celular ${isActive ? 'ativo' : ''}`} aria-label={i.label} title={i.label}>
             {icones[i.icone]}
-            {i.to === '/pix' ? 'Planos' : i.label}
+            <span>{i.to === '/pix' ? 'Planos' : i.label}</span>
           </NavLink>
         ))}
       </nav>
