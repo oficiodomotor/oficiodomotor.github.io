@@ -266,48 +266,70 @@ export default function OSDetalhe() {
     })
   }, [id, completo, funcionario])
 
-  // Ao voltar da câmera, o Android pode recriar a Activity/WebView e os
-  // eventos de foco podem chegar antes de o resultado da foto terminar de salvar.
-  // Observa os três sinais de retorno e agenda novas leituras da galeria.
+  // A câmera pode abrir outro aplicativo tanto no APK quanto no Chrome.
+  // No navegador, o retorno costuma chegar por blur/focus, pagehide/pageshow
+  // e visibilitychange; no APK também chega pelo evento nativo do Capacitor.
   useEffect(() => {
-    if (!id || Capacitor.getPlatform() !== 'android') return
+    if (!id) return
 
     let ativo = true
     let removerListener: (() => void) | null = null
-    const revisarGaleria = () => {
-      if (document.visibilityState !== 'hidden') {
-        setRevisaoRetornoApp((versao) => versao + 1)
+    let saiuDaTela = document.visibilityState === 'hidden'
+
+    const marcarSaida = () => {
+      saiuDaTela = true
+    }
+    const revisarGaleria = (forcar = false) => {
+      if (document.visibilityState === 'hidden') {
+        saiuDaTela = true
+        return
       }
+      if (!saiuDaTela && !forcar) return
+      saiuDaTela = false
+      setRevisaoRetornoApp((versao) => versao + 1)
     }
 
-    void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
-      if (isActive) revisarGaleria()
-    }).then((listener) => {
-      if (!ativo) void listener.remove()
-      else removerListener = () => { void listener.remove() }
-    }).catch(() => {})
+    if (Capacitor.isNativePlatform()) {
+      void CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) revisarGaleria(true)
+        else marcarSaida()
+      }).then((listener) => {
+        if (!ativo) void listener.remove()
+        else removerListener = () => { void listener.remove() }
+      }).catch(() => {})
+    }
 
-    window.addEventListener('focus', revisarGaleria)
-    document.addEventListener('visibilitychange', revisarGaleria)
+    const aoRetomar = () => revisarGaleria()
+    const aoMudarVisibilidade = () => {
+      if (document.visibilityState === 'hidden') marcarSaida()
+      else revisarGaleria()
+    }
+
+    window.addEventListener('blur', marcarSaida)
+    window.addEventListener('pagehide', marcarSaida)
+    window.addEventListener('focus', aoRetomar)
+    window.addEventListener('pageshow', aoRetomar)
+    document.addEventListener('visibilitychange', aoMudarVisibilidade)
 
     return () => {
       ativo = false
       removerListener?.()
-      window.removeEventListener('focus', revisarGaleria)
-      document.removeEventListener('visibilitychange', revisarGaleria)
+      window.removeEventListener('blur', marcarSaida)
+      window.removeEventListener('pagehide', marcarSaida)
+      window.removeEventListener('focus', aoRetomar)
+      window.removeEventListener('pageshow', aoRetomar)
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade)
     }
   }, [id])
 
-  // Faz leituras repetidas depois do retorno: a primeira pode ocorrer enquanto
-  // o Android ainda está entregando/restaurando o resultado da câmera. Se o
-  // envio estiver em andamento, espera enviandoFoto voltar a false e recomeça.
+  // Depois que o app/navegador volta da câmera, atualiza várias vezes para
+  // cobrir o tempo do seletor, da leitura do arquivo e do envio ao servidor.
   useEffect(() => {
     if (!revisaoRetornoApp || !id || enviandoFoto) return
 
     let ativo = true
-    const timers = [0, 700, 1800, 3500].map((atraso) => window.setTimeout(() => {
+    const timers = [0, 700, 1800, 3500, 6000].map((atraso) => window.setTimeout(() => {
       if (!ativo || enviandoFoto) return
-      // Descarta respostas de consultas iniciadas antes desta nova leitura.
       versaoFotosRef.current += 1
       void carregarFotos()
     }, atraso))
@@ -994,7 +1016,15 @@ export default function OSDetalhe() {
                     capture="environment"
                     hidden
                     disabled={enviandoFoto}
-                    onChange={(e) => { void enviarFotos(e.target.files); e.target.value = '' }}
+                    onChange={(e) => {
+                      const arquivos = e.currentTarget.files ? Array.from(e.currentTarget.files) : []
+                      e.currentTarget.value = ''
+                      if (arquivos.length) {
+                        void enviarFotos(arquivos).finally(() => {
+                          setRevisaoRetornoApp((versao) => versao + 1)
+                        })
+                      }
+                    }}
                   />
                 </label>
               )
