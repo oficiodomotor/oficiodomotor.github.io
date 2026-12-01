@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
+import { consumirResultadoCamera, observarResultadoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca, formatarTelefone, lerNumero, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
@@ -300,6 +301,7 @@ export default function OSDetalhe() {
     try {
       // No Android, usa o fluxo Camera.getPhoto com ACTION_IMAGE_CAPTURE.
       // Ele grava em arquivo temporário e usa o FileProvider já declarado no Manifest.
+      localStorage.setItem('oficio:camera:os-id', os.id)
       const resultado = await Camera.getPhoto({
         quality: 90,
         width: 1600,
@@ -309,6 +311,7 @@ export default function OSDetalhe() {
         source: CameraSource.Camera,
         correctOrientation: true,
       })
+      localStorage.removeItem('oficio:camera:os-id')
       const caminho = resultado.webPath || ''
       if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
       const resposta = await fetch(caminho)
@@ -316,14 +319,51 @@ export default function OSDetalhe() {
       const blob = await resposta.blob()
       if (!blob.size) throw new Error('A foto capturada está vazia.')
       const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
-      setEnviandoFoto(false)
       await enviarFotos([arquivo])
     } catch (e) {
+      localStorage.removeItem('oficio:camera:os-id')
       setEnviandoFoto(false)
       const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao acessar a câmera.'
       if (!/cancel|cancelado/i.test(detalhe)) setErro(`Não foi possível tirar a foto: ${detalhe}`)
     }
   }
+
+  // Processa o resultado recuperado pelo Capacitor após o Android recriar o aplicativo.
+  useEffect(() => {
+    if (!os?.id) return
+
+    const processarResultadoRestaurado = async () => {
+      if (localStorage.getItem('oficio:camera:os-id') !== os.id) return
+      const pendente = consumirResultadoCamera()
+      if (!pendente) return
+      localStorage.removeItem('oficio:camera:os-id')
+
+      if (pendente.erro) {
+        setErro(`Não foi possível recuperar a foto: ${pendente.erro}`)
+        return
+      }
+
+      try {
+        const caminho = pendente.foto?.webPath || ''
+        if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
+        setEnviandoFoto(true)
+        const resposta = await fetch(caminho)
+        if (!resposta.ok) throw new Error('Não foi possível ler a foto recuperada no celular.')
+        const blob = await resposta.blob()
+        if (!blob.size) throw new Error('A foto recuperada está vazia.')
+        const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
+        await enviarFotos([arquivo])
+      } catch (e) {
+        setEnviandoFoto(false)
+        const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao recuperar a foto.'
+        setErro(`Não foi possível processar a foto: ${detalhe}`)
+      }
+    }
+
+    const cancelar = observarResultadoCamera(() => { void processarResultadoRestaurado() })
+    void processarResultadoRestaurado()
+    return cancelar
+  }, [os?.id])
 
   async function removerFoto(fo: Foto) {
     if (!window.confirm('Remover esta foto?')) return
