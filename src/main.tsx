@@ -9,27 +9,38 @@ import './oficina.css'
 import './cinema.css'
 import App from './App'
 
-if (Capacitor.isNativePlatform()) {
-  // Recupera o resultado da câmera quando o Android encerra o app para abrir a câmera.
-  void CapacitorApp.addListener('appRestoredResult', (resultado) => {
-    if (resultado.pluginId !== 'Camera' || resultado.methodName !== 'getPhoto') return
-    if (resultado.success) {
-      guardarResultadoCamera(resultado.data as CameraPhoto)
-    } else {
-      guardarResultadoCamera(null, resultado.error?.message || 'A câmera não conseguiu recuperar a foto capturada.')
+async function iniciarAplicacao() {
+  if (Capacitor.isNativePlatform()) {
+    // O Android pode recriar o processo enquanto a câmera está aberta.
+    // Registra e aguarda o ouvinte ANTES de montar o React para não perder
+    // o appRestoredResult durante a inicialização da WebView.
+    try {
+      await CapacitorApp.addListener('appRestoredResult', (resultado) => {
+        if (resultado.pluginId !== 'Camera' || resultado.methodName !== 'getPhoto') return
+        if (resultado.success) {
+          guardarResultadoCamera(resultado.data as CameraPhoto)
+        } else {
+          guardarResultadoCamera(null, resultado.error?.message || 'A câmera não conseguiu recuperar a foto capturada.')
+        }
+      })
+    } catch (erro) {
+      // Uma falha ao registrar o evento não deve impedir a abertura do aplicativo.
+      console.error('Não foi possível preparar a recuperação da câmera:', erro)
     }
-  })
+  }
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+
+  // PWA: registra o service worker só no site publicado (não no `npm run dev`).
+  if (!Capacitor.isNativePlatform() && import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {})
+    })
+  }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
-
-// PWA: registra o service worker só no site publicado (não no `npm run dev`).
-if (!Capacitor.isNativePlatform() && import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {})
-  })
-}
+void iniciarAplicacao()
