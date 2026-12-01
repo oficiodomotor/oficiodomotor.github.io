@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Capacitor } from '@capacitor/core'
+import { Camera } from '@capacitor/camera'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca, formatarTelefone, lerNumero, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
@@ -53,6 +55,7 @@ export default function OSDetalhe() {
   const [salvando, setSalvando] = useState(false)
   const [fotos, setFotos] = useState<Foto[]>([])
   const [enviandoFoto, setEnviandoFoto] = useState(false)
+  const [avisoFoto, setAvisoFoto] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [renovandoLink, setRenovandoLink] = useState(false)
   const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
@@ -243,10 +246,12 @@ export default function OSDetalhe() {
     else carregar()
   }
 
-  async function enviarFotos(lista: FileList | null) {
+  async function enviarFotos(lista: FileList | File[] | null) {
     if (!os || !lista?.length) return
     setErro('')
+    setAvisoFoto('')
     setEnviandoFoto(true)
+    let enviadas = 0
     for (const arq of Array.from(lista)) {
       let caminhoEnviado: string | null = null
       try {
@@ -259,6 +264,7 @@ export default function OSDetalhe() {
         caminhoEnviado = path
         const ins = await supabase.from('os_fotos').insert({ os_id: os.id, path })
         if (ins.error) throw ins.error
+        enviadas += 1
       } catch (e) {
         const erroOriginal = mensagemErro(e as { message: string })
         if (caminhoEnviado) {
@@ -272,7 +278,36 @@ export default function OSDetalhe() {
       }
     }
     setEnviandoFoto(false)
-    carregar()
+    if (enviadas > 0) setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
+    await carregar()
+  }
+
+  async function tirarFoto() {
+    if (!os || enviandoFoto) return
+    setErro('')
+    setAvisoFoto('')
+    setEnviandoFoto(true)
+    try {
+      const resultado = await Camera.takePhoto({
+        quality: 90,
+        targetWidth: 1600,
+        targetHeight: 1600,
+        editable: 'no',
+      })
+      const caminho = resultado.webPath || (resultado.uri ? Capacitor.convertFileSrc(resultado.uri) : '')
+      if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
+      const resposta = await fetch(caminho)
+      if (!resposta.ok) throw new Error('Não foi possível ler a foto capturada no celular.')
+      const blob = await resposta.blob()
+      if (!blob.size) throw new Error('A foto capturada está vazia.')
+      const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
+      setEnviandoFoto(false)
+      await enviarFotos([arquivo])
+    } catch (e) {
+      setEnviandoFoto(false)
+      const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao acessar a câmera.'
+      if (!/cancel|cancelado/i.test(detalhe)) setErro(`Não foi possível tirar a foto: ${detalhe}`)
+    }
   }
 
   async function removerFoto(fo: Foto) {
@@ -485,20 +520,32 @@ export default function OSDetalhe() {
       <div className="space-y-3 rounded-xl bg-white p-4 shadow">
         <div className="space-y-2">
           <h2 className="text-lg font-bold text-gray-800">Fotos</h2>
+          {avisoFoto && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">{avisoFoto}</p>}
           <p className="text-sm text-gray-600">Tire uma foto agora ou escolha uma imagem já salva no celular.</p>
           <div className="grid grid-cols-2 gap-2">
             {typeof window !== 'undefined' && !('oficioUpdater' in window) && (
-              <label className={botao + ' cursor-pointer text-center'}>
-                {enviandoFoto ? 'Enviando...' : '📷 Tirar foto'}
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  hidden
+              Capacitor.getPlatform() === 'android' ? (
+                <button
+                  type="button"
+                  className={botao + ' w-full text-center'}
                   disabled={enviandoFoto}
-                  onChange={(e) => { enviarFotos(e.target.files); e.target.value = '' }}
-                />
-              </label>
+                  onClick={tirarFoto}
+                >
+                  {enviandoFoto ? 'Processando foto...' : '📷 Tirar foto'}
+                </button>
+              ) : (
+                <label className={botao + ' cursor-pointer text-center'}>
+                  {enviandoFoto ? 'Enviando...' : '📷 Tirar foto'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    hidden
+                    disabled={enviandoFoto}
+                    onChange={(e) => { enviarFotos(e.target.files); e.target.value = '' }}
+                  />
+                </label>
+              )
             )}
             <label className={botao + ' cursor-pointer text-center'}>
               {enviandoFoto ? 'Enviando...' : '🖼️ Anexar foto'}
@@ -520,7 +567,7 @@ export default function OSDetalhe() {
             {fotos.map((fo) => (
               <div key={fo.id} className="relative">
                 <img src={fo.url} alt="Foto do veículo ou do serviço" className="h-32 w-full rounded-lg object-cover" />
-                <button onClick={() => removerFoto(fo)} className="absolute right-1 top-1 rounded-full bg-red-600 px-2 py-1 text-xs text-white" aria-label="Remover foto">✕</button>
+                <button type="button" onClick={() => removerFoto(fo)} className="mt-2 w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Remover foto</button>
               </div>
             ))}
           </div>
