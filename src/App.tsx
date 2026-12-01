@@ -191,7 +191,8 @@ export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
       <RestaurarRotaCamera />
-      <AtualizadorApp />
+      {/* Não aplicar OTA automaticamente dentro de um atendimento: o Android pode recriar o processo ao voltar da câmera. A atualização manual continua disponível nas Configurações. */}
+      <AtualizadorApp somenteInterface={window.location.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ''), '').startsWith('/os/')} />
       <Suspense fallback={<div className="p-8 text-gray-600">Carregando módulo...</div>}>
         <Routes>
           <Route path="/contratar" element={<Contratacao />} />
