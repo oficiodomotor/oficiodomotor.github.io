@@ -134,7 +134,6 @@ export default function OSDetalhe() {
   const [salvando, setSalvando] = useState(false)
   const [fotos, setFotos] = useState<Foto[]>([])
   const [enviandoFoto, setEnviandoFoto] = useState(false)
-  const [abrindoCamera, setAbrindoCamera] = useState(false)
   const [avisoFoto, setAvisoFoto] = useState('')
   const [cameraAberta, setCameraAberta] = useState(false)
   const [abrindoCamera, setAbrindoCamera] = useState(false)
