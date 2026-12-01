@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import { App as CapacitorApp } from '@capacitor/app'
-import { consumirResultadoCamera, observarResultadoCamera, registrarConclusaoCamera } from '../lib/cameraRestaurada'
+import { consumirResultadoCamera, observarResultadoCamera, registrarConclusaoCamera, type ResultadoFotoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca, formatarTelefone, lerNumero, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
@@ -36,6 +36,46 @@ type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidad
 type Cat = { id: string; nome: string; preco: number; tipo_veiculo: TipoAtendimento }
 type Foto = { id: string; path: string; url: string; temporaria?: boolean }
 type FotoPendente = { id: string; path: string }
+
+async function lerBlobDaCamera(foto: ResultadoFotoCamera): Promise<Blob> {
+  const dadosUrl = 'dataUrl' in foto ? foto.dataUrl : undefined
+  if (dadosUrl) {
+    const resposta = await fetch(dadosUrl)
+    const blob = await resposta.blob()
+    if (blob.size) return blob
+  }
+
+  const base64 = 'base64String' in foto ? foto.base64String : undefined
+  if (base64) {
+    const resposta = await fetch(`data:image/jpeg;base64,${base64}`)
+    const blob = await resposta.blob()
+    if (blob.size) return blob
+  }
+
+  const caminhos = [...new Set([
+    foto.webPath,
+    'path' in foto ? foto.path : undefined,
+    'uri' in foto ? foto.uri : undefined,
+  ].filter((caminho): caminho is string => Boolean(caminho)))]
+
+  let ultimoErro: unknown
+  for (const caminho of caminhos) {
+    const url = /^(file|content):\\/\\//i.test(caminho)
+      ? Capacitor.convertFileSrc(caminho)
+      : caminho
+    try {
+      const resposta = await fetch(url)
+      if (!resposta.ok) throw new Error(`Falha ao ler arquivo da câmera (HTTP ${resposta.status}).`)
+      const blob = await resposta.blob()
+      if (blob.size) return blob
+    } catch (erro) {
+      ultimoErro = erro
+    }
+  }
+
+  if (ultimoErro instanceof Error) throw ultimoErro
+  throw new Error('A câmera retornou a captura, mas não disponibilizou um arquivo de imagem legível.')
+}
 
 function chaveFotosPendentes(osId: string) {
   return `oficio:fotos:pendentes:${osId}`
@@ -543,12 +583,7 @@ export default function OSDetalhe() {
         source: CameraSource.Camera,
         resultType: CameraResultType.Uri,
       })
-      const caminho = resultado.webPath || ''
-      if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
-      const resposta = await fetch(caminho)
-      if (!resposta.ok) throw new Error('Não foi possível ler a foto capturada no celular.')
-      const blob = await resposta.blob()
-      if (!blob.size) throw new Error('A foto capturada está vazia.')
+      const blob = await lerBlobDaCamera(resultado)
       const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
       await enviarFotos([arquivo])
     } catch (e) {
@@ -581,13 +616,9 @@ export default function OSDetalhe() {
       }
 
       try {
-        const caminho = pendente.foto?.webPath || ''
-        if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
+        if (!pendente.foto) throw new Error('A câmera não retornou os dados da foto.')
         setEnviandoFoto(true)
-        const resposta = await fetch(caminho)
-        if (!resposta.ok) throw new Error('Não foi possível ler a foto recuperada no celular.')
-        const blob = await resposta.blob()
-        if (!blob.size) throw new Error('A foto recuperada está vazia.')
+        const blob = await lerBlobDaCamera(pendente.foto)
         const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
         await enviarFotos([arquivo])
       } catch (e) {
