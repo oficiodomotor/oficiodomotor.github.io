@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { Camera } from '@capacitor/camera'
+import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import { App as CapacitorApp } from '@capacitor/app'
 import { consumirResultadoCamera, observarResultadoCamera, registrarConclusaoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -531,15 +531,17 @@ export default function OSDetalhe() {
     setAvisoFoto('')
     setEnviandoFoto(true)
     try {
-      // Usa a API atual do Capacitor; getPhoto era o fluxo legado no Android.
+      // Usa getPhoto no Android porque o fluxo legado persiste o caminho da foto e a chamada pendente quando a atividade é recriada pelo sistema.
       localStorage.setItem('oficio:camera:os-id', os.id)
       localStorage.setItem('oficio:camera:started-at', String(Date.now()))
-      const resultado = await Camera.takePhoto({
+      const resultado = await Camera.getPhoto({
         quality: 90,
-        targetWidth: 1600,
-        targetHeight: 1600,
-        editable: 'no',
+        width: 1600,
+        height: 1600,
+        allowEditing: false,
         correctOrientation: true,
+        source: CameraSource.Camera,
+        resultType: CameraResultType.Uri,
       })
       const caminho = resultado.webPath || ''
       if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
