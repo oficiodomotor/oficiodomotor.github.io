@@ -135,6 +135,10 @@ export default function OSDetalhe() {
   const [fotos, setFotos] = useState<Foto[]>([])
   const [enviandoFoto, setEnviandoFoto] = useState(false)
   const [avisoFoto, setAvisoFoto] = useState('')
+  const [cameraAberta, setCameraAberta] = useState(false)
+  const [abrindoCamera, setAbrindoCamera] = useState(false)
+  const [cameraPronta, setCameraPronta] = useState(false)
+  const [capturandoCamera, setCapturandoCamera] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const [renovandoLink, setRenovandoLink] = useState(false)
   const [revisaoRetornoApp, setRevisaoRetornoApp] = useState(0)
@@ -144,6 +148,8 @@ export default function OSDetalhe() {
   const [novaObservacao, setNovaObservacao] = useState('')
   const [salvandoObservacao, setSalvandoObservacao] = useState(false)
   const galeriaFotosRef = useRef<HTMLDivElement>(null)
+  const videoCameraRef = useRef<HTMLVideoElement>(null)
+  const streamCameraRef = useRef<MediaStream | null>(null)
   const versaoFotosRef = useRef(0)
   const urlsFotosLocaisRef = useRef(new Set<string>())
   const fotosComUrlRenovadaRef = useRef(new Set<string>())
@@ -151,7 +157,16 @@ export default function OSDetalhe() {
   useEffect(() => () => {
     urlsFotosLocaisRef.current.forEach((url) => URL.revokeObjectURL(url))
     urlsFotosLocaisRef.current.clear()
+    streamCameraRef.current?.getTracks().forEach((track) => track.stop())
+    streamCameraRef.current = null
   }, [])
+
+  useEffect(() => {
+    if (!cameraAberta || !streamCameraRef.current || !videoCameraRef.current) return
+    const video = videoCameraRef.current
+    video.srcObject = streamCameraRef.current
+    void video.play().catch(() => setErro('Não foi possível iniciar a visualização da câmera.'))
+  }, [cameraAberta])
 
   useEffect(() => {
     if (!avisoFoto || carregando) return
@@ -565,6 +580,82 @@ export default function OSDetalhe() {
       setEnviandoFoto(false)
     }
   }
+  async function abrirCameraInterna() {
+    if (enviandoFoto || abrindoCamera) return
+    setErro('')
+    setAvisoFoto('')
+    setAbrindoCamera(true)
+    setCameraPronta(false)
+
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setAbrindoCamera(false)
+        await tirarFoto()
+        return
+      }
+
+      const fluxo = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1600 },
+          height: { ideal: 1200 },
+        },
+      })
+      streamCameraRef.current = fluxo
+      setCameraAberta(true)
+    } catch (erroCamera) {
+      const detalhe = erroCamera instanceof Error ? erroCamera.message : 'Permissão da câmera não concedida.'
+      setErro(`Não foi possível abrir a câmera dentro do aplicativo: ${detalhe}`)
+    } finally {
+      setAbrindoCamera(false)
+    }
+  }
+
+  function fecharCameraInterna() {
+    streamCameraRef.current?.getTracks().forEach((track) => track.stop())
+    streamCameraRef.current = null
+    if (videoCameraRef.current) videoCameraRef.current.srcObject = null
+    setCameraAberta(false)
+    setCameraPronta(false)
+  }
+
+  async function capturarFotoInterna() {
+    const video = videoCameraRef.current
+    if (!cameraAberta || !video || !video.videoWidth || !video.videoHeight || capturandoCamera) {
+      setErro('Aguarde a imagem da câmera aparecer antes de capturar.')
+      return
+    }
+
+    setCapturandoCamera(true)
+    setErro('')
+    try {
+      const escala = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(video.videoWidth * escala))
+      canvas.height = Math.max(1, Math.round(video.videoHeight * escala))
+      const contexto = canvas.getContext('2d')
+      if (!contexto) throw new Error('Não foi possível preparar a imagem da câmera.')
+      contexto.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((imagem) => {
+          if (imagem?.size) resolve(imagem)
+          else reject(new Error('A câmera não gerou uma imagem válida.'))
+        }, 'image/jpeg', 0.9)
+      })
+
+      fecharCameraInterna()
+      const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: 'image/jpeg' })
+      await enviarFotos([arquivo])
+    } catch (erroCaptura) {
+      const detalhe = erroCaptura instanceof Error ? erroCaptura.message : 'Erro ao capturar a imagem.'
+      setErro(`Não foi possível tirar a foto: ${detalhe}`)
+    } finally {
+      setCapturandoCamera(false)
+    }
+  }
+
   async function tirarFoto() {
     if (!os || enviandoFoto) return
     setErro('')
@@ -881,10 +972,10 @@ export default function OSDetalhe() {
                 <button
                   type="button"
                   className={botao + ' w-full text-center'}
-                  disabled={enviandoFoto}
-                  onClick={tirarFoto}
+                  disabled={enviandoFoto || abrindoCamera}
+                  onClick={() => void abrirCameraInterna()}
                 >
-                  {enviandoFoto ? 'Processando foto...' : '📷 Tirar foto'}
+                  {abrindoCamera ? 'Abrindo câmera...' : enviandoFoto ? 'Processando foto...' : '📷 Tirar foto'}
                 </button>
               ) : (
                 <label className={botao + ' cursor-pointer text-center'}>
@@ -954,6 +1045,45 @@ export default function OSDetalhe() {
           <button className={botao} disabled={salvandoObservacao || !novaObservacao.trim()}>{salvandoObservacao ? 'Salvando...' : 'Adicionar observação'}</button>
         </form>
       </section>
+
+      {cameraAberta && (
+        <div
+          className="fixed inset-0 z-[100] flex flex-col bg-black p-3 text-white"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Câmera do atendimento"
+        >
+          <div className="flex items-center justify-between gap-3 pb-3">
+            <h2 className="text-lg font-bold">Tirar foto do atendimento</h2>
+            <button type="button" onClick={fecharCameraInterna} className="rounded-lg bg-white/15 px-4 py-2">
+              Fechar
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <video
+              ref={videoCameraRef}
+              autoPlay
+              playsInline
+              muted
+              onCanPlay={() => setCameraPronta(true)}
+              className="max-h-full w-full rounded-xl object-contain"
+            />
+          </div>
+          <div className="flex gap-3 pt-3">
+            <button type="button" onClick={fecharCameraInterna} className="flex-1 rounded-lg bg-white/15 px-4 py-3 font-semibold">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void capturarFotoInterna()}
+              disabled={!cameraPronta || capturandoCamera}
+              className="flex-1 rounded-lg bg-orange-500 px-4 py-3 font-semibold text-white disabled:opacity-50"
+            >
+              {capturandoCamera ? 'Capturando...' : 'Capturar foto'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {!funcionario && <div className="space-y-2 rounded-xl bg-white p-4 shadow">
         <h2 className="text-lg font-bold text-gray-800">Mostre o orçamento ao cliente</h2>
