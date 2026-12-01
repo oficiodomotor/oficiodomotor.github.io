@@ -14,7 +14,7 @@ const WebView = registerPlugin<{
 }>('WebView')
 
 function estaNaTelaDeAtendimento() {
-  const base = import.meta.env.BASE_URL.replace(/\\/$/, '')
+  const base = import.meta.env.BASE_URL.replace(/\/$/, '')
   const atual = window.location.pathname
   const rota = base && atual.startsWith(base) ? atual.slice(base.length) || '/' : atual
   return rota === '/os' || rota.startsWith('/os/')
