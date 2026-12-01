@@ -587,35 +587,10 @@ export default function OSDetalhe() {
     }
   }
   async function abrirCameraInterna() {
-    if (enviandoFoto || abrindoCamera) return
-    setErro('')
-    setAvisoFoto('')
-    setAbrindoCamera(true)
-    setCameraPronta(false)
-
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setAbrindoCamera(false)
-        await tirarFoto()
-        return
-      }
-
-      const fluxo = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1600 },
-          height: { ideal: 1200 },
-        },
-      })
-      streamCameraRef.current = fluxo
-      setCameraAberta(true)
-    } catch (erroCamera) {
-      const detalhe = erroCamera instanceof Error ? erroCamera.message : 'Permissão da câmera não concedida.'
-      setErro(`Não foi possível abrir a câmera dentro do aplicativo: ${detalhe}`)
-    } finally {
-      setAbrindoCamera(false)
-    }
+    // No aplicativo instalado, usa a câmera nativa do sistema operacional.
+    // No navegador, a captura é feita pelo seletor nativo de arquivos (input capture).
+    if (enviandoFoto) return
+    await tirarFoto()
   }
 
   function fecharCameraInterna() {
@@ -975,14 +950,14 @@ export default function OSDetalhe() {
           <p className="text-sm text-gray-600">Tire uma foto agora ou escolha uma imagem já salva no celular.</p>
           <div className="grid grid-cols-2 gap-2">
             {typeof window !== 'undefined' && !('oficioUpdater' in window) && (
-              (Capacitor.getPlatform() === 'android' || (typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia))) ? (
+              Capacitor.getPlatform() !== 'web' ? (
                 <button
                   type="button"
                   className={botao + ' w-full text-center'}
-                  disabled={enviandoFoto || abrindoCamera}
+                  disabled={enviandoFoto}
                   onClick={() => void abrirCameraInterna()}
                 >
-                  {abrindoCamera ? 'Abrindo câmera...' : enviandoFoto ? 'Processando foto...' : '📷 Tirar foto'}
+                  {enviandoFoto ? 'Processando foto...' : '📷 Tirar foto'}
                 </button>
               ) : (
                 <label className={botao + ' cursor-pointer text-center'}>
@@ -993,7 +968,7 @@ export default function OSDetalhe() {
                     capture="environment"
                     hidden
                     disabled={enviandoFoto}
-                    onChange={(e) => { enviarFotos(e.target.files); e.target.value = '' }}
+                    onChange={(e) => { void enviarFotos(e.target.files); e.target.value = '' }}
                   />
                 </label>
               )
