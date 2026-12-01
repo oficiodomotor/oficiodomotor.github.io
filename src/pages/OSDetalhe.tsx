@@ -1017,9 +1017,9 @@ export default function OSDetalhe() {
                     hidden
                     disabled={enviandoFoto}
                     onChange={(e) => {
-                      const arquivos = e.currentTarget.files
+                      const arquivos = e.currentTarget.files ? Array.from(e.currentTarget.files) : []
                       e.currentTarget.value = ''
-                      if (arquivos) {
+                      if (arquivos.length) {
                         void enviarFotos(arquivos).finally(() => {
                           setRevisaoRetornoApp((versao) => versao + 1)
                         })
