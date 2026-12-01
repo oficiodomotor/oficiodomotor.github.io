@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca } from '../lib/formatos'
@@ -46,10 +47,11 @@ export default function OrdensServico() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Serviços</h1>
-        {!funcionario && <Link to="/os/nova" className={botao}>+ Novo serviço</Link>}
-      </div>
+      <CabecalhoPagina
+        titulo="Serviços"
+        descricao="Acompanhe cada atendimento, veja em que etapa está e encontre rapidamente o histórico da oficina."
+        acao={!funcionario ? <Link to="/os/nova" className={botao}>+ Novo serviço</Link> : undefined}
+      />
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         <button className={chip(filtro === 'abertas')} onClick={() => setFiltro('abertas')}>Abertas</button>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import CatalogoServicos from './CatalogoServicos'
 import CatalogoPecas from './CatalogoPecas'
 import { useAuth } from '../hooks/useAuth'
@@ -14,13 +15,10 @@ export default function Catalogo() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">{completo ? 'Serviços e peças' : 'Serviços da oficina'}</h1>
-        <p className="mt-1 text-sm text-gray-600">
-          Guarde os itens e valores mais usados para não precisar digitar tudo novamente.
-          {tipoAtendimento !== 'ambos' && ` Este catálogo está configurado para ${nomeVeiculoPlural(tipoAtendimento)}.`}
-        </p>
-      </div>
+      <CabecalhoPagina
+        titulo={completo ? 'Serviços e peças' : 'Serviços da oficina'}
+        descricao={`Guarde os serviços, peças e valores que sua equipe mais utiliza para agilizar os próximos atendimentos.${tipoAtendimento !== 'ambos' ? ` Catálogo configurado para ${nomeVeiculoPlural(tipoAtendimento)}.` : ''}`}
+      />
       <div className="flex gap-2">
         <button className={tab(aba === 'servicos')} onClick={() => setAba('servicos')}>Serviços</button>
         {completo && <button className={tab(aba === 'pecas')} onClick={() => setAba('pecas')}>Peças e estoque</button>}

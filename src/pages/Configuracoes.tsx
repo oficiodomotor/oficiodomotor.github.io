@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { soDigitos } from '../lib/formatos'
@@ -210,7 +211,11 @@ export default function Configuracoes() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-gray-800">Configurações</h1>
+      <CabecalhoPagina
+        contexto="Organização da oficina"
+        titulo="Ajustes da oficina"
+        descricao="Atualize os dados, personalize as mensagens e organize os acessos para deixar o sistema funcionando do seu jeito."
+      />
       <PainelAtualizacao />
       {msg && <p className="rounded-lg bg-green-100 p-3 text-green-800">{msg}</p>}
       {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
