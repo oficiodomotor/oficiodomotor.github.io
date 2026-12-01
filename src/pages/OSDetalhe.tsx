@@ -94,7 +94,6 @@ export default function OSDetalhe() {
   const [salvando, setSalvando] = useState(false)
   const [fotos, setFotos] = useState<Foto[]>([])
   const [enviandoFoto, setEnviandoFoto] = useState(false)
-  const [gerenciandoFotos, setGerenciandoFotos] = useState(false)
   const [avisoFoto, setAvisoFoto] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [renovandoLink, setRenovandoLink] = useState(false)
@@ -622,12 +621,23 @@ export default function OSDetalhe() {
   async function removerFoto(fo: Foto) {
     if (!window.confirm('Remover esta foto?')) return
     setErro('')
+
+    // Fotos ainda em prévia local não possuem arquivo/registro remoto para excluir.
+    if (fo.temporaria) {
+      if (urlsFotosLocaisRef.current.has(fo.url)) {
+        URL.revokeObjectURL(fo.url)
+        urlsFotosLocaisRef.current.delete(fo.url)
+      }
+      setFotos((atuais) => atuais.filter((foto) => foto.id !== fo.id))
+      return
+    }
+
     const arquivo = await supabase.storage.from('os-fotos').remove([fo.path])
     if (arquivo.error) return setErro('Não foi possível remover o arquivo: ' + mensagemErro(arquivo.error))
     const { error } = await supabase.from('os_fotos').delete().eq('id', fo.id)
     if (error) return setErro('O arquivo foi removido, mas o registro da foto não: ' + mensagemErro(error))
-    setGerenciandoFotos(false)
-    carregar()
+    removerFotoPendente(os?.id ?? '', fo.id)
+    setFotos((atuais) => atuais.filter((foto) => foto.id !== fo.id))
   }
 
   async function copiarLink() {
@@ -829,18 +839,7 @@ export default function OSDetalhe() {
       {!funcionario && (completo ? (
       <div ref={galeriaFotosRef} className="scroll-mt-20 space-y-3 rounded-xl bg-white p-4 shadow">
         <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-gray-800">Fotos</h2>
-            {fotos.length > 0 && (
-              <button
-                type="button"
-                className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700"
-                onClick={() => setGerenciandoFotos((atual) => !atual)}
-              >
-                {gerenciandoFotos ? 'Concluir' : 'Gerenciar fotos'}
-              </button>
-            )}
-          </div>
+          <h2 className="text-lg font-bold text-gray-800">Fotos</h2>
           {avisoFoto && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">{avisoFoto}</p>}
           <p className="text-sm text-gray-600">Tire uma foto agora ou escolha uma imagem já salva no celular.</p>
           <div className="grid grid-cols-2 gap-2">
@@ -884,25 +883,28 @@ export default function OSDetalhe() {
         {fotos.length === 0 ? (
           <p className="text-sm text-gray-600">Sem fotos. Elas aparecem no orçamento do cliente.</p>
         ) : (
-          <>
-            {gerenciandoFotos && <p className="text-xs text-gray-500">Modo de gerenciamento: escolha “Excluir foto” para remover uma imagem do atendimento e do orçamento.</p>}
-            <div className="grid grid-cols-2 gap-2">
-              {fotos.map((fo) => (
-                <div key={fo.id} className="relative">
-                  <img
-                    src={fo.url}
-                    alt="Foto do veículo ou do serviço"
-                    className="h-32 w-full rounded-lg object-cover"
-                    onError={() => { void renovarUrlFoto(fo) }}
-                  />
-                  {fo.temporaria && <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-white">Enviando...</span>}
-                  {gerenciandoFotos && !fo.temporaria && (
-                    <button type="button" onClick={() => removerFoto(fo)} className="mt-2 w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Excluir foto</button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
+          <div className="grid grid-cols-2 gap-2">
+            {fotos.map((fo) => (
+              <div key={fo.id} className="relative">
+                <img
+                  src={fo.url}
+                  alt="Foto do veículo ou do serviço"
+                  className="h-32 w-full rounded-lg object-cover"
+                  onError={() => { void renovarUrlFoto(fo) }}
+                />
+                {fo.temporaria && <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-white">Enviando...</span>}
+                <button
+                  type="button"
+                  aria-label="Excluir foto"
+                  title="Excluir foto"
+                  onClick={() => removerFoto(fo)}
+                  className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-lg font-bold leading-none text-white shadow"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
         )}
       </div>
       ) : (
