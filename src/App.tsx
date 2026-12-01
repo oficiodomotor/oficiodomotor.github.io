@@ -5,6 +5,7 @@ import { linkWhatsAppComercial } from './lib/comercial'
 import { AuthProvider, useAuth, erroCriacao, ERRO_CONTA_JA_VINCULADA } from './hooks/useAuth'
 import { Emblema } from './components/Cenario'
 import { supabase } from './lib/supabase'
+import { existeResultadoCamera, observarResultadoCamera } from './lib/cameraRestaurada'
 import './pages/cadastro-oficina.css'
 import AtualizadorApp from './components/AtualizadorApp'
 const Layout = lazy(() => import('./components/Layout'))
@@ -28,6 +29,22 @@ const SitePublico = lazy(() => import('./pages/SitePublico'))
 const Contratacao = lazy(() => import('./pages/Contratacao'))
 const CadastroOficina = lazy(() => import('./pages/CadastroOficina'))
 const PrimeiroAcessoFuncionario = lazy(() => import('./pages/PrimeiroAcessoFuncionario'))
+
+function RestaurarRotaCamera() {
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const restaurar = () => {
+      const osId = localStorage.getItem('oficio:camera:os-id')
+      if (osId && existeResultadoCamera()) navigate(`/os/${encodeURIComponent(osId)}`)
+    }
+    const cancelar = observarResultadoCamera(restaurar)
+    restaurar()
+    return cancelar
+  }, [navigate])
+
+  return null
+}
 
 function Rotas() {
   const { session, perfil, carregando, recuperacao, recarregarPerfil } = useAuth()
@@ -173,6 +190,7 @@ function Rotas() {
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+      <RestaurarRotaCamera />
       <AtualizadorApp />
       <Suspense fallback={<div className="p-8 text-gray-600">Carregando módulo...</div>}>
         <Routes>
