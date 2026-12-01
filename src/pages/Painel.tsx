@@ -98,7 +98,10 @@ export default function Painel() {
       ) : (
         <>
           <section className="space-y-3">
-            <h2>Serviços em andamento</h2>
+            <div>
+              <h2>Serviços em andamento</h2>
+              <p className="mt-1 text-sm text-gray-600">Veja quantos atendimentos estão em cada etapa e abra a lista para acompanhar os detalhes.</p>
+            </div>
             {abertas.length === 0 ? (
               <p className="text-gray-600">Nenhum serviço em andamento por enquanto.</p>
             ) : (
