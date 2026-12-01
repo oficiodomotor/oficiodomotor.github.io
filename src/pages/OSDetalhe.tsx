@@ -531,7 +531,7 @@ export default function OSDetalhe() {
     setAvisoFoto('')
     setEnviandoFoto(true)
     try {
-      // Usa a API atual do Capacitor; getPhoto era o fluxo legado no Android.
+      // Usa getPhoto no Android porque o fluxo legado persiste o caminho da foto e a chamada pendente quando a atividade é recriada pelo sistema.
       localStorage.setItem('oficio:camera:os-id', os.id)
       localStorage.setItem('oficio:camera:started-at', String(Date.now()))
       const resultado = await Camera.getPhoto({
