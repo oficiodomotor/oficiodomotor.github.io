@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
+import { Camera } from '@capacitor/camera'
 import { App as CapacitorApp } from '@capacitor/app'
 import { consumirResultadoCamera, observarResultadoCamera, registrarConclusaoCamera, type ResultadoFotoCamera } from '../lib/cameraRestaurada'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -637,7 +637,7 @@ export default function OSDetalhe() {
   async function abrirCameraInterna() {
     // No aplicativo instalado, usa a câmera nativa do sistema operacional.
     // No navegador, a captura é feita pelo seletor nativo de arquivos (input capture).
-    if (enviandoFoto) return
+    if (enviandoFoto || abrindoCamera) return
     await tirarFoto()
   }
 
@@ -687,31 +687,32 @@ export default function OSDetalhe() {
   }
 
   async function tirarFoto() {
-    if (!os || enviandoFoto) return
+    if (!os || enviandoFoto || abrindoCamera) return
     setErro('')
     setAvisoFoto('')
-    setEnviandoFoto(true)
+    // O estado de processamento só começa depois que a câmera devolver a captura.
+    setAbrindoCamera(true)
     try {
-      // Usa getPhoto no Android porque o fluxo legado persiste o caminho da foto e a chamada pendente quando a atividade é recriada pelo sistema.
       localStorage.setItem('oficio:camera:os-id', os.id)
       localStorage.setItem('oficio:camera:started-at', String(Date.now()))
-      const resultado = await Camera.getPhoto({
+      const resultado = await Camera.takePhoto({
         quality: 90,
-        width: 1600,
-        height: 1600,
-        allowEditing: false,
-        correctOrientation: true,
-        source: CameraSource.Camera,
-        resultType: CameraResultType.Uri,
+        targetWidth: 1600,
+        targetHeight: 1600,
+        editable: 'no',
       })
+      setAbrindoCamera(false)
+      setEnviandoFoto(true)
       const blob = await lerBlobDaCamera(resultado)
       const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
       await enviarFotos([arquivo])
     } catch (e) {
+      setAbrindoCamera(false)
       setEnviandoFoto(false)
       const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao acessar a câmera.'
       if (!/cancel|cancelado/i.test(detalhe)) setErro(`Não foi possível tirar a foto: ${detalhe}`)
     } finally {
+      setAbrindoCamera(false)
       registrarConclusaoCamera()
       localStorage.removeItem('oficio:camera:os-id')
       localStorage.removeItem('oficio:camera:started-at')
@@ -1002,10 +1003,10 @@ export default function OSDetalhe() {
                 <button
                   type="button"
                   className={botao + ' w-full text-center'}
-                  disabled={enviandoFoto}
+                  disabled={enviandoFoto || abrindoCamera}
                   onClick={() => void abrirCameraInterna()}
                 >
-                  {enviandoFoto ? 'Processando foto...' : '📷 Tirar foto'}
+                  {enviandoFoto ? 'Processando foto...' : abrindoCamera ? 'Abrindo câmera...' : '📷 Tirar foto'}
                 </button>
               ) : (
                 <label className={botao + ' cursor-pointer text-center'}>
