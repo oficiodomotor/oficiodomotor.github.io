@@ -176,6 +176,22 @@ export default function OSDetalhe() {
     return () => window.cancelAnimationFrame(quadro)
   }, [avisoFoto, carregando])
 
+  // Após a câmera Android, reabre a tela já na galeria para refletir
+  // imediatamente a foto que acabou de ser confirmada no servidor.
+  useEffect(() => {
+    if (carregando || !id) return
+    try {
+      if (sessionStorage.getItem('oficio:camera:retornar-galeria') !== id) return
+      sessionStorage.removeItem('oficio:camera:retornar-galeria')
+      const quadro = window.requestAnimationFrame(() => {
+        galeriaFotosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      })
+      return () => window.cancelAnimationFrame(quadro)
+    } catch {
+      // A restauração da posição não deve impedir a abertura do atendimento.
+    }
+  }, [carregando, id])
+
   useEffect(() => {
     if (!id || !completo || funcionario) return
     const pendentes = lerFotosPendentes(id)
@@ -507,7 +523,11 @@ export default function OSDetalhe() {
     else carregar()
   }
 
-  async function enviarFotos(lista: FileList | File[] | null, imagemJaReduzida = false) {
+  async function enviarFotos(
+    lista: FileList | File[] | null,
+    imagemJaReduzida = false,
+    recarregarAposSalvar = false,
+  ) {
     if (!os || !lista?.length) return
     setErro('')
     setAvisoFoto('')
@@ -626,6 +646,15 @@ export default function OSDetalhe() {
       if (enviadas > 0) {
         await carregarFotos()
         setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
+        if (recarregarAposSalvar) {
+          try {
+            sessionStorage.setItem('oficio:camera:retornar-galeria', os.id)
+            // Dá tempo ao React de concluir a atualização antes do reload.
+            window.setTimeout(() => window.location.reload(), 350)
+          } catch {
+            // A foto já está salva; a galeria continua atualizada em memória.
+          }
+        }
       }
     } finally {
       // Qualquer consulta iniciada durante o envio fica impedida de sobrescrever
@@ -705,7 +734,7 @@ export default function OSDetalhe() {
       setEnviandoFoto(true)
       const blob = await lerBlobDaCamera(resultado)
       const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
-      await enviarFotos([arquivo])
+      await enviarFotos([arquivo], false, true)
     } catch (e) {
       setAbrindoCamera(false)
       setEnviandoFoto(false)
@@ -742,7 +771,7 @@ export default function OSDetalhe() {
         setEnviandoFoto(true)
         const blob = await lerBlobDaCamera(pendente.foto)
         const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
-        await enviarFotos([arquivo])
+        await enviarFotos([arquivo], false, true)
       } catch (e) {
         setEnviandoFoto(false)
         const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao recuperar a foto.'
