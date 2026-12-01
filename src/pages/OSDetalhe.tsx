@@ -54,8 +54,12 @@ function lerFotosPendentes(osId: string): FotoPendente[] {
 }
 
 function guardarFotoPendente(osId: string, foto: FotoPendente) {
-  const atuais = lerFotosPendentes(osId).filter((item) => item.id !== foto.id)
-  localStorage.setItem(chaveFotosPendentes(osId), JSON.stringify([...atuais, foto]))
+  try {
+    const atuais = lerFotosPendentes(osId).filter((item) => item.id !== foto.id)
+    localStorage.setItem(chaveFotosPendentes(osId), JSON.stringify([...atuais, foto]))
+  } catch {
+    // A prévia em memória continua disponível mesmo se o armazenamento local estiver cheio.
+  }
 }
 
 function removerFotoPendente(osId: string, fotoId: string) {
@@ -101,6 +105,7 @@ export default function OSDetalhe() {
   const galeriaFotosRef = useRef<HTMLDivElement>(null)
   const versaoFotosRef = useRef(0)
   const urlsFotosLocaisRef = useRef(new Set<string>())
+  const fotosComUrlRenovadaRef = useRef(new Set<string>())
 
   useEffect(() => () => {
     urlsFotosLocaisRef.current.forEach((url) => URL.revokeObjectURL(url))
@@ -108,12 +113,12 @@ export default function OSDetalhe() {
   }, [])
 
   useEffect(() => {
-    if (!avisoFoto) return
+    if (!avisoFoto || carregando) return
     const quadro = window.requestAnimationFrame(() => {
       galeriaFotosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
     return () => window.cancelAnimationFrame(quadro)
-  }, [avisoFoto])
+  }, [avisoFoto, carregando])
 
   useEffect(() => {
     if (!id || !completo || funcionario) return
@@ -122,23 +127,27 @@ export default function OSDetalhe() {
 
     let ativo = true
     const restaurarFotosSalvas = async () => {
-      const restauradas = await Promise.all(pendentes.map(async (foto) => {
-        const { data, error } = await supabase.storage.from('os-fotos').createSignedUrl(foto.path, 3600)
-        return !error && data?.signedUrl
-          ? { id: foto.id, path: foto.path, url: data.signedUrl }
-          : null
-      }))
-      if (!ativo) return
-      const validas = restauradas.filter((foto): foto is Foto => Boolean(foto))
-      if (!validas.length) return
+      try {
+        const restauradas = await Promise.all(pendentes.map(async (foto) => {
+          const { data, error } = await supabase.storage.from('os-fotos').createSignedUrl(foto.path, 3600)
+          return !error && data?.signedUrl
+            ? { id: foto.id, path: foto.path, url: data.signedUrl }
+            : null
+        }))
+        if (!ativo) return
+        const validas = restauradas.filter((foto): foto is Foto => Boolean(foto))
+        if (!validas.length) return
 
-      // Invalida uma leitura da galeria que tenha começado antes da restauração.
-      versaoFotosRef.current += 1
-      setFotos((atuais) => [
-        ...atuais.filter((foto) => !validas.some((restaurada) => restaurada.id === foto.id)),
-        ...validas,
-      ])
-      setAvisoFoto('Foto salva no atendimento.')
+        // Invalida uma leitura da galeria que tenha começado antes da restauração.
+        versaoFotosRef.current += 1
+        setFotos((atuais) => [
+          ...atuais.filter((foto) => !validas.some((restaurada) => restaurada.id === foto.id)),
+          ...validas,
+        ])
+        setAvisoFoto('Foto salva no atendimento.')
+      } catch {
+        if (ativo) setErro('A foto já foi salva, mas o aplicativo não conseguiu abrir a imagem. Tente novamente.')
+      }
     }
 
     void restaurarFotosSalvas()
@@ -568,7 +577,8 @@ export default function OSDetalhe() {
   }, [os?.id])
 
   async function renovarUrlFoto(fo: Foto) {
-    if (!fo.path || fo.temporaria) return
+    if (!fo.path || fo.temporaria || fotosComUrlRenovadaRef.current.has(fo.id)) return
+    fotosComUrlRenovadaRef.current.add(fo.id)
     const { data, error } = await supabase.storage.from('os-fotos').createSignedUrl(fo.path, 3600)
     if (error || !data?.signedUrl) {
       setErro('A foto está salva, mas o celular não conseguiu abrir a imagem. Tente atualizar a tela.')
