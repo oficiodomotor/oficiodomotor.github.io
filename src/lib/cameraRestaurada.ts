@@ -12,7 +12,7 @@ export function guardarResultadoCamera(foto: CameraPhoto | null, erro: string | 
 
 export function observarResultadoCamera(ouvinte: () => void) {
   ouvintes.add(ouvinte)
-  return () => ouvintes.delete(ouvinte)
+  return () => { ouvintes.delete(ouvinte) }
 }
 
 export function existeResultadoCamera() {
