@@ -1060,10 +1060,18 @@ export default function OSDetalhe() {
           aria-modal="true"
           aria-label="Câmera do atendimento"
         >
-          <div className="flex items-center justify-between gap-3 pb-3">
-            <h2 className="text-lg font-bold">Tirar foto do atendimento</h2>
-            <button type="button" onClick={fecharCameraInterna} className="rounded-lg bg-white/15 px-4 py-2">
+          <div className="flex items-center justify-between gap-2 pb-3">
+            <button type="button" onClick={fecharCameraInterna} className="rounded-lg bg-white/15 px-3 py-3 font-semibold">
               Fechar
+            </button>
+            <h2 className="min-w-0 flex-1 text-center text-sm font-bold">Enquadrar foto</h2>
+            <button
+              type="button"
+              onClick={() => void capturarFotoInterna()}
+              disabled={!cameraPronta || capturandoCamera}
+              className="rounded-lg bg-orange-500 px-3 py-3 font-semibold text-white disabled:opacity-50"
+            >
+              {capturandoCamera ? 'Capturando...' : 'Capturar'}
             </button>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center">
@@ -1075,19 +1083,6 @@ export default function OSDetalhe() {
               onCanPlay={() => setCameraPronta(true)}
               className="max-h-full w-full rounded-xl object-contain"
             />
-          </div>
-          <div className="flex gap-3 pt-3">
-            <button type="button" onClick={fecharCameraInterna} className="flex-1 rounded-lg bg-white/15 px-4 py-3 font-semibold">
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => void capturarFotoInterna()}
-              disabled={!cameraPronta || capturandoCamera}
-              className="flex-1 rounded-lg bg-orange-500 px-4 py-3 font-semibold text-white disabled:opacity-50"
-            >
-              {capturandoCamera ? 'Capturando...' : 'Capturar foto'}
-            </button>
           </div>
         </div>
       )}
