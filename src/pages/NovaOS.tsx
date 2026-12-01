@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarPlaca, mensagemErro, normalizarPlaca, validarAnoFabricacao, validarKmEntrada, validarPlaca } from '../lib/formatos'
@@ -172,10 +173,7 @@ export default function NovaOS() {
 
   return (
     <form onSubmit={salvar} className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">Novo atendimento</h1>
-        <p className="mt-1 text-sm text-gray-600">Primeiro, encontre o veículo pela placa.</p>
-      </div>
+      <CabecalhoPagina titulo="Novo atendimento" descricao="Vamos começar identificando o veículo. Digite a placa para procurar um cadastro existente ou incluir um novo." />
 
       <div className="space-y-2 rounded-xl bg-white p-4 shadow">
         <label className="text-sm font-medium text-gray-700">Placa do veículo</label>
