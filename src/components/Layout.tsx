@@ -122,9 +122,9 @@ export default function Layout() {
 
       <nav className="barra-celular fixed inset-x-0 bottom-0 z-10 flex justify-around pb-[env(safe-area-inset-bottom)] md:hidden">
         {itens.map((i) => (
-          <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => `aba-celular ${isActive ? 'ativo' : ''}`}>
+          <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => `aba-celular ${isActive ? 'ativo' : ''}`} aria-label={i.label}>
             {icones[i.icone]}
-            {i.label}
+            {i.to === '/pix' ? 'Planos' : i.label}
           </NavLink>
         ))}
       </nav>
