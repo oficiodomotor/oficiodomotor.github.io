@@ -299,21 +299,26 @@ export default function OSDetalhe() {
       }).catch(() => {})
     }
 
-    window.addEventListener('blur', marcarSaida)
-    window.addEventListener('pagehide', marcarSaida)
-    window.addEventListener('focus', () => revisarGaleria())
-    window.addEventListener('pageshow', () => revisarGaleria())
-    document.addEventListener('visibilitychange', () => {
+    const aoRetomar = () => revisarGaleria()
+    const aoMudarVisibilidade = () => {
       if (document.visibilityState === 'hidden') marcarSaida()
       else revisarGaleria()
-    })
+    }
+
+    window.addEventListener('blur', marcarSaida)
+    window.addEventListener('pagehide', marcarSaida)
+    window.addEventListener('focus', aoRetomar)
+    window.addEventListener('pageshow', aoRetomar)
+    document.addEventListener('visibilitychange', aoMudarVisibilidade)
 
     return () => {
       ativo = false
       removerListener?.()
       window.removeEventListener('blur', marcarSaida)
       window.removeEventListener('pagehide', marcarSaida)
-      // Os listeners de retorno usam funções estáveis para permitir a limpeza.
+      window.removeEventListener('focus', aoRetomar)
+      window.removeEventListener('pageshow', aoRetomar)
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade)
     }
   }, [id])
 
