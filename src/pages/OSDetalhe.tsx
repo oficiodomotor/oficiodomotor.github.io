@@ -60,7 +60,7 @@ async function lerBlobDaCamera(foto: ResultadoFotoCamera): Promise<Blob> {
 
   let ultimoErro: unknown
   for (const caminho of caminhos) {
-    const url = /^(file|content):\\/\\//i.test(caminho)
+    const url = /^(file|content):\/\//i.test(caminho)
       ? Capacitor.convertFileSrc(caminho)
       : caminho
     try {
