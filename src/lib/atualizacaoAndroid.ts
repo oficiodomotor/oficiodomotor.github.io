@@ -15,10 +15,38 @@ const WebView = registerPlugin<{
 
 export async function verificarAtualizacaoAndroid(): Promise<OtaResult> {
   if (Capacitor.getPlatform() !== 'android') return { updated: false }
+
+  // O Android pode recriar o processo enquanto a câmera está aberta.
+  // Aplicar um pacote OTA nesse momento recarrega o WebView e interrompe
+  // a recuperação/envio da foto. Adia a atualização até a captura terminar.
+  const osIdCameraPendente = localStorage.getItem('oficio:camera:os-id')
+  if (osIdCameraPendente) {
+    const agora = Date.now()
+    const inicioInformado = Number(localStorage.getItem('oficio:camera:started-at'))
+    if (!Number.isFinite(inicioInformado) || inicioInformado <= 0) {
+      localStorage.setItem('oficio:camera:started-at', String(agora))
+      return { updated: false, message: 'Atualização adiada para concluir a foto.' }
+    }
+    if (agora - inicioInformado < 15 * 60 * 1000) {
+      return { updated: false, message: 'Atualização adiada para concluir a foto.' }
+    }
+    // Remove um marcador abandonado por uma captura interrompida há mais de 15 minutos.
+    localStorage.removeItem('oficio:camera:os-id')
+    localStorage.removeItem('oficio:camera:started-at')
+  }
+
   const result = await OtaUpdater.installLatest()
   if (result.updated && result.path) {
+    // A captura também pode começar enquanto o pacote OTA está sendo baixado.
+    // Verifica novamente antes de alterar a origem da WebView e antes do reload.
+    if (localStorage.getItem('oficio:camera:os-id')) {
+      return { updated: false, message: 'Atualização adiada para concluir a foto.' }
+    }
     await WebView.setServerBasePath({ path: result.path })
     await WebView.persistServerBasePath()
+    if (localStorage.getItem('oficio:camera:os-id')) {
+      return { updated: false, message: 'Atualização preparada; será aplicada após a captura.' }
+    }
     window.location.reload()
   }
   return result

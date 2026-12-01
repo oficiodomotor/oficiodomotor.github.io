@@ -34,6 +34,43 @@ type OS = {
 type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario?: number; peca_id?: string | null }
 type Cat = { id: string; nome: string; preco: number; tipo_veiculo: TipoAtendimento }
 type Foto = { id: string; path: string; url: string; temporaria?: boolean }
+type FotoPendente = { id: string; path: string }
+
+function chaveFotosPendentes(osId: string) {
+  return `oficio:fotos:pendentes:${osId}`
+}
+
+function lerFotosPendentes(osId: string): FotoPendente[] {
+  try {
+    const valor = localStorage.getItem(chaveFotosPendentes(osId))
+    const lista = valor ? JSON.parse(valor) : []
+    if (!Array.isArray(lista)) return []
+    return lista.filter((foto): foto is FotoPendente =>
+      Boolean(foto && typeof foto.id === 'string' && typeof foto.path === 'string' && foto.path),
+    )
+  } catch {
+    return []
+  }
+}
+
+function guardarFotoPendente(osId: string, foto: FotoPendente) {
+  try {
+    const atuais = lerFotosPendentes(osId).filter((item) => item.id !== foto.id)
+    localStorage.setItem(chaveFotosPendentes(osId), JSON.stringify([...atuais, foto]))
+  } catch {
+    // A prévia em memória continua disponível mesmo se o armazenamento local estiver cheio.
+  }
+}
+
+function removerFotoPendente(osId: string, fotoId: string) {
+  const restantes = lerFotosPendentes(osId).filter((foto) => foto.id !== fotoId)
+  if (restantes.length) localStorage.setItem(chaveFotosPendentes(osId), JSON.stringify(restantes))
+  else localStorage.removeItem(chaveFotosPendentes(osId))
+}
+
+function ehFotoPendente(osId: string, fotoId: string) {
+  return lerFotosPendentes(osId).some((foto) => foto.id === fotoId)
+}
 
 const vazio = { tipo: 'servico' as 'servico' | 'peca', catId: '', descricao: '', qtd: '1', valor: '' }
 
@@ -68,6 +105,7 @@ export default function OSDetalhe() {
   const galeriaFotosRef = useRef<HTMLDivElement>(null)
   const versaoFotosRef = useRef(0)
   const urlsFotosLocaisRef = useRef(new Set<string>())
+  const fotosComUrlRenovadaRef = useRef(new Set<string>())
 
   useEffect(() => () => {
     urlsFotosLocaisRef.current.forEach((url) => URL.revokeObjectURL(url))
@@ -75,12 +113,46 @@ export default function OSDetalhe() {
   }, [])
 
   useEffect(() => {
-    if (!avisoFoto) return
+    if (!avisoFoto || carregando) return
     const quadro = window.requestAnimationFrame(() => {
       galeriaFotosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     })
     return () => window.cancelAnimationFrame(quadro)
-  }, [avisoFoto])
+  }, [avisoFoto, carregando])
+
+  useEffect(() => {
+    if (!id || !completo || funcionario) return
+    const pendentes = lerFotosPendentes(id)
+    if (!pendentes.length) return
+
+    let ativo = true
+    const restaurarFotosSalvas = async () => {
+      try {
+        const restauradas = await Promise.all(pendentes.map(async (foto) => {
+          const { data, error } = await supabase.storage.from('os-fotos').createSignedUrl(foto.path, 3600)
+          return !error && data?.signedUrl
+            ? { id: foto.id, path: foto.path, url: data.signedUrl }
+            : null
+        }))
+        if (!ativo) return
+        const validas = restauradas.filter((foto): foto is Foto => Boolean(foto))
+        if (!validas.length) return
+
+        // Invalida uma leitura da galeria que tenha começado antes da restauração.
+        versaoFotosRef.current += 1
+        setFotos((atuais) => [
+          ...atuais.filter((foto) => !validas.some((restaurada) => restaurada.id === foto.id)),
+          ...validas,
+        ])
+        setAvisoFoto('Foto salva no atendimento.')
+      } catch {
+        if (ativo) setErro('A foto já foi salva, mas o aplicativo não conseguiu abrir a imagem. Tente novamente.')
+      }
+    }
+
+    void restaurarFotosSalvas()
+    return () => { ativo = false }
+  }, [id, completo, funcionario])
 
   const carregarFotos = useCallback(async () => {
     if (!id || !completo || funcionario) {
@@ -105,7 +177,9 @@ export default function OSDetalhe() {
     }
 
     if (!data?.length) {
-      setFotos([])
+      setFotos((atuais) => atuais.filter((foto) =>
+        foto.temporaria || ehFotoPendente(id, foto.id),
+      ))
       return
     }
 
@@ -120,7 +194,20 @@ export default function OSDetalhe() {
 
     if (versaoConsulta !== versaoFotosRef.current) return
     const urls = new Map((assinadas ?? []).map((foto) => [foto.path, foto.signedUrl]))
-    setFotos(data.map((foto) => ({ ...foto, url: urls.get(foto.path) ?? '' })).filter((foto) => foto.url))
+    const carregadas = data.map((foto) => ({ ...foto, url: urls.get(foto.path) ?? '' })).filter((foto) => foto.url)
+
+    // Só remove a cópia local depois que o servidor confirmar o registro.
+    const idsConfirmados = new Set(data.map((foto) => foto.id))
+    lerFotosPendentes(id).filter((foto) => idsConfirmados.has(foto.id))
+      .forEach((foto) => removerFotoPendente(id, foto.id))
+
+    setFotos((atuais) => {
+      const idsCarregados = new Set(carregadas.map((foto) => foto.id))
+      const preservadas = atuais.filter((foto) =>
+        (foto.temporaria || ehFotoPendente(id, foto.id)) && !idsCarregados.has(foto.id),
+      )
+      return [...carregadas, ...preservadas]
+    })
   }, [id, completo, funcionario])
 
   const carregar = useCallback(async () => {
@@ -343,6 +430,7 @@ export default function OSDetalhe() {
 
           registroSalvo = true
           enviadas += 1
+          guardarFotoPendente(os.id, { id: ins.data.id, path: ins.data.path })
           // Invalida também consultas iniciadas enquanto o arquivo era enviado.
           versaoFotosRef.current += 1
 
@@ -380,6 +468,16 @@ export default function OSDetalhe() {
             if (limpeza.error) detalhe += ' O arquivo ficou no armazenamento e precisa de limpeza manual.'
           }
 
+          if (registroSalvo && caminhoEnviado && urlLocal) {
+            const idSalvo = lerFotosPendentes(os.id).find((foto) => foto.path === caminhoEnviado)?.id
+            if (idSalvo) {
+              setFotos((atuais) => [
+                ...atuais.filter((foto) => foto.id !== idTemporario && foto.id !== idSalvo),
+                { id: idSalvo, path: caminhoEnviado!, url: urlLocal!, temporaria: false },
+              ])
+              urlLocal = null
+            }
+          }
           setFotos((atuais) => atuais.filter((foto) => foto.id !== idTemporario))
           if (urlLocal) {
             URL.revokeObjectURL(urlLocal)
@@ -390,6 +488,7 @@ export default function OSDetalhe() {
       }
 
       if (enviadas > 0) {
+        await carregarFotos()
         setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
       }
     } finally {
@@ -408,6 +507,7 @@ export default function OSDetalhe() {
       // No Android, usa o fluxo Camera.getPhoto com ACTION_IMAGE_CAPTURE.
       // Ele grava em arquivo temporário e usa o FileProvider já declarado no Manifest.
       localStorage.setItem('oficio:camera:os-id', os.id)
+      localStorage.setItem('oficio:camera:started-at', String(Date.now()))
       const resultado = await Camera.getPhoto({
         quality: 90,
         width: 1600,
@@ -417,7 +517,6 @@ export default function OSDetalhe() {
         source: CameraSource.Camera,
         correctOrientation: true,
       })
-      localStorage.removeItem('oficio:camera:os-id')
       const caminho = resultado.webPath || ''
       if (!caminho) throw new Error('A câmera não retornou o arquivo da foto.')
       const resposta = await fetch(caminho)
@@ -427,10 +526,12 @@ export default function OSDetalhe() {
       const arquivo = new File([blob], `camera-${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' })
       await enviarFotos([arquivo])
     } catch (e) {
-      localStorage.removeItem('oficio:camera:os-id')
       setEnviandoFoto(false)
       const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao acessar a câmera.'
       if (!/cancel|cancelado/i.test(detalhe)) setErro(`Não foi possível tirar a foto: ${detalhe}`)
+    } finally {
+      localStorage.removeItem('oficio:camera:os-id')
+      localStorage.removeItem('oficio:camera:started-at')
     }
   }
 
@@ -442,9 +543,10 @@ export default function OSDetalhe() {
       if (localStorage.getItem('oficio:camera:os-id') !== os.id) return
       const pendente = consumirResultadoCamera()
       if (!pendente) return
-      localStorage.removeItem('oficio:camera:os-id')
 
       if (pendente.erro) {
+        localStorage.removeItem('oficio:camera:os-id')
+        localStorage.removeItem('oficio:camera:started-at')
         setErro(`Não foi possível recuperar a foto: ${pendente.erro}`)
         return
       }
@@ -463,6 +565,9 @@ export default function OSDetalhe() {
         setEnviandoFoto(false)
         const detalhe = e instanceof Error ? e.message : 'Erro desconhecido ao recuperar a foto.'
         setErro(`Não foi possível processar a foto: ${detalhe}`)
+      } finally {
+        localStorage.removeItem('oficio:camera:os-id')
+        localStorage.removeItem('oficio:camera:started-at')
       }
     }
 
@@ -470,6 +575,19 @@ export default function OSDetalhe() {
     void processarResultadoRestaurado()
     return cancelar
   }, [os?.id])
+
+  async function renovarUrlFoto(fo: Foto) {
+    if (!fo.path || fo.temporaria || fotosComUrlRenovadaRef.current.has(fo.id)) return
+    fotosComUrlRenovadaRef.current.add(fo.id)
+    const { data, error } = await supabase.storage.from('os-fotos').createSignedUrl(fo.path, 3600)
+    if (error || !data?.signedUrl) {
+      setErro('A foto está salva, mas o celular não conseguiu abrir a imagem. Tente atualizar a tela.')
+      return
+    }
+    setFotos((atuais) => atuais.map((foto) =>
+      foto.id === fo.id ? { ...foto, url: data.signedUrl } : foto,
+    ))
+  }
 
   async function removerFoto(fo: Foto) {
     if (!window.confirm('Remover esta foto?')) return
@@ -741,7 +859,12 @@ export default function OSDetalhe() {
             <div className="grid grid-cols-2 gap-2">
               {fotos.map((fo) => (
                 <div key={fo.id} className="relative">
-                  <img src={fo.url} alt="Foto do veículo ou do serviço" className="h-32 w-full rounded-lg object-cover" />
+                  <img
+                    src={fo.url}
+                    alt="Foto do veículo ou do serviço"
+                    className="h-32 w-full rounded-lg object-cover"
+                    onError={() => { void renovarUrlFoto(fo) }}
+                  />
                   {fo.temporaria && <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-white">Enviando...</span>}
                   {gerenciandoFotos && !fo.temporaria && (
                     <button type="button" onClick={() => removerFoto(fo)} className="mt-2 w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Excluir foto</button>
