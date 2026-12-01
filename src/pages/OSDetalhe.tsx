@@ -66,6 +66,41 @@ export default function OSDetalhe() {
   const [novaObservacao, setNovaObservacao] = useState('')
   const [salvandoObservacao, setSalvandoObservacao] = useState(false)
 
+  const carregarFotos = useCallback(async () => {
+    if (!id || !completo || funcionario) {
+      setFotos([])
+      return
+    }
+
+    const { data, error } = await supabase
+      .from('os_fotos')
+      .select('id, path')
+      .eq('os_id', id)
+      .order('criado_em')
+
+    if (error) {
+      setErro((anterior) => anterior || mensagemErro(error))
+      return
+    }
+
+    if (!data?.length) {
+      setFotos([])
+      return
+    }
+
+    const { data: assinadas, error: erroAssinadas } = await supabase.storage
+      .from('os-fotos')
+      .createSignedUrls(data.map((foto) => foto.path), 300)
+
+    if (erroAssinadas) {
+      setErro((anterior) => anterior || mensagemErro(erroAssinadas))
+      return
+    }
+
+    const urls = new Map((assinadas ?? []).map((foto) => [foto.path, foto.signedUrl]))
+    setFotos(data.map((foto) => ({ ...foto, url: urls.get(foto.path) ?? '' })).filter((foto) => foto.url))
+  }, [id, completo, funcionario])
+
   const carregar = useCallback(async () => {
     try {
       const [a, b] = await Promise.all([
@@ -104,28 +139,13 @@ export default function OSDetalhe() {
         if (!historico.error) setHistoricoAtribuicao(historico.data ?? [])
       }
 
-      if (completo && !funcionario) {
-        const c = await supabase.from('os_fotos').select('id, path').eq('os_id', id).order('criado_em')
-        if (c.error) {
-          setFotos([])
-          setErro((anterior) => anterior || mensagemErro(c.error))
-        } else if (c.data?.length) {
-          const { data: assinadas, error: erroAssinadas } = await supabase.storage.from('os-fotos').createSignedUrls(c.data.map((foto) => foto.path), 300)
-          if (erroAssinadas) setErro((anterior) => anterior || mensagemErro(erroAssinadas))
-          const urls = new Map((assinadas ?? []).map((foto) => [foto.path, foto.signedUrl]))
-          setFotos(c.data.map((foto) => ({ ...foto, url: urls.get(foto.path) ?? '' })))
-        } else {
-          setFotos([])
-        }
-      } else {
-        setFotos([])
-      }
+      await carregarFotos()
     } catch {
       setErro((anterior) => anterior || 'Não foi possível abrir este atendimento. Confira sua conexão e tente novamente.')
     } finally {
       setCarregando(false)
     }
-  }, [id, completo, funcionario])
+  }, [id, completo, funcionario, carregarFotos])
 
   useEffect(() => {
     carregar()
@@ -289,8 +309,13 @@ export default function OSDetalhe() {
         }
       }
     }
+    if (enviadas > 0) {
+      // Reconsulta a galeria no servidor após o upload: a tela não depende
+      // apenas do estado local nem de uma atualização posterior do atendimento.
+      await carregarFotos()
+      setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
+    }
     setEnviandoFoto(false)
-    if (enviadas > 0) setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
   }
 
   async function tirarFoto() {
