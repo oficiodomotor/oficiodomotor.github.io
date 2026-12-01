@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { calcularAssinatura, linkSuporte } from '../lib/assinatura'
 import { Emblema } from './Cenario'
@@ -21,6 +21,7 @@ const icones: Record<string, ReactNode> = {
   pagamentos: <Svg><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M16 15h.01" /></Svg>,
   suporte: <Svg><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z" /></Svg>,
   config: <Svg><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></Svg>,
+  mais: <Svg><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></Svg>,
 }
 
 const todos = [
@@ -36,6 +37,8 @@ const todos = [
 ]
 
 export default function Layout() {
+  const [maisAberto, setMaisAberto] = useState(false)
+  const localizacao = useLocation()
   const { perfil, sair } = useAuth()
   const assin = calcularAssinatura(perfil!.oficina.status_assinatura, perfil!.oficina.teste_ate, perfil!.oficina.vencimento_assinatura, perfil!.oficina.cancelamento_agendado)
   const suporte = linkSuporte(perfil!.oficina.nome)
@@ -54,6 +57,9 @@ export default function Layout() {
   const itens = perfil!.papel === 'funcionario'
     ? todos.filter((i) => ['/os', '/suporte'].includes(i.to))
     : todos.filter((i) => planoCompleto || !['/financeiro', '/lembretes'].includes(i.to))
+  const itensPrincipais = itens.slice(0, 4)
+  const itensExtras = itens.slice(4)
+  const extraAtivo = itensExtras.some((i) => localizacao.pathname === i.to || localizacao.pathname.startsWith(`${i.to}/`))
 
   return (
     <div className="min-h-full md:flex">
@@ -120,13 +126,47 @@ export default function Layout() {
         </main>
       </div>
 
-      <nav className="barra-celular fixed inset-x-0 bottom-0 z-10 flex overflow-x-auto px-2 md:hidden" aria-label="Navegação principal">
-        {itens.map((i) => (
+      <nav className="barra-celular fixed inset-x-0 bottom-0 z-10 flex overflow-visible px-2 md:hidden" aria-label="Navegação principal">
+        {maisAberto && itensExtras.length > 0 && (
+          <>
+            <button type="button" className="menu-mais-fundo" aria-label="Fechar menu adicional" onClick={() => setMaisAberto(false)} />
+            <div className="menu-mais-painel" id="menu-mais-painel" role="group" aria-label="Outros menus">
+              <p className="menu-mais-titulo">
+                <span>Outros menus</span>
+                <span>{itensExtras.length} opções</span>
+              </p>
+              <div className="menu-mais-grade">
+                {itensExtras.map((i) => (
+                  <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={() => setMaisAberto(false)} className={({ isActive }) => `menu-mais-item ${isActive ? 'ativo' : ''}`}>
+                    {icones[i.icone]}
+                    <span>{i.label}</span>
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+        {itensPrincipais.map((i) => (
           <NavLink key={i.to} to={i.to} end={i.to === '/'} className={({ isActive }) => `aba-celular ${isActive ? 'ativo' : ''}`} aria-label={i.label} title={i.label}>
             {icones[i.icone]}
             <span>{i.to === '/pix' ? 'Planos' : i.label}</span>
           </NavLink>
         ))}
+        {itensExtras.length > 0 && (
+          <button
+            type="button"
+            className={`aba-celular aba-mais ${maisAberto || extraAtivo ? 'ativo' : ''}`}
+            onClick={() => setMaisAberto((aberto) => !aberto)}
+            aria-label={`Mais menus, ${itensExtras.length} opções adicionais`}
+            aria-expanded={maisAberto}
+            aria-controls="menu-mais-painel"
+            title="Mais menus"
+          >
+            {icones.mais}
+            <span>Mais</span>
+            <span className="menu-mais-contador">{itensExtras.length}</span>
+          </button>
+        )}
       </nav>
     </div>
   )
