@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import CabecalhoPagina from '../components/CabecalhoPagina'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarPlaca, formatarTelefone, mensagemErro, normalizarPlaca, validarAnoFabricacao, validarPlaca } from '../lib/formatos'
@@ -105,12 +106,11 @@ export default function Clientes() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-800">Clientes</h1>
-        <button className={botao} onClick={() => setNovo(!novo)}>
-          {novo ? 'Cancelar' : '+ Novo cliente'}
-        </button>
-      </div>
+      <CabecalhoPagina
+        titulo="Clientes"
+        descricao="Encontre seus clientes, consulte os veículos cadastrados e mantenha os contatos da oficina organizados."
+        acao={<button className={botao} onClick={() => setNovo(!novo)}>{novo ? 'Cancelar' : '+ Novo cliente'}</button>}
+      />
 
       {novo && (
         <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
