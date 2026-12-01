@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera'
 import { consumirResultadoCamera, observarResultadoCamera } from '../lib/cameraRestaurada'
@@ -33,7 +33,7 @@ type OS = {
 }
 type Item = { id: string; tipo: 'servico' | 'peca'; descricao: string; quantidade: number; valor_unitario?: number; peca_id?: string | null }
 type Cat = { id: string; nome: string; preco: number; tipo_veiculo: TipoAtendimento }
-type Foto = { id: string; path: string; url: string }
+type Foto = { id: string; path: string; url: string; temporaria?: boolean }
 
 const vazio = { tipo: 'servico' as 'servico' | 'peca', catId: '', descricao: '', qtd: '1', valor: '' }
 
@@ -65,6 +65,22 @@ export default function OSDetalhe() {
   const [observacoes, setObservacoes] = useState<{ id: string; texto: string; autor_id: string; criado_em: string }[]>([])
   const [novaObservacao, setNovaObservacao] = useState('')
   const [salvandoObservacao, setSalvandoObservacao] = useState(false)
+  const galeriaFotosRef = useRef<HTMLDivElement>(null)
+  const versaoFotosRef = useRef(0)
+  const urlsFotosLocaisRef = useRef(new Set<string>())
+
+  useEffect(() => () => {
+    urlsFotosLocaisRef.current.forEach((url) => URL.revokeObjectURL(url))
+    urlsFotosLocaisRef.current.clear()
+  }, [])
+
+  useEffect(() => {
+    if (!avisoFoto) return
+    const quadro = window.requestAnimationFrame(() => {
+      galeriaFotosRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
+    return () => window.cancelAnimationFrame(quadro)
+  }, [avisoFoto])
 
   const carregarFotos = useCallback(async () => {
     if (!id || !completo || funcionario) {
@@ -72,11 +88,16 @@ export default function OSDetalhe() {
       return
     }
 
+    const versaoConsulta = versaoFotosRef.current
     const { data, error } = await supabase
       .from('os_fotos')
       .select('id, path')
       .eq('os_id', id)
       .order('criado_em')
+
+    // Uma consulta iniciada antes/durante uma captura não pode apagar
+    // a foto recém-adicionada ao estado local.
+    if (versaoConsulta !== versaoFotosRef.current) return
 
     if (error) {
       setErro((anterior) => anterior || mensagemErro(error))
@@ -97,6 +118,7 @@ export default function OSDetalhe() {
       return
     }
 
+    if (versaoConsulta !== versaoFotosRef.current) return
     const urls = new Map((assinadas ?? []).map((foto) => [foto.path, foto.signedUrl]))
     setFotos(data.map((foto) => ({ ...foto, url: urls.get(foto.path) ?? '' })).filter((foto) => foto.url))
   }, [id, completo, funcionario])
@@ -273,51 +295,110 @@ export default function OSDetalhe() {
     setErro('')
     setAvisoFoto('')
     setEnviandoFoto(true)
+    // Invalida leituras da galeria que começaram antes da captura.
+    versaoFotosRef.current += 1
     let enviadas = 0
-    for (const arq of Array.from(lista)) {
-      let caminhoEnviado: string | null = null
-      try {
-        if (!arq.type.startsWith('image/')) throw new Error('Selecione somente arquivos de imagem.')
-        if (arq.size > 15 * 1024 * 1024) throw new Error('A foto deve ter no máximo 15 MB.')
-        const blob = await reduzirImagem(arq)
-        const path = `${os.oficina_id}/${os.id}/${crypto.randomUUID()}.jpg`
-        const up = await supabase.storage.from('os-fotos').upload(path, blob, { contentType: 'image/jpeg' })
-        if (up.error) throw up.error
-        caminhoEnviado = path
-        const ins = await supabase.from('os_fotos').insert({ os_id: os.id, path }).select('id, path').single()
-        if (ins.error) throw ins.error
-        enviadas += 1
 
-        // Atualiza a galeria com a foto recém-salva, sem depender de uma
-        // nova consulta que pode ocorrer antes de o registro ficar visível.
-        const { data: urlFoto, error: erroUrlFoto } = await supabase.storage.from('os-fotos').createSignedUrl(path, 300)
-        if (!erroUrlFoto && urlFoto?.signedUrl) {
+    try {
+      for (const arq of Array.from(lista)) {
+        const idTemporario = `temporaria-${crypto.randomUUID()}`
+        let urlLocal: string | null = null
+        let caminhoEnviado: string | null = null
+        let registroSalvo = false
+
+        try {
+          if (!arq.type.startsWith('image/')) throw new Error('Selecione somente arquivos de imagem.')
+          if (arq.size > 15 * 1024 * 1024) throw new Error('A foto deve ter no máximo 15 MB.')
+
+          // Mostra a foto imediatamente, sem esperar rede ou assinatura do Storage.
+          urlLocal = URL.createObjectURL(arq)
+          urlsFotosLocaisRef.current.add(urlLocal)
           setFotos((atuais) => [
-            ...atuais.filter((foto) => foto.id !== ins.data.id),
-            { id: ins.data.id, path: ins.data.path, url: urlFoto.signedUrl },
+            ...atuais,
+            { id: idTemporario, path: '', url: urlLocal!, temporaria: true },
           ])
-        }
-      } catch (e) {
-        const erroOriginal = mensagemErro(e as { message: string })
-        if (caminhoEnviado) {
-          const limpeza = await supabase.storage.from('os-fotos').remove([caminhoEnviado])
-          setErro(limpeza.error
-            ? `${erroOriginal} O arquivo ficou no armazenamento e precisa de limpeza manual.`
-            : erroOriginal)
-        } else {
-          setErro(erroOriginal)
+
+          let blob: Blob
+          try {
+            blob = await reduzirImagem(arq)
+          } catch {
+            // Alguns aparelhos/formatos não permitem createImageBitmap;
+            // nesse caso, envia o arquivo original em vez de descartar a foto.
+            blob = arq
+          }
+
+          const contentType = blob.type || arq.type || 'image/jpeg'
+          const extensao = contentType.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'jpg'
+          const path = `${os.oficina_id}/${os.id}/${crypto.randomUUID()}.${extensao}`
+          const up = await supabase.storage.from('os-fotos').upload(path, blob, { contentType })
+          if (up.error) throw up.error
+          caminhoEnviado = path
+
+          const ins = await supabase
+            .from('os_fotos')
+            .insert({ os_id: os.id, path })
+            .select('id, path')
+            .single()
+          if (ins.error) throw ins.error
+
+          registroSalvo = true
+          enviadas += 1
+          // Invalida também consultas iniciadas enquanto o arquivo era enviado.
+          versaoFotosRef.current += 1
+
+          const { data: urlFoto, error: erroUrlFoto } = await supabase.storage
+            .from('os-fotos')
+            .createSignedUrl(path, 3600)
+
+          if (erroUrlFoto || !urlFoto?.signedUrl) {
+            // O arquivo e o registro já existem. Não os apaga por uma falha
+            // temporária ao assinar a URL: mantém a prévia local visível.
+            setFotos((atuais) => [
+              ...atuais.filter((foto) => foto.id !== idTemporario),
+              { id: ins.data.id, path: ins.data.path, url: urlLocal!, temporaria: false },
+            ])
+            setErro('A foto foi salva no atendimento, mas não foi possível gerar o link de visualização. A prévia continua exibida nesta tela.')
+            urlLocal = null
+          } else {
+            setFotos((atuais) => [
+              ...atuais.filter((foto) => foto.id !== idTemporario && foto.id !== ins.data.id),
+              { id: ins.data.id, path: ins.data.path, url: urlFoto.signedUrl },
+            ])
+            URL.revokeObjectURL(urlLocal)
+            urlsFotosLocaisRef.current.delete(urlLocal)
+            urlLocal = null
+          }
+        } catch (e) {
+          const erroOriginal = mensagemErro(e as { message: string })
+          let detalhe = erroOriginal
+
+          // Só remove o arquivo se o registro não chegou a ser gravado.
+          // Depois do INSERT bem-sucedido, preservar a foto é mais importante
+          // que limpar um eventual erro posterior de visualização.
+          if (caminhoEnviado && !registroSalvo) {
+            const limpeza = await supabase.storage.from('os-fotos').remove([caminhoEnviado])
+            if (limpeza.error) detalhe += ' O arquivo ficou no armazenamento e precisa de limpeza manual.'
+          }
+
+          setFotos((atuais) => atuais.filter((foto) => foto.id !== idTemporario))
+          if (urlLocal) {
+            URL.revokeObjectURL(urlLocal)
+            urlsFotosLocaisRef.current.delete(urlLocal)
+          }
+          setErro(detalhe)
         }
       }
-    }
-    if (enviadas > 0) {
-      // Reconsulta a galeria no servidor após o upload: a tela não depende
-      // apenas do estado local nem de uma atualização posterior do atendimento.
-      await carregarFotos()
-      setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
-    }
-    setEnviandoFoto(false)
-  }
 
+      if (enviadas > 0) {
+        setAvisoFoto(enviadas === 1 ? 'Foto salva no atendimento.' : `${enviadas} fotos salvas no atendimento.`)
+      }
+    } finally {
+      // Qualquer consulta iniciada durante o envio fica impedida de sobrescrever
+      // o estado atualizado pela captura.
+      versaoFotosRef.current += 1
+      setEnviandoFoto(false)
+    }
+  }
   async function tirarFoto() {
     if (!os || enviandoFoto) return
     setErro('')
@@ -598,7 +679,7 @@ export default function OSDetalhe() {
       </div>}
 
       {!funcionario && (completo ? (
-      <div className="space-y-3 rounded-xl bg-white p-4 shadow">
+      <div ref={galeriaFotosRef} className="scroll-mt-20 space-y-3 rounded-xl bg-white p-4 shadow">
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-gray-800">Fotos</h2>
@@ -661,7 +742,8 @@ export default function OSDetalhe() {
               {fotos.map((fo) => (
                 <div key={fo.id} className="relative">
                   <img src={fo.url} alt="Foto do veículo ou do serviço" className="h-32 w-full rounded-lg object-cover" />
-                  {gerenciandoFotos && (
+                  {fo.temporaria && <span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-white">Enviando...</span>}
+                  {gerenciandoFotos && !fo.temporaria && (
                     <button type="button" onClick={() => removerFoto(fo)} className="mt-2 w-full rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">Excluir foto</button>
                   )}
                 </div>
