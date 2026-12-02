@@ -53,7 +53,7 @@ function saudarCliente(modelo: string, vars: Record<string, string>): string {
   const texto = aplicarModelo(modelo, vars).trim()
   const cliente = (vars.cliente ?? '').trim()
   const temNomeNoModelo = /\{(?:cliente|nomeCompleto)\}/i.test(modelo)
-  const saudacao = /^(olá|ola|oi|bom dia|boa tarde|boa noite)\b/i
+  const saudacao = /^(olá|ola|oi|bom dia|boa tarde|boa noite)(?=$|[\s,!;:—-])/i
 
   if (!cliente) {
     // Evita deixar pontuação solta quando o cadastro não tem um nome utilizável.
