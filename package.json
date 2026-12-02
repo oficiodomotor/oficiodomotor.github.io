@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "desktop:start": "npm run build && electron .",
-    "desktop:win": "npm run build && electron-builder --win --x64",
+    "desktop:win": "npm run build && electron-builder --win",
     "desktop:mac": "npm run build && electron-builder --mac",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
@@ -66,7 +66,8 @@
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "x64",
+            "arm64"
           ]
         }
       ],
