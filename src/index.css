@@ -439,3 +439,11 @@ button.bg-gray-100:hover, button.bg-white:hover { background: #1d2530; }
   .cabecalho-pagina-acao > * { width: 100%; justify-content: center; }
   .cabecalho-pagina h1 { font-size: 1.9rem; }
 }
+
+
+/* A navegação inferior é exclusiva do celular; no desktop, o menu lateral permanece. */
+@media (min-width: 768px) {
+  .barra-celular {
+    display: none;
+  }
+}
