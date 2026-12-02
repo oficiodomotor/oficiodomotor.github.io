@@ -8,7 +8,7 @@ Sistema atual: web (Vite + React + TypeScript + Supabase). O programa desktop é
 - O instalador NSIS é multi-arquitetura: x64 (Intel/AMD 64 bits) e arm64 (Windows em processadores ARM).
 - Windows 7, 8 e 8.1 não são suportados pelo Electron moderno.
 - Windows de 32 bits não são suportados pelo Electron 44+; não criar uma distribuição legada com Electron sem suporte de segurança.
-- Windows 10 ainda pode executar o aplicativo, mas o suporte geral da Microsoft terminou em 14/10/2025. Recomendar Windows 11 ou uma edição Windows 10 coberta por ESU/suporte aplicável.
+- Windows 10 ainda pode executar o aplicativo, mas o suporte geral da Microsoft terminou em 14/10/2025. Recomendar Windows 11 ou uma edição Windows 10 coberta por suporte de segurança aplicável.
 - Não prometer compatibilidade com “todas as versões”; validar cada versão/arquitetura antes de divulgar.
 
 ## Prompt de continuidade (colar numa conversa nova, com o Remote Desktop Commander conectado)
@@ -46,4 +46,4 @@ Use o Remote Desktop Commander. Leia C:\Users\iaras\oficiodomotor.github.io\DESK
 ## Diário
 - 23/11/2026, etapa 1 (PWA): criados public/manifest.webmanifest, public/sw.js (cache só do próprio site, rede primeiro nas páginas), public/icons/* (192, 512, maskable, apple-touch), links no index.html e registro do service worker em src/main.tsx (só em produção). Pendência: testar 'Instalar app' no Chrome/Edge com o site publicado e conferir se o deploy serve /sw.js e /manifest.webmanifest (não podem cair no redirect para index.html).
 - 23/11/2026, etapas 2 e 3: BrowserRouter mantido; electron/main.cjs serve dist pelo protocolo app://oficio com fallback para index.html (rotas e /img/... funcionam). Service worker só registra em http/https. Links de orçamento usam src/lib/urlSite.ts (site público quando em app://). npm run build web passando.
-- 02/12/2026: expandida a configuração do instalador NSIS do Windows para x64 + arm64. O script desktop:win agora respeita as duas arquiteturas configuradas. Adicionado job Windows de CI para construir e armazenar o instalador multi-arquitetura em cada PR/push. Limites documentados: Windows 10+; sem suporte a Windows 7/8/8.1 nem Windows 32 bits. Pendente validar build automatizado e instalar/testar em equipamento ARM64 real.
+- 02/12/2026: expandida a configuração do instalador NSIS do Windows para x64 + arm64. O script desktop:win agora respeita as duas arquiteturas configuradas. O workflow nativo valida a compilação Windows multi-arquitetura e guarda o instalador como artefato em cada PR aplicável. Limites documentados: Windows 10+; sem suporte a Windows 7/8/8.1 nem Windows 32 bits. Pendente validar instalação e uso em hardware ARM64 real.
