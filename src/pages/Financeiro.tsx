@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
-import { dataBR, hojeISO } from '../lib/lembretes'
+import { dataBR, hojeISO, somarDias } from '../lib/lembretes'
 import { botao, campo } from './Clientes'
 
 type Mov = {
@@ -47,6 +47,9 @@ export default function Financeiro() {
   const [aberto, setAberto] = useState(false)
   const [f, setF] = useState(vazio)
   const [salvando, setSalvando] = useState(false)
+  const [buscaMovimento, setBuscaMovimento] = useState('')
+  const [tipoMovimento, setTipoMovimento] = useState<'todos' | 'entrada' | 'saida'>('todos')
+  const [situacaoMovimento, setSituacaoMovimento] = useState<'todos' | 'pago' | 'pendente'>('todos')
 
   const carregar = useCallback(async () => {
     setErro('')
@@ -107,6 +110,35 @@ export default function Financeiro() {
   const entradas = soma(lista.filter((m) => m.tipo === 'entrada' && m.pago))
   const saidas = soma(lista.filter((m) => m.tipo === 'saida' && m.pago))
   const saldo = entradas - saidas
+  const hoje = hojeISO()
+  const limite30Dias = somarDias(hoje, 30)
+  const receberAtrasado = receber.filter((m) => m.data < hoje)
+  const pagarAtrasado = pagar.filter((m) => m.data < hoje)
+  const receber30Dias = receber.filter((m) => m.data >= hoje && m.data <= limite30Dias)
+  const pagar30Dias = pagar.filter((m) => m.data >= hoje && m.data <= limite30Dias)
+  const entradasPrevistas = soma(receber30Dias)
+  const saidasPrevistas = soma(pagar30Dias)
+  const saldoPrevisto = entradasPrevistas - saidasPrevistas
+
+  const listaFiltrada = useMemo(() => {
+    const termo = buscaMovimento.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    return lista.filter((m) => {
+      const descricao = m.descricao.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+      return (!termo || descricao.includes(termo))
+        && (tipoMovimento === 'todos' || m.tipo === tipoMovimento)
+        && (situacaoMovimento === 'todos' || (situacaoMovimento === 'pago' ? m.pago : !m.pago))
+    })
+  }, [lista, buscaMovimento, tipoMovimento, situacaoMovimento])
+
+  const filtrosMovimentoAtivos = Number(Boolean(buscaMovimento.trim()))
+    + Number(tipoMovimento !== 'todos') + Number(situacaoMovimento !== 'todos')
+
+  const limparFiltrosMovimento = () => {
+    setBuscaMovimento('')
+    setTipoMovimento('todos')
+    setSituacaoMovimento('todos')
+  }
+
   const tab = (ativo: boolean, cor: string) =>
     `flex-1 rounded-lg px-4 py-2 text-center font-semibold ${ativo ? cor + ' text-white' : 'bg-gray-100 text-gray-700'}`
 
@@ -193,7 +225,42 @@ export default function Financeiro() {
           <div className={`font-bold ${saldo < 0 ? 'text-red-300' : 'text-orange-400'}`}>{formatarMoeda(saldo)}</div>
         </div>
       </div>
-      <p className="text-xs text-gray-500">O saldo considera somente valores já recebidos e pagamentos já realizados no mês selecionado.</p>
+<p className="text-xs text-gray-500">O saldo considera somente valores já recebidos e pagamentos já realizados no mês selecionado.</p>
+
+      <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow">
+        <div>
+          <h2 className="font-bold text-gray-800">Agenda e previsão do caixa</h2>
+          <p className="mt-1 text-sm text-gray-600">Veja o que está atrasado e o que tem previsão para os próximos 30 dias.</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+          <div className="rounded-lg bg-red-50 p-3">
+            <div className="text-xs text-red-800">A receber atrasado</div>
+            <div className="mt-1 font-bold text-red-800">{formatarMoeda(soma(receberAtrasado))}</div>
+            <div className="text-xs text-red-700">{receberAtrasado.length} pendência(s)</div>
+          </div>
+          <div className="rounded-lg bg-red-50 p-3">
+            <div className="text-xs text-red-800">A pagar atrasado</div>
+            <div className="mt-1 font-bold text-red-800">{formatarMoeda(soma(pagarAtrasado))}</div>
+            <div className="text-xs text-red-700">{pagarAtrasado.length} pendência(s)</div>
+          </div>
+          <div className="rounded-lg bg-green-50 p-3">
+            <div className="text-xs text-green-800">A receber em 30 dias</div>
+            <div className="mt-1 font-bold text-green-800">{formatarMoeda(entradasPrevistas)}</div>
+            <div className="text-xs text-green-700">{receber30Dias.length} previsão(ões)</div>
+          </div>
+          <div className="rounded-lg bg-orange-50 p-3">
+            <div className="text-xs text-orange-800">A pagar em 30 dias</div>
+            <div className="mt-1 font-bold text-orange-800">{formatarMoeda(saidasPrevistas)}</div>
+            <div className="text-xs text-orange-700">{pagar30Dias.length} previsão(ões)</div>
+          </div>
+          <div className="col-span-2 rounded-lg bg-gray-800 p-3 md:col-span-1">
+            <div className="text-xs text-gray-300">Saldo previsto</div>
+            <div className={saldoPrevisto < 0 ? 'mt-1 font-bold text-red-300' : 'mt-1 font-bold text-green-300'}>{formatarMoeda(saldoPrevisto)}</div>
+            <div className="text-xs text-gray-300">Próximos 30 dias</div>
+          </div>
+        </div>
+        <p className="text-xs text-gray-500">A previsão soma apenas movimentos pendentes com data entre hoje e os próximos 30 dias. Valores já vencidos aparecem separados acima e não entram nesse saldo estimado.</p>
+      </section>
 
       {carregando ? (
         <p className="text-gray-600">Carregando movimentos...</p>
@@ -212,8 +279,43 @@ export default function Financeiro() {
             </section>
           )}
           <section className="space-y-2">
-            <h2 className="font-bold text-gray-800">Movimentos de {nomeMes(mes)}</h2>
-            {lista.length === 0 ? <p className="text-gray-600">Nenhum movimento registrado neste mês.</p> : <ul className="space-y-2">{lista.map(linha)}</ul>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold text-gray-800">Movimentos de {nomeMes(mes)}</h2>
+              <span className="text-sm text-gray-500">{listaFiltrada.length} resultado(s)</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 rounded-xl bg-white p-3 shadow sm:grid-cols-3">
+              <label className="text-sm text-gray-600 sm:col-span-1">
+                Buscar pela descrição
+                <input className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" placeholder="Ex.: aluguel, peça, serviço..." value={buscaMovimento} onChange={(e) => setBuscaMovimento(e.target.value)} />
+              </label>
+              <label className="text-sm text-gray-600">
+                Tipo de movimento
+                <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={tipoMovimento} onChange={(e) => setTipoMovimento(e.target.value as typeof tipoMovimento)}>
+                  <option value="todos">Entradas e saídas</option>
+                  <option value="entrada">Somente entradas</option>
+                  <option value="saida">Somente saídas</option>
+                </select>
+              </label>
+              <label className="text-sm text-gray-600">
+                Situação
+                <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={situacaoMovimento} onChange={(e) => setSituacaoMovimento(e.target.value as typeof situacaoMovimento)}>
+                  <option value="todos">Pagos e pendentes</option>
+                  <option value="pago">Já recebidos / pagos</option>
+                  <option value="pendente">Ainda não recebidos / pagos</option>
+                </select>
+              </label>
+              {filtrosMovimentoAtivos > 0 && (
+                <div className="flex items-center justify-between gap-2 text-xs text-gray-500 sm:col-span-3">
+                  <span>{filtrosMovimentoAtivos} filtro(s) aplicado(s)</span>
+                  <button type="button" onClick={limparFiltrosMovimento} className="font-semibold text-orange-700">Limpar filtros</button>
+                </div>
+              )}
+            </div>
+            {lista.length === 0
+              ? <p className="text-gray-600">Nenhum movimento registrado neste mês.</p>
+              : listaFiltrada.length === 0
+                ? <p className="rounded-lg bg-white p-4 text-sm text-gray-600">Nenhum movimento corresponde aos filtros. Ajuste a busca ou limpe os filtros para ver todos.</p>
+                : <ul className="space-y-2">{listaFiltrada.map(linha)}</ul>}
           </section>
         </>
       )}
