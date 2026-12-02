@@ -103,11 +103,11 @@ describe('orçamento e comunicação por WhatsApp', () => {
 
   it('inclui o nome mesmo quando o modelo personalizado não usa a variável {cliente}', () => {
     expect(msgOrcamento(moto, 'https://exemplo.com/os/1', 'Seu orçamento está pronto: {link}'))
-      .toContain('Olá, Carlos!\\n\\nSeu orçamento está pronto:')
+      .toContain('Olá, Carlos!\n\nSeu orçamento está pronto:')
     expect(msgPronta(moto, 150, 'Bom dia! Seu veículo está pronto.'))
       .toBe('Bom dia, Carlos! Seu veículo está pronto.')
     expect(msgLembrete(moto, 'troca de óleo', 'A manutenção está próxima.'))
-      .toBe('Olá, Carlos!\\n\\nA manutenção está próxima.')
+      .toBe('Olá, Carlos!\n\nA manutenção está próxima.')
   })
 
   it('trata identificadores de QA sem reduzir para o termo genérico Cliente', () => {
