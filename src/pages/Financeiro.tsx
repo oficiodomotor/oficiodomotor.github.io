@@ -3,7 +3,8 @@ import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, lerNumeroEstrito, mensagemErro } from '../lib/formatos'
 import { dataBR, hojeISO, somarDias } from '../lib/lembretes'
-import { botao, campo } from './Clientes'
+import { botao } from './Clientes'
+import './gestao-profissional.css'
 
 type Mov = {
   id: string
@@ -19,14 +20,14 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 function limitesDoMes(mes: string) {
   const [a, m] = mes.split('-').map(Number)
-  const prox = m === 12 ? `${a + 1}-01-01` : `${a}-${pad(m + 1)}-01`
-  return { inicio: `${mes}-01`, fim: prox }
+  const prox = m === 12 ? (a + 1) + '-01-01' : a + '-' + pad(m + 1) + '-01'
+  return { inicio: mes + '-01', fim: prox }
 }
 
 function somarMes(mes: string, delta: number) {
   const [a, m] = mes.split('-').map(Number)
   const d = new Date(a, m - 1 + delta, 1)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1)
 }
 
 const nomeMes = (mes: string) => {
@@ -101,7 +102,7 @@ export default function Financeiro() {
   }
 
   async function remover(m: Mov) {
-    if (!window.confirm(`Apagar "${m.descricao}" do caixa?`)) return
+    if (!window.confirm('Apagar "' + m.descricao + '" do caixa?')) return
     const { error } = await supabase.from('financeiro').delete().eq('id', m.id)
     if (error) setErro(mensagemErro(error))
     else await carregar()
@@ -111,6 +112,7 @@ export default function Financeiro() {
   const saidas = soma(lista.filter((m) => m.tipo === 'saida' && m.pago))
   const saldo = entradas - saidas
   const hoje = hojeISO()
+  const mesAtual = hoje.slice(0, 7)
   const limite30Dias = somarDias(hoje, 30)
   const receberAtrasado = receber.filter((m) => m.data < hoje)
   const pagarAtrasado = pagar.filter((m) => m.data < hoje)
@@ -139,182 +141,219 @@ export default function Financeiro() {
     setSituacaoMovimento('todos')
   }
 
-  const tab = (ativo: boolean, cor: string) =>
-    `flex-1 rounded-lg px-4 py-2 text-center font-semibold ${ativo ? cor + ' text-white' : 'bg-gray-100 text-gray-700'}`
+  const tab = (ativo: boolean, tipo: 'entrada' | 'saida') =>
+    'ofm-cash-kind-button ' + (ativo ? (tipo === 'entrada' ? 'is-in' : 'is-out') : '')
 
   const linha = (m: Mov) => (
-    <li key={m.id} className="space-y-2 rounded-xl bg-white p-4 shadow">
-      <div className="flex items-start justify-between gap-3">
+    <li key={m.id} className="ofm-movement-card">
+      <div className="ofm-movement-main">
         <div className="min-w-0">
-          <div className="font-semibold text-gray-800">{m.descricao}</div>
-          <div className="text-sm text-gray-500">
-            {dataBR(m.data)} · {m.pago ? (m.tipo === 'entrada' ? 'Recebido' : 'Pago') : m.tipo === 'entrada' ? 'A receber' : 'A pagar'}
+          <div className="ofm-movement-description">{m.descricao}</div>
+          <div className="ofm-movement-meta">
+            <span>{dataBR(m.data)}</span>
+            <span>·</span>
+            <span className={'ofm-movement-status ' + (m.pago ? 'is-paid' : 'is-pending')}>
+              {m.pago ? (m.tipo === 'entrada' ? 'Recebido' : 'Pago') : m.tipo === 'entrada' ? 'A receber' : 'A pagar'}
+            </span>
+            <span>{m.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span>
           </div>
         </div>
-        <div className={`whitespace-nowrap font-semibold ${m.tipo === 'entrada' ? 'text-green-700' : 'text-red-700'}`}>
-          {m.tipo === 'saida' ? '− ' : ''}
-          {formatarMoeda(Number(m.valor))}
+        <div className={'ofm-movement-amount ' + (m.tipo === 'saida' ? 'is-out' : '')}>
+          {m.tipo === 'saida' ? '− ' : '+ '}{formatarMoeda(Number(m.valor))}
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-        <button type="button" onClick={() => alternarPago(m)} className="rounded-lg bg-gray-100 px-3 py-2">
+      <div className="ofm-movement-actions">
+        <button type="button" onClick={() => alternarPago(m)}>
           {m.pago ? 'Desfazer pagamento' : m.tipo === 'entrada' ? 'Confirmar recebimento' : 'Confirmar pagamento'}
         </button>
         {m.os_id === null ? (
-          <button type="button" onClick={() => remover(m)} className="rounded-lg bg-red-50 px-3 py-2 text-red-700">Apagar</button>
+          <button type="button" className="is-delete" onClick={() => remover(m)}>Apagar</button>
         ) : (
-          <span className="text-xs text-gray-500">Gerado pela OS · exclusão bloqueada</span>
+          <span className="ofm-movement-locked">Vinculado a uma ordem de serviço</span>
         )}
       </div>
     </li>
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 ofm-cash-page">
       <CabecalhoPagina
+        contexto="GESTÃO FINANCEIRA"
         titulo="Caixa da oficina"
-        descricao="Veja o que entrou, o que saiu e o que ainda falta receber ou pagar."
+        descricao="Tenha uma visão clara do dinheiro que entrou, das despesas e dos compromissos financeiros."
         acao={<button className={botao + ' whitespace-nowrap'} onClick={() => setAberto(!aberto)}>{aberto ? 'Cancelar' : '+ Novo movimento'}</button>}
       />
 
       {aberto && (
-        <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
-          <h2 className="font-semibold text-gray-800">Adicionar movimento</h2>
-          <div className="flex gap-2">
-            <button type="button" className={tab(f.tipo === 'saida', 'bg-red-600')} onClick={() => setF({ ...f, tipo: 'saida' })}>Saiu dinheiro</button>
-            <button type="button" className={tab(f.tipo === 'entrada', 'bg-green-600')} onClick={() => setF({ ...f, tipo: 'entrada' })}>Entrou dinheiro</button>
+        <form onSubmit={salvar} className="ofm-cash-form">
+          <h2>Adicionar movimento</h2>
+          <div className="ofm-cash-kind">
+            <button type="button" className={tab(f.tipo === 'saida', 'saida')} onClick={() => setF({ ...f, tipo: 'saida' })}>− Saiu dinheiro</button>
+            <button type="button" className={tab(f.tipo === 'entrada', 'entrada')} onClick={() => setF({ ...f, tipo: 'entrada' })}>+ Entrou dinheiro</button>
           </div>
-          <input className={campo} placeholder="Ex.: Serviço #124, compra de óleo, aluguel" required value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm text-gray-600">
+          <input className="ofm-input" placeholder="Ex.: Serviço #124, compra de óleo, aluguel" required value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label>
               Valor (R$)
-              <input className={campo} inputMode="decimal" required value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />
+              <input className="ofm-input mt-1" inputMode="decimal" placeholder="0,00" required value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />
             </label>
-            <label className="text-sm text-gray-600">
-              Data
-              <input type="date" className={campo} value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} />
+            <label>
+              Data do movimento
+              <input type="date" className="ofm-input mt-1" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} />
             </label>
           </div>
-          <label className="flex items-center gap-2 text-gray-700">
+          <label className="ofm-checkbox-line">
             <input type="checkbox" checked={f.pago} onChange={(e) => setF({ ...f, pago: e.target.checked })} />
-            {f.tipo === 'entrada' ? 'Já recebi este valor' : 'Já paguei este valor'}
+            {f.tipo === 'entrada' ? 'Este valor já foi recebido' : 'Este valor já foi pago'}
           </label>
-          <button className={botao + ' w-full'} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar movimento'}</button>
+          <button type="submit" className={botao + ' w-full'} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar movimento'}</button>
         </form>
       )}
 
-      {erro && <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
+      {erro && <p role="alert" className="ofm-inline-error">{erro}</p>}
 
-      <div className="flex items-center justify-between rounded-xl bg-white p-2 shadow">
-        <button className="rounded-lg px-4 py-2 text-xl" onClick={() => setMes(somarMes(mes, -1))} aria-label="Mês anterior">‹</button>
-        <span className="font-semibold capitalize text-gray-800">{nomeMes(mes)}</span>
-        <button className="rounded-lg px-4 py-2 text-xl" onClick={() => setMes(somarMes(mes, 1))} aria-label="Próximo mês">›</button>
+      <div className="ofm-period-bar">
+        <div className="ofm-period-actions">
+          <button type="button" className="ofm-period-button" onClick={() => setMes(somarMes(mes, -1))} aria-label="Mês anterior">‹</button>
+        </div>
+        <div className="ofm-period-context">
+          <span>RESUMO DO PERÍODO</span>
+          <strong>{nomeMes(mes)}</strong>
+        </div>
+        <div className="ofm-period-actions">
+          {mes !== mesAtual && <button type="button" className="ofm-current-month" onClick={() => setMes(mesAtual)}>Mês atual</button>}
+          <button type="button" className="ofm-period-button" onClick={() => setMes(somarMes(mes, 1))} aria-label="Próximo mês">›</button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-white p-3 shadow">
-          <div className="text-xs text-gray-500">Recebido</div>
-          <div className="font-bold text-green-700">{formatarMoeda(entradas)}</div>
+      <section className="ofm-cash-kpis" aria-label="Resumo financeiro do mês">
+        <div className="ofm-cash-kpi" data-tone="in">
+          <span className="ofm-cash-kpi-label">Recebido</span>
+          <strong className="ofm-cash-kpi-value">{formatarMoeda(entradas)}</strong>
+          <span className="ofm-cash-kpi-note">Entradas já confirmadas</span>
         </div>
-        <div className="rounded-xl bg-white p-3 shadow">
-          <div className="text-xs text-gray-500">Pago</div>
-          <div className="font-bold text-red-700">{formatarMoeda(saidas)}</div>
+        <div className="ofm-cash-kpi" data-tone="out">
+          <span className="ofm-cash-kpi-label">Pago</span>
+          <strong className="ofm-cash-kpi-value">{formatarMoeda(saidas)}</strong>
+          <span className="ofm-cash-kpi-note">Despesas já pagas</span>
         </div>
-        <div className="rounded-xl bg-gray-800 p-3 shadow">
-          <div className="text-xs text-gray-300">Saldo do mês</div>
-          <div className={`font-bold ${saldo < 0 ? 'text-red-300' : 'text-orange-400'}`}>{formatarMoeda(saldo)}</div>
+        <div className="ofm-cash-kpi" data-tone="balance">
+          <span className="ofm-cash-kpi-label">Saldo do mês</span>
+          <strong className="ofm-cash-kpi-value">{formatarMoeda(saldo)}</strong>
+          <span className="ofm-cash-kpi-note">Resultado do que já entrou menos o que saiu</span>
         </div>
-      </div>
-      <p className="text-xs text-gray-500">O saldo considera somente valores já recebidos e pagamentos já realizados no mês selecionado.</p>
+      </section>
+      <p className="ofm-cash-note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></svg>
+        O saldo considera somente valores já recebidos e pagamentos já realizados no mês selecionado.
+      </p>
 
-      <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow">
-        <div>
-          <h2 className="font-bold text-gray-800">Agenda e previsão do caixa</h2>
-          <p className="mt-1 text-sm text-gray-600">Veja o que está atrasado e o que tem previsão para os próximos 30 dias.</p>
+      <section className="ofm-cash-forecast">
+        <div className="ofm-forecast-heading">
+          <div className="ofm-forecast-title">
+            <span className="ofm-forecast-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V6m0 12h16M7 15l4-4 3 2 5-6" /><path d="M15 7h4v4" /></svg>
+            </span>
+            <div>
+              <div className="ofm-section-overline">PLANEJAMENTO FINANCEIRO</div>
+              <h2>Agenda e previsão do caixa</h2>
+              <p>Acompanhe compromissos atrasados e valores previstos.</p>
+            </div>
+          </div>
+          <span className="ofm-forecast-range">30 DIAS</span>
         </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          <div className="rounded-lg bg-red-50 p-3">
-            <div className="text-xs text-red-800">A receber atrasado</div>
-            <div className="mt-1 font-bold text-red-800">{formatarMoeda(soma(receberAtrasado))}</div>
-            <div className="text-xs text-red-700">{receberAtrasado.length} pendência(s)</div>
+        <div className="ofm-forecast-grid">
+          <div className="ofm-forecast-card" data-tone="danger">
+            <span className="ofm-forecast-card-label">A receber atrasado</span>
+            <strong className="ofm-forecast-card-value">{formatarMoeda(soma(receberAtrasado))}</strong>
+            <span className="ofm-forecast-card-note">{receberAtrasado.length} pendência(s)</span>
           </div>
-          <div className="rounded-lg bg-red-50 p-3">
-            <div className="text-xs text-red-800">A pagar atrasado</div>
-            <div className="mt-1 font-bold text-red-800">{formatarMoeda(soma(pagarAtrasado))}</div>
-            <div className="text-xs text-red-700">{pagarAtrasado.length} pendência(s)</div>
+          <div className="ofm-forecast-card" data-tone="danger">
+            <span className="ofm-forecast-card-label">A pagar atrasado</span>
+            <strong className="ofm-forecast-card-value">{formatarMoeda(soma(pagarAtrasado))}</strong>
+            <span className="ofm-forecast-card-note">{pagarAtrasado.length} pendência(s)</span>
           </div>
-          <div className="rounded-lg bg-green-50 p-3">
-            <div className="text-xs text-green-800">A receber em 30 dias</div>
-            <div className="mt-1 font-bold text-green-800">{formatarMoeda(entradasPrevistas)}</div>
-            <div className="text-xs text-green-700">{receber30Dias.length} previsão(ões)</div>
+          <div className="ofm-forecast-card" data-tone="positive">
+            <span className="ofm-forecast-card-label">A receber em 30 dias</span>
+            <strong className="ofm-forecast-card-value">{formatarMoeda(entradasPrevistas)}</strong>
+            <span className="ofm-forecast-card-note">{receber30Dias.length} previsão(ões)</span>
           </div>
-          <div className="rounded-lg bg-orange-50 p-3">
-            <div className="text-xs text-orange-800">A pagar em 30 dias</div>
-            <div className="mt-1 font-bold text-orange-800">{formatarMoeda(saidasPrevistas)}</div>
-            <div className="text-xs text-orange-700">{pagar30Dias.length} previsão(ões)</div>
+          <div className="ofm-forecast-card" data-tone="warning">
+            <span className="ofm-forecast-card-label">A pagar em 30 dias</span>
+            <strong className="ofm-forecast-card-value">{formatarMoeda(saidasPrevistas)}</strong>
+            <span className="ofm-forecast-card-note">{pagar30Dias.length} previsão(ões)</span>
           </div>
-          <div className="col-span-2 rounded-lg bg-gray-800 p-3 md:col-span-1">
-            <div className="text-xs text-gray-300">Resultado previsto</div>
-            <div className={saldoPrevisto < 0 ? 'mt-1 font-bold text-red-300' : 'mt-1 font-bold text-green-300'}>{formatarMoeda(saldoPrevisto)}</div>
-            <div className="text-xs text-gray-300">Próximos 30 dias</div>
+          <div className="ofm-forecast-card" data-tone="result">
+            <span className="ofm-forecast-card-label">Resultado previsto</span>
+            <strong className="ofm-forecast-card-value">{formatarMoeda(saldoPrevisto)}</strong>
+            <span className="ofm-forecast-card-note">Entradas menos saídas estimadas</span>
           </div>
         </div>
-        <p className="text-xs text-gray-500">A previsão usa a data registrada em cada movimento (não há um campo separado de vencimento). Soma apenas pendências de hoje até os próximos 30 dias; valores já vencidos aparecem separados e não entram no resultado estimado.</p>
+        <p className="ofm-forecast-footnote">A previsão considera a data registrada em cada movimento; não existe um campo separado de vencimento. Pendências anteriores a hoje aparecem como atrasadas e ficam fora do resultado previsto.</p>
       </section>
 
       {carregando ? (
-        <p className="text-gray-600">Carregando movimentos...</p>
+        <div className="ofm-loading-card"><span className="ofm-loading-dot" /> Carregando movimentos do caixa...</div>
       ) : (
         <>
           {receber.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="font-bold text-gray-800">Ainda falta receber · {formatarMoeda(soma(receber))}</h2>
+            <section className="ofm-cash-subsection">
+              <div className="ofm-cash-subheading">
+                <h2>Ainda falta receber</h2>
+                <span>{formatarMoeda(soma(receber))}</span>
+              </div>
               <ul className="space-y-2">{receber.map(linha)}</ul>
             </section>
           )}
           {pagar.length > 0 && (
-            <section className="space-y-2">
-              <h2 className="font-bold text-gray-800">Ainda falta pagar · {formatarMoeda(soma(pagar))}</h2>
+            <section className="ofm-cash-subsection">
+              <div className="ofm-cash-subheading">
+                <h2>Ainda falta pagar</h2>
+                <span>{formatarMoeda(soma(pagar))}</span>
+              </div>
               <ul className="space-y-2">{pagar.map(linha)}</ul>
             </section>
           )}
-          <section className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-bold text-gray-800">Movimentos de {nomeMes(mes)}</h2>
-              <span className="text-sm text-gray-500">{listaFiltrada.length} resultado(s)</span>
+          <section className="ofm-movement-list-section">
+            <div className="ofm-cash-subheading">
+              <div>
+                <div className="ofm-section-overline">HISTÓRICO DO CAIXA</div>
+                <h2>Movimentos de {nomeMes(mes)}</h2>
+              </div>
+              <span>{listaFiltrada.length} resultado(s)</span>
             </div>
-            <div className="grid grid-cols-1 gap-3 rounded-xl bg-white p-3 shadow sm:grid-cols-3">
-              <label className="text-sm text-gray-600 sm:col-span-1">
+            <div className="ofm-movement-filterbar">
+              <label>
                 Buscar pela descrição
-                <input className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" placeholder="Ex.: aluguel, peça, serviço..." value={buscaMovimento} onChange={(e) => setBuscaMovimento(e.target.value)} />
+                <input className="ofm-input" placeholder="Ex.: aluguel, peça, serviço..." value={buscaMovimento} onChange={(e) => setBuscaMovimento(e.target.value)} />
               </label>
-              <label className="text-sm text-gray-600">
+              <label>
                 Tipo de movimento
-                <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={tipoMovimento} onChange={(e) => setTipoMovimento(e.target.value as typeof tipoMovimento)}>
+                <select className="ofm-input" value={tipoMovimento} onChange={(e) => setTipoMovimento(e.target.value as typeof tipoMovimento)}>
                   <option value="todos">Entradas e saídas</option>
                   <option value="entrada">Somente entradas</option>
                   <option value="saida">Somente saídas</option>
                 </select>
               </label>
-              <label className="text-sm text-gray-600">
+              <label>
                 Situação
-                <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={situacaoMovimento} onChange={(e) => setSituacaoMovimento(e.target.value as typeof situacaoMovimento)}>
+                <select className="ofm-input" value={situacaoMovimento} onChange={(e) => setSituacaoMovimento(e.target.value as typeof situacaoMovimento)}>
                   <option value="todos">Pagos e pendentes</option>
                   <option value="pago">Já recebidos / pagos</option>
                   <option value="pendente">Ainda não recebidos / pagos</option>
                 </select>
               </label>
               {filtrosMovimentoAtivos > 0 && (
-                <div className="flex items-center justify-between gap-2 text-xs text-gray-500 sm:col-span-3">
+                <div className="ofm-movement-filter-footer">
                   <span>{filtrosMovimentoAtivos} filtro(s) aplicado(s)</span>
-                  <button type="button" onClick={limparFiltrosMovimento} className="font-semibold text-orange-700">Limpar filtros</button>
+                  <button type="button" onClick={limparFiltrosMovimento}>Limpar filtros</button>
                 </div>
               )}
             </div>
             {lista.length === 0
-              ? <p className="text-gray-600">Nenhum movimento registrado neste mês.</p>
+              ? <p className="ofm-movement-empty">Nenhum movimento registrado neste mês.</p>
               : listaFiltrada.length === 0
-                ? <p className="rounded-lg bg-white p-4 text-sm text-gray-600">Nenhum movimento corresponde aos filtros. Ajuste a busca ou limpe os filtros para ver todos.</p>
+                ? <p className="ofm-movement-empty">Nenhum movimento corresponde aos filtros. Ajuste a busca ou limpe os filtros para ver todos.</p>
                 : <ul className="space-y-2">{listaFiltrada.map(linha)}</ul>}
           </section>
         </>

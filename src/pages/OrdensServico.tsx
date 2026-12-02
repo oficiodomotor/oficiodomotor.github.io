@@ -3,10 +3,12 @@ import CabecalhoPagina from '../components/CabecalhoPagina'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { formatarMoeda, formatarPlaca } from '../lib/formatos'
-import { COR, ROTULO, STATUS, type StatusOS } from '../lib/status'
+import { dataBR } from '../lib/lembretes'
+import { ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
 import { nomeVeiculo } from '../lib/veiculos'
 import { useAuth } from '../hooks/useAuth'
+import './gestao-profissional.css'
 
 type OS = {
   id: string
@@ -18,33 +20,38 @@ type OS = {
   motos: { placa: string; modelo: string | null; tipo_veiculo: 'moto' | 'carro' } | null
 }
 
+type FiltroStatus = 'abertas' | StatusOS | 'todas'
+
 export default function OrdensServico() {
   const { perfil } = useAuth()
   const funcionario = perfil?.papel === 'funcionario'
   const [lista, setLista] = useState<OS[]>([])
-  const [filtro, setFiltro] = useState<'abertas' | StatusOS | 'todas'>('abertas')
+  const [filtro, setFiltro] = useState<FiltroStatus>('abertas')
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
-
-  useEffect(() => {
-    supabase
-      .from('ordens_servico')
-      .select(funcionario ? 'id, numero, status, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)' : 'id, numero, status, valor_total, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)')
-      .order('numero', { ascending: false })
-      .limit(200)
-      .then(({ data, error }) => {
-        if (error) setErro(error.message)
-        else setLista((data ?? []) as unknown as OS[])
-        setCarregando(false)
-      })
-  }, [funcionario])
-
   const [busca, setBusca] = useState('')
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   const [tipoVeiculo, setTipoVeiculo] = useState<'todos' | 'moto' | 'carro'>('todos')
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [ordenacao, setOrdenacao] = useState<'recentes' | 'antigos' | 'maior_valor' | 'menor_valor'>('recentes')
+
+  useEffect(() => {
+    let ativo = true
+    setCarregando(true)
+    supabase
+      .from('ordens_servico')
+      .select(funcionario ? 'id, numero, status, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)' : 'id, numero, status, valor_total, criado_em, clientes!ordens_servico_cliente_id_fkey(nome), motos!ordens_servico_moto_id_fkey(placa, modelo, tipo_veiculo)')
+      .order('numero', { ascending: false })
+      .limit(200)
+      .then(({ data, error }) => {
+        if (!ativo) return
+        if (error) setErro(error.message)
+        else setLista((data ?? []) as unknown as OS[])
+        setCarregando(false)
+      })
+    return () => { ativo = false }
+  }, [funcionario])
 
   const visiveis = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -66,6 +73,8 @@ export default function OrdensServico() {
     })
   }, [lista, filtro, busca, tipoVeiculo, dataInicio, dataFim, ordenacao])
 
+  const abertas = lista.filter((o) => o.status !== 'entregue' && o.status !== 'cancelado').length
+  const contarStatus = (status: StatusOS) => lista.filter((o) => o.status === status).length
   const filtrosAtivos = Number(Boolean(busca.trim())) + Number(tipoVeiculo !== 'todos')
     + Number(Boolean(dataInicio)) + Number(Boolean(dataFim)) + Number(ordenacao !== 'recentes')
     + Number(filtro !== 'abertas')
@@ -79,112 +88,144 @@ export default function OrdensServico() {
     setOrdenacao('recentes')
   }
 
-  const chip = (ativo: boolean) =>
-    `whitespace-nowrap rounded-full px-4 py-2 text-sm ${ativo ? 'bg-orange-500 text-white' : 'bg-white text-gray-700 shadow'}`
+  const chip = (ativo: boolean) => 'ofm-status-chip' + (ativo ? ' is-active' : '')
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 ofm-orders-page">
       <CabecalhoPagina
+        contexto="GESTÃO DE ATENDIMENTOS"
         titulo="Serviços"
         descricao="Acompanhe cada atendimento, veja em que etapa está e encontre rapidamente o histórico da oficina."
         acao={!funcionario ? <Link to="/os/nova" className={botao}>+ Novo serviço</Link> : undefined}
       />
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        <button className={chip(filtro === 'abertas')} onClick={() => setFiltro('abertas')}>Abertas</button>
-        {STATUS.map((s) => (
-          <button key={s} className={chip(filtro === s)} onClick={() => setFiltro(s)}>{ROTULO[s]}</button>
-        ))}
-        <button className={chip(filtro === 'todas')} onClick={() => setFiltro('todas')}>Todas</button>
-      </div>
+      <section className="ofm-status-section" aria-label="Filtrar atendimentos por situação">
+        <div className="ofm-section-overline">VISÃO RÁPIDA</div>
+        <div className="ofm-status-scroll">
+          <button type="button" className={chip(filtro === 'abertas')} onClick={() => setFiltro('abertas')}>
+            <span>Abertas</span><span className="ofm-status-count">{abertas}</span>
+          </button>
+          {STATUS.map((s) => (
+            <button type="button" key={s} className={chip(filtro === s)} onClick={() => setFiltro(s)}>
+              <span>{ROTULO[s]}</span><span className="ofm-status-count">{contarStatus(s)}</span>
+            </button>
+          ))}
+          <button type="button" className={chip(filtro === 'todas')} onClick={() => setFiltro('todas')}>
+            <span>Todas</span><span className="ofm-status-count">{lista.length}</span>
+          </button>
+        </div>
+      </section>
 
-      <div className="space-y-3 rounded-xl bg-white p-3 shadow">
-        <label className="block text-sm font-medium text-gray-700">
-          Busca rápida
-          <input
-            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base"
-            placeholder="Nº do atendimento, cliente, placa ou modelo"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-          />
-        </label>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="ofm-filter-panel">
+        <div className="ofm-search-row">
+          <label className="ofm-search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.2 4.2" /></svg>
+            <span className="sr-only">Buscar atendimento</span>
+            <input
+              className="ofm-input"
+              placeholder="Buscar por atendimento, cliente, placa ou modelo..."
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+            {busca && <button type="button" className="ofm-search-clear" onClick={() => setBusca('')} aria-label="Limpar busca">×</button>}
+          </label>
           <button
             type="button"
             onClick={() => setFiltrosAbertos((aberto) => !aberto)}
             aria-expanded={filtrosAbertos}
             aria-controls="filtros-avancados-os"
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700"
+            className="ofm-filter-toggle"
           >
-            {filtrosAbertos ? 'Ocultar filtros' : 'Filtros avançados'} {filtrosAtivos > 0 ? '· ' + filtrosAtivos + ' ativos' : ''}
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4" /><circle cx="8" cy="6" r="1.7" /><circle cx="15" cy="12" r="1.7" /><circle cx="12" cy="18" r="1.7" /></svg>
+            {filtrosAbertos ? 'Fechar filtros' : 'Filtros avançados'}
+            {filtrosAtivos > 0 && <span className="ofm-filter-count">{filtrosAtivos}</span>}
           </button>
-          {filtrosAtivos > 0 && <button type="button" onClick={limparFiltros} className="px-2 py-2 text-sm font-medium text-orange-700">Limpar filtros</button>}
         </div>
+
         {filtrosAbertos && (
-          <div id="filtros-avancados-os" className="grid grid-cols-1 gap-3 border-t border-gray-100 pt-3 sm:grid-cols-2">
-            <label className="text-sm text-gray-600">
-              Tipo de veículo
-              <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={tipoVeiculo} onChange={(e) => setTipoVeiculo(e.target.value as typeof tipoVeiculo)}>
+          <div id="filtros-avancados-os" className="ofm-advanced-filters">
+            <div className="ofm-filter-field">
+              <label htmlFor="os-tipo-veiculo">Tipo de veículo</label>
+              <select id="os-tipo-veiculo" className="ofm-input" value={tipoVeiculo} onChange={(e) => setTipoVeiculo(e.target.value as typeof tipoVeiculo)}>
                 <option value="todos">Motos e carros</option>
                 <option value="moto">Somente motos</option>
                 <option value="carro">Somente carros</option>
               </select>
-              <span className="mt-1 block text-xs text-gray-500">Ajuda a separar os atendimentos por tipo de veículo.</span>
-            </label>
-            <label className="text-sm text-gray-600">
-              Ordenar resultados
-              <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={ordenacao} onChange={(e) => setOrdenacao(e.target.value as typeof ordenacao)}>
+              <span>Separe os atendimentos por categoria de veículo.</span>
+            </div>
+            <div className="ofm-filter-field">
+              <label htmlFor="os-ordenacao">Ordenar resultados</label>
+              <select id="os-ordenacao" className="ofm-input" value={ordenacao} onChange={(e) => setOrdenacao(e.target.value as typeof ordenacao)}>
                 <option value="recentes">Mais recentes primeiro</option>
                 <option value="antigos">Mais antigos primeiro</option>
                 {!funcionario && <option value="maior_valor">Maior valor primeiro</option>}
                 {!funcionario && <option value="menor_valor">Menor valor primeiro</option>}
               </select>
-            </label>
-            <label className="text-sm text-gray-600">
-              A partir de
-              <input type="date" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={dataInicio} max={dataFim || undefined} onChange={(e) => setDataInicio(e.target.value)} />
-            </label>
-            <label className="text-sm text-gray-600">
-              Até
-              <input type="date" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={dataFim} min={dataInicio || undefined} onChange={(e) => setDataFim(e.target.value)} />
-            </label>
-            <p className="text-xs text-gray-500 sm:col-span-2">Os filtros trabalham juntos. Exemplo: escolha um status, informe um período e digite a placa para encontrar exatamente o atendimento.</p>
+              <span>Escolha como deseja visualizar a lista.</span>
+            </div>
+            <div className="ofm-filter-field">
+              <label htmlFor="os-data-inicio">A partir de</label>
+              <input id="os-data-inicio" type="date" className="ofm-input" value={dataInicio} max={dataFim || undefined} onChange={(e) => setDataInicio(e.target.value)} />
+            </div>
+            <div className="ofm-filter-field">
+              <label htmlFor="os-data-fim">Até</label>
+              <input id="os-data-fim" type="date" className="ofm-input" value={dataFim} min={dataInicio || undefined} onChange={(e) => setDataFim(e.target.value)} />
+            </div>
+            <div className="ofm-filter-footer">
+              <span>Os filtros trabalham juntos para localizar exatamente o atendimento.</span>
+              {filtrosAtivos > 0 && <button type="button" onClick={limparFiltros}>Limpar todos</button>}
+            </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
+      {erro && <p role="alert" className="ofm-inline-error">{erro}</p>}
 
-      {carregando ? (
-        <p className="text-gray-600">Carregando...</p>
-      ) : visiveis.length === 0 ? (
-        <div className="rounded-xl bg-white p-4 text-sm text-gray-600 shadow">
-          {lista.length === 0
-            ? 'Ainda não há atendimentos cadastrados.'
-            : 'Nenhum atendimento corresponde aos filtros escolhidos. Experimente mudar o status, o período ou limpar os filtros.'}
+      <section className="ofm-results-section">
+        <div className="ofm-results-heading">
+          <div>
+            <div className="ofm-section-overline">RESULTADOS</div>
+            <h2>Atendimentos</h2>
+          </div>
+          <span className="ofm-results-total">{carregando ? '...' : visiveis.length} <small>{visiveis.length === 1 ? 'encontrado' : 'encontrados'}</small></span>
         </div>
-      ) : (
-        <>
-        <p className="text-sm text-gray-500">{visiveis.length} {visiveis.length === 1 ? 'atendimento encontrado' : 'atendimentos encontrados'}</p>
-        <ul className="space-y-2">
-          {visiveis.map((o) => (
-            <li key={o.id}>
-              <Link to={`/os/${o.id}`} className="block rounded-xl bg-white p-4 shadow active:bg-gray-50">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-gray-800">Atendimento #{o.numero}</span>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${COR[o.status]}`}>{ROTULO[o.status]}</span>
+
+        {carregando ? (
+          <div className="ofm-loading-card"><span className="ofm-loading-dot" /> Carregando atendimentos...</div>
+        ) : visiveis.length === 0 ? (
+          <div className="ofm-empty-state">
+            <div className="ofm-empty-icon">⌕</div>
+            <strong>{lista.length === 0 ? 'Sua oficina ainda não tem atendimentos.' : 'Nenhum atendimento encontrado.'}</strong>
+            <p>{lista.length === 0 ? 'Quando você abrir uma ordem de serviço, ela aparecerá aqui.' : 'Experimente mudar os filtros ou buscar por outro termo.'}</p>
+            {lista.length > 0 && filtrosAtivos > 0 && <button type="button" onClick={limparFiltros}>Limpar filtros e ver atendimentos</button>}
+          </div>
+        ) : (
+          <div className="ofm-os-list">
+            {visiveis.map((o) => (
+              <Link key={o.id} to={'/os/' + o.id} className="ofm-os-card" data-status={o.status}>
+                <div className="ofm-os-card-top">
+                  <span className="ofm-os-number">OS <strong>#{o.numero}</strong></span>
+                  <span className={'ofm-os-status ofm-os-status--' + o.status}>{ROTULO[o.status]}</span>
                 </div>
-                <div className="text-gray-700">{o.clientes?.nome}</div>
-                <div className="flex justify-between text-sm text-gray-500">
-                  <span>{o.motos ? `${nomeVeiculo(o.motos.tipo_veiculo)} · ${formatarPlaca(o.motos.placa)}${o.motos.modelo ? ' · ' + o.motos.modelo : ''}` : ''}</span>
-                  {!funcionario && <span>{formatarMoeda(Number(o.valor_total ?? 0))}</span>}
+                <div className="ofm-os-client">{o.clientes?.nome || 'Cliente não informado'}</div>
+                <div className="ofm-os-vehicle">
+                  {o.motos ? (
+                    <>
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="17" r="3" /><circle cx="18" cy="17" r="3" /><path d="m6 17 4-8h4l4 8m-8-8-2-3m6 3 2-3" /></svg>
+                      <span>{nomeVeiculo(o.motos.tipo_veiculo)} · {formatarPlaca(o.motos.placa)}{o.motos.modelo ? ' · ' + o.motos.modelo : ''}</span>
+                    </>
+                  ) : <span>Veículo não informado</span>}
+                </div>
+                <div className="ofm-os-card-bottom">
+                  <span className="ofm-os-date">Aberta em {dataBR(o.criado_em.slice(0, 10))}</span>
+                  {!funcionario && <span className="ofm-os-value">{formatarMoeda(Number(o.valor_total ?? 0))}</span>}
+                  <svg className="ofm-os-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
                 </div>
               </Link>
-            </li>
-          ))}
-        </ul>
-        </>
-      )}
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   )
 }
