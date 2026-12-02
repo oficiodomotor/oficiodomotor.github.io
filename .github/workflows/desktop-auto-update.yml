@@ -39,8 +39,8 @@ jobs:
       - name: Generate checksum and update manifest
         shell: pwsh
         run: |
-          $installer = Get-ChildItem release -Filter *.exe | Select-Object -First 1
-          if (-not $installer) { throw "Windows installer was not generated." }
+          $installer = Get-ChildItem release -Filter "*-win.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Universal Windows installer was not generated." }
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLower()
           Set-Content -NoNewline -Encoding ascii -Path ($installer.FullName + ".sha256") -Value ($hash + "  " + $installer.Name)
           $version = "1.1.${{ github.run_number }}"
