@@ -6,7 +6,6 @@ import { formatarMoeda } from '../lib/formatos'
 import { hojeISO } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
-import { nomeVeiculoPlural, nomeVeiculoSingular } from '../lib/veiculos'
 
 type Resumo = {
   porStatus: Partial<Record<StatusOS, number>>
@@ -22,8 +21,6 @@ export default function Painel() {
   const [r, setR] = useState<Resumo | null>(null)
   const [erro, setErro] = useState('')
   const completo = perfil?.oficina.plano === 'completo'
-  const veiculoSingular = nomeVeiculoSingular(perfil?.oficina.tipo_atendimento ?? 'moto')
-  const veiculoPlural = nomeVeiculoPlural(perfil?.oficina.tipo_atendimento ?? 'moto')
   const tipoAtendimento = perfil?.oficina.tipo_atendimento ?? 'moto'
   const podeVerFinanceiro = completo
 
@@ -86,7 +83,7 @@ export default function Painel() {
           <p className="saudacao">Olá, {perfil?.nome}</p>
           <h1>{perfil?.oficina.nome}</h1>
           <p className="mt-2 text-gray-200">
-            {r ? (totalAbertas === 0 ? 'Tudo em dia. Nenhum veículo em serviço agora.' : `${totalAbertas} ${totalAbertas === 1 ? veiculoSingular : veiculoPlural} em serviço na oficina.`) : 'Abrindo sua oficina...'}
+            {r ? (totalAbertas === 0 ? 'Tudo em dia. Nenhum veículo em serviço agora.' : `${totalAbertas} ${totalAbertas === 1 ? 'veículo' : 'veículos'} em serviço na oficina.`) : 'Abrindo sua oficina...'}
           </p>
           <Link to="/os/nova" className={`${botao} mt-5 inline-block`}>+ Novo serviço</Link>
         </div>
