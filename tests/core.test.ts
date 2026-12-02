@@ -13,7 +13,7 @@ import {
 import { linkWhatsApp, msgLembrete, msgOrcamento, msgPronta } from '../src/lib/whatsapp'
 import { ROTULO, STATUS } from '../src/lib/status'
 import { dataBR, somarDias, TIPOS, validarKmPrevisto } from '../src/lib/lembretes'
-import { aplicavelAoVeiculo, rotuloAplicacao } from '../src/lib/veiculos'
+import { aplicavelAoVeiculo, rotuloAplicacao, tipoInicial, tiposPermitidos } from '../src/lib/veiculos'
 
 describe('mensagens de erro do banco', () => {
   it('distingue conflito de código de peça, placa e outros registros', () => {
@@ -129,6 +129,20 @@ describe('orçamento e comunicação por WhatsApp', () => {
       .toContain('programar a troca de óleo da sua Honda CG 160')
     expect(msgLembrete(moto, 'revisão'))
       .toContain('programar a revisão da sua Honda CG 160')
+  })
+})
+
+describe('configuração da oficina por tipo de veículo', () => {
+  it('filtra novos atendimentos conforme o tipo habilitado', () => {
+    expect(tiposPermitidos('moto')).toEqual(['moto'])
+    expect(tiposPermitidos('carro')).toEqual(['carro'])
+    expect(tiposPermitidos('ambos')).toEqual(['moto', 'carro'])
+  })
+
+  it('define uma escolha inicial segura para cada modo da oficina', () => {
+    expect(tipoInicial('moto')).toBe('moto')
+    expect(tipoInicial('carro')).toBe('carro')
+    expect(tipoInicial('ambos')).toBe('')
   })
 })
 
