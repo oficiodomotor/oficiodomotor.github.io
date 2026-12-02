@@ -56,26 +56,26 @@ function saudarCliente(modelo: string, vars: Record<string, string>): string {
   const saudacao = /^(olá|ola|oi|bom dia|boa tarde|boa noite)\b/i
 
   if (!cliente) {
-    // Remove pontuação deixada por um marcador de nome vazio e evita "Olá, !".
+    // Evita deixar pontuação solta quando o cadastro não tem um nome utilizável.
     const inicio = texto.match(saudacao)
     if (inicio) {
-      const restante = texto.slice(inicio[0].length).replace(/^[\\s,!;:—-]*/, '')
-      return `${inicio[0]}!${restante ? ` ${restante}` : ''}`
+      const restante = texto.slice(inicio[0].length).replace(/^[\s,!;:—-]*/, '')
+      return \`\${inicio[0]}!\${restante ? \` \${restante}\` : ''}\`
     }
-    return texto ? `Olá!\\n\\n${texto}` : 'Olá!'
+    return texto ? \`Olá!\n\n\${texto}\` : 'Olá!'
   }
 
   // Mensagens que já usam uma variável de nome preservam exatamente o texto configurado.
   if (temNomeNoModelo) return texto
 
   // Mesmo nos modelos antigos ou personalizados, a saudação sempre identifica a pessoa.
-  const encontrada = texto.match(/^(olá|ola|oi|bom dia|boa tarde|boa noite)(?:\\s*[,!:;—-]\\s*|\\s+)/i)
+  const encontrada = texto.match(/^(olá|ola|oi|bom dia|boa tarde|boa noite)(?:\s*[,!:;—-]\s*|\s+)/i)
   if (encontrada) {
     const restante = texto.slice(encontrada[0].length).trimStart()
-    return `${encontrada[1]}, ${cliente}!${restante ? ` ${restante}` : ''}`
+    return \`\${encontrada[1]}, \${cliente}!\${restante ? \` \${restante}\` : ''}\`
   }
 
-  return `Olá, ${cliente}!\\n\\n${texto}`
+  return \`Olá, \${cliente}!\n\n\${texto}\`
 }
 
 const base = (d: Dados) => ({
