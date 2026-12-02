@@ -158,7 +158,11 @@ export default function OrdensServico() {
       {carregando ? (
         <p className="text-gray-600">Carregando...</p>
       ) : visiveis.length === 0 ? (
-        <p className="text-gray-600">Nenhum serviço por aqui. Toque em "+ Novo serviço".</p>
+        <div className="rounded-xl bg-white p-4 text-sm text-gray-600 shadow">
+          {lista.length === 0
+            ? 'Ainda não há atendimentos cadastrados.'
+            : 'Nenhum atendimento corresponde aos filtros escolhidos. Experimente mudar o status, o período ou limpar os filtros.'}
+        </div>
       ) : (
         <>
         <p className="text-sm text-gray-500">{visiveis.length} {visiveis.length === 1 ? 'atendimento encontrado' : 'atendimentos encontrados'}</p>
