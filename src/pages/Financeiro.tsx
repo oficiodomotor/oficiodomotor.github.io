@@ -225,7 +225,7 @@ export default function Financeiro() {
           <div className={`font-bold ${saldo < 0 ? 'text-red-300' : 'text-orange-400'}`}>{formatarMoeda(saldo)}</div>
         </div>
       </div>
-<p className="text-xs text-gray-500">O saldo considera somente valores já recebidos e pagamentos já realizados no mês selecionado.</p>
+      <p className="text-xs text-gray-500">O saldo considera somente valores já recebidos e pagamentos já realizados no mês selecionado.</p>
 
       <section className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow">
         <div>
@@ -254,12 +254,12 @@ export default function Financeiro() {
             <div className="text-xs text-orange-700">{pagar30Dias.length} previsão(ões)</div>
           </div>
           <div className="col-span-2 rounded-lg bg-gray-800 p-3 md:col-span-1">
-            <div className="text-xs text-gray-300">Saldo previsto</div>
+            <div className="text-xs text-gray-300">Resultado previsto</div>
             <div className={saldoPrevisto < 0 ? 'mt-1 font-bold text-red-300' : 'mt-1 font-bold text-green-300'}>{formatarMoeda(saldoPrevisto)}</div>
             <div className="text-xs text-gray-300">Próximos 30 dias</div>
           </div>
         </div>
-        <p className="text-xs text-gray-500">A previsão soma apenas movimentos pendentes com data entre hoje e os próximos 30 dias. Valores já vencidos aparecem separados acima e não entram nesse saldo estimado.</p>
+        <p className="text-xs text-gray-500">A previsão usa a data registrada em cada movimento (não há um campo separado de vencimento). Soma apenas pendências de hoje até os próximos 30 dias; valores já vencidos aparecem separados e não entram no resultado estimado.</p>
       </section>
 
       {carregando ? (
