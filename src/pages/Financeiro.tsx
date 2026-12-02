@@ -121,9 +121,9 @@ export default function Financeiro() {
   const saldoPrevisto = entradasPrevistas - saidasPrevistas
 
   const listaFiltrada = useMemo(() => {
-    const termo = buscaMovimento.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    const termo = buscaMovimento.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     return lista.filter((m) => {
-      const descricao = m.descricao.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+      const descricao = m.descricao.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       return (!termo || descricao.includes(termo))
         && (tipoMovimento === 'todos' || m.tipo === tipoMovimento)
         && (situacaoMovimento === 'todos' || (situacaoMovimento === 'pago' ? m.pago : !m.pago))
