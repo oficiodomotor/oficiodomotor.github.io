@@ -206,7 +206,7 @@ export default function Financeiro() {
             <input type="checkbox" checked={f.pago} onChange={(e) => setF({ ...f, pago: e.target.checked })} />
             {f.tipo === 'entrada' ? 'Este valor já foi recebido' : 'Este valor já foi pago'}
           </label>
-          <button className={botao + ' w-full'} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar movimento'}</button>
+          <button type="submit" className={botao + ' w-full'} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar movimento'}</button>
         </form>
       )}
 
