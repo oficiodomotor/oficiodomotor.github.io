@@ -100,6 +100,36 @@ describe('orçamento e comunicação por WhatsApp', () => {
     expect(msgPronta(moto, 150, 'Oi {cliente}: total {total}')).toContain('Oi Carlos: total')
     expect(msgLembrete(moto, 'troca de óleo', 'Olá {cliente}, {tipo}')).toBe('Olá Carlos, troca de óleo')
   })
+
+  it('inclui o nome mesmo quando o modelo personalizado não usa a variável {cliente}', () => {
+    expect(msgOrcamento(moto, 'https://exemplo.com/os/1', 'Seu orçamento está pronto: {link}'))
+      .toContain('Olá, Carlos!\\n\\nSeu orçamento está pronto:')
+    expect(msgPronta(moto, 150, 'Bom dia! Seu veículo está pronto.'))
+      .toBe('Bom dia, Carlos! Seu veículo está pronto.')
+    expect(msgLembrete(moto, 'troca de óleo', 'A manutenção está próxima.'))
+      .toBe('Olá, Carlos!\\n\\nA manutenção está próxima.')
+  })
+
+  it('trata identificadores de QA sem reduzir para o termo genérico Cliente', () => {
+    const qa = { ...moto, cliente: 'Cliente teste 2' }
+    expect(msgPronta(qa, 150)).toContain('Olá, Cliente teste 2!')
+  })
+
+  it('permite usar o nome completo e evita uma saudação quebrada quando não há nome', () => {
+    expect(msgPronta(moto, 150, 'Olá, {nomeCompleto}! Total: {total}'))
+      .toContain('Olá, Carlos Luan!')
+    const semNome = { ...moto, cliente: '' }
+    expect(msgOrcamento(semNome, 'https://exemplo.com/os/sem-nome'))
+      .toMatch(/^Olá!/)
+    expect(msgPronta(semNome, 150)).not.toContain('Olá, !')
+  })
+
+  it('cita o serviço específico no lembrete padrão', () => {
+    expect(msgLembrete(moto, 'troca de óleo'))
+      .toContain('programar a troca de óleo da sua Honda CG 160')
+    expect(msgLembrete(moto, 'revisão'))
+      .toContain('programar a revisão da sua Honda CG 160')
+  })
 })
 
 describe('catálogo por tipo de veículo', () => {
