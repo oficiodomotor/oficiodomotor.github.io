@@ -2,10 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react'
 import CabecalhoPagina from '../components/CabecalhoPagina'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { formatarPlaca, mensagemErro, normalizarPlaca, validarAnoFabricacao, validarKmEntrada, validarPlaca } from '../lib/formatos'
+import { formatarPlaca, mensagemErro, normalizarPlaca, validarAnoFabricacao, validarKmEntrada, validarPlaca, variantesBuscaPlaca } from '../lib/formatos'
 import { botao, campo } from './Clientes'
 import { useAuth } from '../hooks/useAuth'
-import { nomeVeiculo, tipoInicial, type TipoVeiculo } from '../lib/veiculos'
+import { nomeVeiculo, tipoInicial, tiposPermitidos, type TipoVeiculo } from '../lib/veiculos'
 
 type VeiculoBusca = {
   id: string
@@ -44,7 +44,8 @@ export default function NovaOS() {
     supabase
       .from('motos')
       .select('id, placa, marca, modelo, km_atual, tipo_veiculo, cliente_id, clientes!motos_cliente_id_fkey(nome)')
-      .ilike('placa', `%${p}%`)
+      .or(variantesBuscaPlaca(p).map((placa) => `placa.ilike.%${placa}%`).join(','))
+      .in('tipo_veiculo', tiposPermitidos(tipoAtendimento))
       .limit(8)
       .then(({ data, error }) => {
         if (!ativo) return
@@ -56,7 +57,7 @@ export default function NovaOS() {
         }
       })
     return () => { ativo = false }
-  }, [placa, veiculo, novo])
+  }, [placa, veiculo, novo, tipoAtendimento])
 
   function escolher(item: VeiculoBusca) {
     setVeiculo(item)

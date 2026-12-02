@@ -19,6 +19,13 @@ export function formatarPlaca(v: string): string {
   return /^[A-Z]{3}\d/.test(p) && p.length === 7 && /^\d$/.test(p[4]) ? `${p.slice(0, 3)}-${p.slice(3)}` : p
 }
 
+/** Retorna as grafias normalizada e formatada para localizar cadastros antigos de placas. */
+export function variantesBuscaPlaca(v: string): string[] {
+  const normalizada = normalizarPlaca(v)
+  const formatada = formatarPlaca(normalizada)
+  return [...new Set([normalizada, formatada])]
+}
+
 export function mensagemErro(e: { code?: string; message: string }): string {
   if (e.code === '23505') {
     const detalhe = e.message.toLowerCase()
