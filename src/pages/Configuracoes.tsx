@@ -249,7 +249,7 @@ export default function Configuracoes() {
       <form onSubmit={salvarMensagens} className={cartao}>
         <h2 className="text-lg font-semibold text-gray-800">Mensagens para seus clientes</h2>
         <p className="text-sm text-gray-600">
-          Use: {'{cliente}'} {'{veiculo}'} {'{tipoVeiculo}'} {'{placa}'} {'{link}'} {'{total}'} {'{tipo}'} (a variável {'{moto}'} antiga continua funcionando).
+          Use {'{cliente}'} para chamar a pessoa pelo primeiro nome ou {'{nomeCompleto}'} para usar o nome inteiro. Também estão disponíveis: {'{veiculo}'} {'{tipoVeiculo}'} {'{placa}'} {'{link}'} {'{total}'} e {'{tipo}'} (a variável antiga {'{moto}'} continua funcionando). Quando o texto não tiver uma variável de nome, o sistema inclui uma saudação personalizada automaticamente.
         </p>
         <label className="block text-sm font-medium text-gray-700">Orçamento (use {'{link}'})</label>
         <textarea className={campo} rows={3} maxLength={1000} value={mOrc} onChange={(e) => setMOrc(e.target.value)} />
