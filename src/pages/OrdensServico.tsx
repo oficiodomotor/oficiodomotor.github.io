@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import CabecalhoPagina from '../components/CabecalhoPagina'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -39,9 +39,46 @@ export default function OrdensServico() {
       })
   }, [funcionario])
 
-  const visiveis = lista.filter((o) =>
-    filtro === 'todas' ? true : filtro === 'abertas' ? o.status !== 'entregue' && o.status !== 'cancelado' : o.status === filtro,
-  )
+  const [busca, setBusca] = useState('')
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const [tipoVeiculo, setTipoVeiculo] = useState<'todos' | 'moto' | 'carro'>('todos')
+  const [dataInicio, setDataInicio] = useState('')
+  const [dataFim, setDataFim] = useState('')
+  const [ordenacao, setOrdenacao] = useState<'recentes' | 'antigos' | 'maior_valor' | 'menor_valor'>('recentes')
+
+  const visiveis = useMemo(() => {
+    const termo = busca.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    return lista.filter((o) => {
+      const statusOk = filtro === 'todas' ? true : filtro === 'abertas' ? o.status !== 'entregue' && o.status !== 'cancelado' : o.status === filtro
+      const data = o.criado_em.slice(0, 10)
+      const texto = [o.clientes?.nome ?? '', o.motos?.placa ?? '', o.motos?.modelo ?? '', String(o.numero), '#' + o.numero]
+        .join(' ').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      return statusOk
+        && (!termo || texto.includes(termo))
+        && (tipoVeiculo === 'todos' || o.motos?.tipo_veiculo === tipoVeiculo)
+        && (!dataInicio || data >= dataInicio)
+        && (!dataFim || data <= dataFim)
+    }).sort((a, b) => {
+      if (ordenacao === 'maior_valor') return Number(b.valor_total ?? 0) - Number(a.valor_total ?? 0)
+      if (ordenacao === 'menor_valor') return Number(a.valor_total ?? 0) - Number(b.valor_total ?? 0)
+      const diferenca = new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime()
+      return ordenacao === 'antigos' ? diferenca : -diferenca
+    })
+  }, [lista, filtro, busca, tipoVeiculo, dataInicio, dataFim, ordenacao])
+
+  const filtrosAtivos = Number(Boolean(busca.trim())) + Number(tipoVeiculo !== 'todos')
+    + Number(Boolean(dataInicio)) + Number(Boolean(dataFim)) + Number(ordenacao !== 'recentes')
+    + Number(filtro !== 'abertas')
+
+  const limparFiltros = () => {
+    setFiltro('abertas')
+    setBusca('')
+    setTipoVeiculo('todos')
+    setDataInicio('')
+    setDataFim('')
+    setOrdenacao('recentes')
+  }
+
   const chip = (ativo: boolean) =>
     `whitespace-nowrap rounded-full px-4 py-2 text-sm ${ativo ? 'bg-orange-500 text-white' : 'bg-white text-gray-700 shadow'}`
 
@@ -61,6 +98,61 @@ export default function OrdensServico() {
         <button className={chip(filtro === 'todas')} onClick={() => setFiltro('todas')}>Todas</button>
       </div>
 
+      <div className="space-y-3 rounded-xl bg-white p-3 shadow">
+        <label className="block text-sm font-medium text-gray-700">
+          Busca rápida
+          <input
+            className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base"
+            placeholder="Nº do atendimento, cliente, placa ou modelo"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setFiltrosAbertos((aberto) => !aberto)}
+            aria-expanded={filtrosAbertos}
+            aria-controls="filtros-avancados-os"
+            className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700"
+          >
+            {filtrosAbertos ? 'Ocultar filtros' : 'Filtros avançados'} {filtrosAtivos > 0 ? '· ' + filtrosAtivos + ' ativos' : ''}
+          </button>
+          {filtrosAtivos > 0 && <button type="button" onClick={limparFiltros} className="px-2 py-2 text-sm font-medium text-orange-700">Limpar filtros</button>}
+        </div>
+        {filtrosAbertos && (
+          <div id="filtros-avancados-os" className="grid grid-cols-1 gap-3 border-t border-gray-100 pt-3 sm:grid-cols-2">
+            <label className="text-sm text-gray-600">
+              Tipo de veículo
+              <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={tipoVeiculo} onChange={(e) => setTipoVeiculo(e.target.value as typeof tipoVeiculo)}>
+                <option value="todos">Motos e carros</option>
+                <option value="moto">Somente motos</option>
+                <option value="carro">Somente carros</option>
+              </select>
+              <span className="mt-1 block text-xs text-gray-500">Ajuda a separar os atendimentos por tipo de veículo.</span>
+            </label>
+            <label className="text-sm text-gray-600">
+              Ordenar resultados
+              <select className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={ordenacao} onChange={(e) => setOrdenacao(e.target.value as typeof ordenacao)}>
+                <option value="recentes">Mais recentes primeiro</option>
+                <option value="antigos">Mais antigos primeiro</option>
+                {!funcionario && <option value="maior_valor">Maior valor primeiro</option>}
+                {!funcionario && <option value="menor_valor">Menor valor primeiro</option>}
+              </select>
+            </label>
+            <label className="text-sm text-gray-600">
+              A partir de
+              <input type="date" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={dataInicio} max={dataFim || undefined} onChange={(e) => setDataInicio(e.target.value)} />
+            </label>
+            <label className="text-sm text-gray-600">
+              Até
+              <input type="date" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5" value={dataFim} min={dataInicio || undefined} onChange={(e) => setDataFim(e.target.value)} />
+            </label>
+            <p className="text-xs text-gray-500 sm:col-span-2">Os filtros trabalham juntos. Exemplo: escolha um status, informe um período e digite a placa para encontrar exatamente o atendimento.</p>
+          </div>
+        )}
+      </div>
+
       {erro && <p className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
 
       {carregando ? (
@@ -68,6 +160,8 @@ export default function OrdensServico() {
       ) : visiveis.length === 0 ? (
         <p className="text-gray-600">Nenhum serviço por aqui. Toque em "+ Novo serviço".</p>
       ) : (
+        <>
+        <p className="text-sm text-gray-500">{visiveis.length} {visiveis.length === 1 ? 'atendimento encontrado' : 'atendimentos encontrados'}</p>
         <ul className="space-y-2">
           {visiveis.map((o) => (
             <li key={o.id}>
@@ -85,6 +179,7 @@ export default function OrdensServico() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   )
