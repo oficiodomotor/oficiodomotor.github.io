@@ -1,1 +1,0 @@
-Arquivo temporario para validar a publicacao automatica GitHub -> VPS.
