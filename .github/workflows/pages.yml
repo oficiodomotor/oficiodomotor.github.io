@@ -21,6 +21,11 @@ on:
       - '.github/workflows/pages.yml'
       - 'electron/**'
   workflow_dispatch:
+    inputs:
+      supabase_url:
+        description: 'URL HTTPS da API Supabase (para failover; ex.: https://18-188-219-8.sslip.io)'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -41,6 +46,16 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Configurar endpoint de contingência (opcional)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.supabase_url != '' }}
+        env:
+          SUPABASE_URL_INPUT: ${{ inputs.supabase_url }}
+        run: |
+          if [[ ! "$SUPABASE_URL_INPUT" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
+            echo "URL inválida: use somente https:// e um hostname."
+            exit 1
+          fi
+          echo "VITE_SUPABASE_URL=$SUPABASE_URL_INPUT" >> "$GITHUB_ENV"
       - run: npm ci
       - name: Testes automatizados
         run: npm test
