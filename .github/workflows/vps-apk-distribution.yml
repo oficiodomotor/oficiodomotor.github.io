@@ -30,6 +30,12 @@ jobs:
             -o dist/OficioDoMotor.apk
           test -s dist/OficioDoMotor.apk
 
+      - name: Set up Android SDK tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: sdkmanager "build-tools;36.0.0" "platform-tools"
+
       - name: Verify APK package, version and signing certificate
         id: verify
         run: |
