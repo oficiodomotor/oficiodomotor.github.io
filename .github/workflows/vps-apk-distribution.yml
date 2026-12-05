@@ -1,0 +1,134 @@
+name: Build and distribute Android APK to VPS
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.ts'
+      - 'capacitor.config.ts'
+      - '.env.production'
+      - 'android/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-android-apk-release
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release-key.p12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate signing secrets and decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing ANDROID_KEYSTORE_BASE64 secret" && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Missing ANDROID_KEYSTORE_PASSWORD secret" && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Missing ANDROID_KEY_ALIAS secret" && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Missing ANDROID_KEY_PASSWORD secret" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          test -s "$ANDROID_KEYSTORE_PATH"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Calculate next Android version
+        run: |
+          CURRENT_CODE=$(python3 - <<'PY'
+          import json, urllib.request
+          url = "https://18-188-235-93.sslip.io/releases/latest.json"
+          try:
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  data = json.load(response)
+              code = int(data["versionCode"])
+              print(max(code, 1157))
+          except Exception:
+              print(1157)
+          PY
+          )
+          VERSION_CODE=$((CURRENT_CODE + 1))
+          VERSION_NAME="1.2.$((VERSION_CODE - 1000))"
+          sed -i "s/versionCode [0-9]*/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"${VERSION_NAME}\"/" android/app/build.gradle
+          echo "Building versionCode=${VERSION_CODE}, versionName=${VERSION_NAME}"
+
+      - name: Build web app and sync Capacitor
+        run: |
+          npm run build
+          rm -f dist/downloads/OficioDoMotor.apk
+          npx cap sync android
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK package and signature
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+          "${ANDROID_HOME}/build-tools/36.0.0/aapt" dump badging "$APK" | head -1 | grep -F "name='br.com.oficiodomotor.gestao'"
+          CERT=$("${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          test "$CERT" = "c723f5fb5cdb83d74a88fcccebc897ad735ce6e33b6f7548cd4c3ff039ef2c5d"
+
+      - name: Publish APK to primary VPS and create release manifest
+        env:
+          VPS2_SSH_PRIVATE_KEY: ${{ secrets.VPS2_SSH_PRIVATE_KEY }}
+        run: |
+          test -n "$VPS2_SSH_PRIVATE_KEY" || (echo "::error::Add VPS2_SSH_PRIVATE_KEY to repository Actions secrets" && exit 1)
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 18.188.235.93 >> ~/.ssh/known_hosts 2>/dev/null
+          scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes android/app/build/outputs/apk/release/app-release.apk ubuntu@18.188.235.93:/tmp/OficioDoMotor-release.apk
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes ubuntu@18.188.235.93 'sudo install -o root -g root -m 0644 /tmp/OficioDoMotor-release.apk /var/www/oficiodomotor/downloads/OficioDoMotor.apk && sudo rm -f /tmp/OficioDoMotor-release.apk && sudo /usr/local/sbin/publish-oficiodomotor-apk'
+
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f android/app/release-key.p12 ~/.ssh/id_ed25519
