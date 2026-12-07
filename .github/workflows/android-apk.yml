@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - '.github/workflows/android-apk.yml'
+      - '.github/workflows/vps-apk-distribution.yml'
       - 'src/**'
       - 'public/**'
       - 'package.json'
