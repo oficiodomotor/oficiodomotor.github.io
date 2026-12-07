@@ -1,6 +1,8 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const SUPABASE_HOST = 'fake-project.supabase.co'
+const APPWRITE_PROJECT_ID = 'e2e-test-project'
+const APPWRITE_FUNCTION_ID = 'oficiomotor-api'
 type Papel = 'dono' | 'funcionario'
 type TipoAtendimentoTeste = 'moto' | 'carro' | 'ambos'
 
@@ -56,6 +58,134 @@ async function bloquearRedeExterna(context: BrowserContext, papel?: Papel, tipoA
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url())
     const metodo = route.request().method()
+
+    // Appwrite is kept on the local Vite origin for E2E. No production
+    // Appwrite or Supabase endpoint is contacted by browser tests.
+    if (url.hostname === '127.0.0.1' && url.pathname.startsWith('/v1/')) {
+      const cookieHeader = route.request().headers().cookie ?? ''
+      const sessionCookie = 'a_session_' + APPWRITE_PROJECT_ID + '=session-'
+      const sessionValida = Boolean(papel) && cookieHeader.includes(sessionCookie + papel)
+      const user = {
+        $id: idUsuario,
+        $createdAt: '2026-01-01T00:00:00.000Z',
+        $updatedAt: '2026-01-01T00:00:00.000Z',
+        name: papel === 'funcionario' ? 'Funcionário E2E' : 'Responsável E2E',
+        email: papel === 'funcionario' ? 'funcionario@example.invalid' : 'dono@example.invalid',
+        emailVerification: true,
+        prefs: {},
+        status: true,
+        labels: [],
+      }
+
+      if (url.pathname === '/v1/account') {
+        if (!sessionValida) {
+          await route.fulfill({
+            status: 401,
+            headers: cors,
+            body: JSON.stringify({ message: 'Sessão ausente.', code: 401, type: 'general_unauthorized' }),
+          })
+        } else {
+          await route.fulfill({ status: 200, headers: cors, body: JSON.stringify(user) })
+        }
+        return
+      }
+
+      if (url.pathname === '/v1/account/sessions/current') {
+        if (!sessionValida) {
+          await route.fulfill({
+            status: 401,
+            headers: cors,
+            body: JSON.stringify({ message: 'Sessão ausente.', code: 401, type: 'general_unauthorized' }),
+          })
+        } else {
+          await route.fulfill({
+            status: 200,
+            headers: cors,
+            body: JSON.stringify({
+              $id: 'current',
+              userId: idUsuario,
+              provider: 'email',
+              expire: '2027-01-01T00:00:00.000Z',
+            }),
+          })
+        }
+        return
+      }
+
+      if (url.pathname === '/v1/functions/' + APPWRITE_FUNCTION_ID + '/executions' && metodo === 'POST') {
+        let requestData: { path?: string; xpath?: string; method?: string } = {}
+        try { requestData = route.request().postDataJSON() as typeof requestData } catch { /* invalid test request */ }
+        const requestPath = requestData.path ?? requestData.xpath ?? '/'
+        let responseStatusCode = 200
+        let responsePayload: unknown = { data: [] }
+
+        if (requestPath === '/session') {
+          if (!sessionValida || !papel) {
+            responseStatusCode = 401
+            responsePayload = { ok: false, error: 'unauthorized', message: 'Sessão ausente.' }
+          } else {
+            const perfil = perfilDeTeste(papel, tipoAtendimento)
+            responsePayload = {
+              authenticated: true,
+              needsOnboarding: false,
+              profile: {
+                user: {
+                  id: idUsuario,
+                  nome: perfil.nome,
+                  papel: papel === 'funcionario' ? 'mecanico' : 'dono',
+                  usuario_login: perfil.usuario_login,
+                  precisa_trocar_senha: false,
+                },
+                oficina: { ...perfil.oficinas, team_id: 'team-e2e' },
+              },
+            }
+          }
+        } else if (requestPath === '/admin/access') {
+          responsePayload = { ok: true, isAdmin: false }
+        } else if (requestPath === '/admin/offices') {
+          responseStatusCode = 403
+          responsePayload = { ok: false, error: 'forbidden', message: 'Acesso restrito.' }
+        } else if (requestPath === '/workshop/settings') {
+          responsePayload = {
+            data: {
+              oficina: papel ? perfilDeTeste(papel, tipoAtendimento).oficinas : null,
+              codigo_convite: 'E2E12345',
+            },
+          }
+        } else if (requestPath === '/workshop/logo') {
+          responsePayload = { logo_url: null }
+        } else if (requestPath === '/clients') {
+          responsePayload = { data: [] }
+        }
+
+        const execution = {
+          $id: 'execution-e2e',
+          $createdAt: '2026-01-01T00:00:00.000Z',
+          $updatedAt: '2026-01-01T00:00:00.000Z',
+          functionId: APPWRITE_FUNCTION_ID,
+          deploymentId: 'deployment-e2e',
+          trigger: 'http',
+          status: 'completed',
+          requestMethod: requestData.method ?? 'GET',
+          requestPath,
+          responseStatusCode,
+          responseBody: JSON.stringify(responsePayload),
+          responseHeaders: [],
+          logs: '',
+          errors: '',
+          duration: 0,
+        }
+        await route.fulfill({ status: 201, headers: cors, body: JSON.stringify(execution) })
+        return
+      }
+
+      await route.fulfill({
+        status: 404,
+        headers: cors,
+        body: JSON.stringify({ message: 'Rota E2E não simulada.', code: 404, type: 'not_found' }),
+      })
+      return
+    }
 
     if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') {
       await route.continue()
@@ -142,40 +272,14 @@ async function bloquearRedeExterna(context: BrowserContext, papel?: Papel, tipoA
 }
 
 async function iniciarSessao(page: Page, papel: Papel) {
-  const idUsuario = papel === 'funcionario' ? 'usuario-funcionario-e2e' : 'usuario-dono-e2e'
-
-  await page.addInitScript(({ id }) => {
-    const agora = Math.floor(Date.now() / 1000)
-    const payload = btoa(JSON.stringify({
-      sub: id,
-      role: 'authenticated',
-      aud: 'authenticated',
-      exp: agora + 3600,
-    }))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/g, '')
-    const usuario = {
-      id,
-      aud: 'authenticated',
-      role: 'authenticated',
-      email: id + '@example.invalid',
-      email_confirmed_at: '2026-01-01T00:00:00.000Z',
-      app_metadata: { provider: 'email', providers: ['email'] },
-      user_metadata: {},
-      created_at: '2026-01-01T00:00:00.000Z',
-      updated_at: '2026-01-01T00:00:00.000Z',
-      is_anonymous: false,
-    }
-    localStorage.setItem('sb-fake-project-auth-token', JSON.stringify({
-      access_token: 'e30.' + payload + '.assinatura-de-teste',
-      token_type: 'bearer',
-      expires_in: 3600,
-      expires_at: agora + 3600,
-      refresh_token: 'refresh-token-de-teste',
-      user: usuario,
-    }))
-  }, { id: idUsuario })
+  await page.context().addCookies([{
+    name: 'a_session_' + APPWRITE_PROJECT_ID,
+    value: 'session-' + papel,
+    url: 'http://127.0.0.1:4173',
+    httpOnly: true,
+    secure: false,
+    sameSite: 'Lax',
+  }])
 }
 
 test('visitante sem sessão é encaminhado à tela de login', async ({ context, page }) => {

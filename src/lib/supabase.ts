@@ -657,7 +657,7 @@ const authCompat: any = {
       const userId = params.get('userId')
       const secret = params.get('secret')
       if (userId && secret && params.get('verification') === '1') {
-        await account.updateVerification({ userId, secret })
+        await account.updateEmailVerification({ userId, secret })
         params.delete('userId')
         params.delete('secret')
         params.delete('verification')
