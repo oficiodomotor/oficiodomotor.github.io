@@ -8,6 +8,7 @@ on:
       - completed
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   distribute:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,6 +30,7 @@ jobs:
             https://oficiodomotor.github.io/downloads/OficioDoMotor.apk \
             -o dist/OficioDoMotor.apk
           test -s dist/OficioDoMotor.apk
+          echo "APK_DOWNLOAD_OK=true"
 
       - name: Set up Android SDK tools
         run: |
@@ -58,8 +60,9 @@ jobs:
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "sha256=$(sha256sum dist/OficioDoMotor.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "APK_PACKAGE_SIGNATURE_VERSION_OK=true"
 
-      - name: Publish verified APK and release manifest to primary VPS
+      - name: Configure temporary VPS SSH access
         env:
           VPS2_SSH_PRIVATE_KEY: ${{ secrets.VPS2_SSH_PRIVATE_KEY }}
         run: |
@@ -68,9 +71,34 @@ jobs:
           chmod 700 ~/.ssh
           printf '%s\n' "$VPS2_SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          ssh-keyscan -H 18.188.235.93 >> ~/.ssh/known_hosts 2>/dev/null
-          scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes dist/OficioDoMotor.apk ubuntu@18.188.235.93:/tmp/OficioDoMotor-release.apk
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes ubuntu@18.188.235.93 'sudo install -o root -g root -m 0644 /tmp/OficioDoMotor-release.apk /var/www/oficiodomotor/downloads/OficioDoMotor.apk && sudo rm -f /tmp/OficioDoMotor-release.apk && sudo /usr/local/sbin/publish-oficiodomotor-apk'
+          ssh-keyscan -T 15 -H 18.188.235.93 >> ~/.ssh/known_hosts 2>/dev/null
+          test -s ~/.ssh/known_hosts
+          echo "VPS_SSH_HOST_KEY_READY=true"
+
+      - name: Validate VPS SSH, sudo and destination
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 ubuntu@18.188.235.93 \
+            'set -eu; test "$(id -un)" = "ubuntu"; test -d /var/www/oficiodomotor/downloads; test -x /usr/local/sbin/publish-oficiodomotor-apk; sudo -n true; echo VPS_SSH_AND_SUDO_OK=true'
+
+      - name: Copy verified APK to VPS staging
+        run: |
+          scp -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+            dist/OficioDoMotor.apk ubuntu@18.188.235.93:/tmp/OficioDoMotor-release.apk
+          echo "VPS_APK_UPLOAD_OK=true"
+
+      - name: Install and publish APK on VPS
+        env:
+          APK_SHA256: ${{ steps.verify.outputs.sha256 }}
+          APK_VERSION_CODE: ${{ steps.verify.outputs.version_code }}
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 ubuntu@18.188.235.93 \
+            'set -eu; sudo install -o root -g root -m 0644 /tmp/OficioDoMotor-release.apk /var/www/oficiodomotor/downloads/OficioDoMotor.apk; sudo rm -f /tmp/OficioDoMotor-release.apk; sudo /usr/local/sbin/publish-oficiodomotor-apk; test -s /var/www/oficiodomotor/downloads/OficioDoMotor.apk'
+          REMOTE_SHA=$(ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes ubuntu@18.188.235.93 \
+            "sha256sum /var/www/oficiodomotor/downloads/OficioDoMotor.apk | awk '{print \\$1}'")
+          test "$REMOTE_SHA" = "$APK_SHA256"
+          echo "VPS_APK_PUBLISHED=true"
+          echo "VPS_APK_VERSION_CODE=$APK_VERSION_CODE"
+          echo "VPS_APK_SHA256_MATCH=true"
 
       - name: Remove temporary SSH key
         if: always()
