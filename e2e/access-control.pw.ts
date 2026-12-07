@@ -354,6 +354,6 @@ test('link de recuperação Appwrite abre diretamente o formulário de nova senh
 
   await expect(page.getByRole('heading', { name: 'Criar nova senha' })).toBeVisible()
   await expect(page.getByPlaceholder('Nova senha (mín. 8 caracteres)')).toBeVisible()
-  await expect(page.getByPlaceholder('Confirme sua nova senha')).toBeVisible()
+  await expect(page.getByPlaceholder('Confirme a nova senha')).toBeVisible()
   expect(bloqueadas).toEqual([])
 })
