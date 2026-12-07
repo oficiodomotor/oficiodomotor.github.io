@@ -44,7 +44,9 @@ export async function invokeApi<T>(
 
   let execution: ExecutionResult
   try {
-    const jwt = await account.createJWT()
+    // The Appwrite Functions service injects x-appwrite-user-jwt from the
+    // authenticated session attached to this SDK client. It is a reserved
+    // runtime header and must not be supplied through createExecution().
     execution = await functions.createExecution({
       functionId,
       body: body === undefined ? '{}' : JSON.stringify(body),
@@ -58,7 +60,6 @@ export async function invokeApi<T>(
       }[method],
       headers: {
         'content-type': 'application/json',
-        'x-appwrite-user-jwt': jwt.jwt,
       },
     }) as ExecutionResult
   } catch (cause) {
