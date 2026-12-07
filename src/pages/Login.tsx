@@ -13,7 +13,7 @@ const urlRecuperacaoSenha = () => {
 }
 
 export default function Login({ redefinir = false }: { redefinir?: boolean } = {}) {
-  const [modo, setModo] = useState<'entrar' | 'recuperar' | 'redefinir'>(() => redefinir || window.location.hash.includes('type=recovery') ? 'redefinir' : 'entrar')
+  const [modo, setModo] = useState<'entrar' | 'recuperar' | 'redefinir'>(() => redefinir || new URLSearchParams(window.location.search).get('recovery') === '1' || window.location.hash.includes('type=recovery') ? 'redefinir' : 'entrar')
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [senhaNova, setSenhaNova] = useState('')

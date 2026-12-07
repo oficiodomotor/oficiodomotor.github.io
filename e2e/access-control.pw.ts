@@ -346,3 +346,14 @@ test('oficina que atende motos e carros recebe as duas imagens', async ({ contex
   await expect(page.locator('.oi-fotos img[src="/img/mecanico-carro-real.jpg"]')).toHaveCount(1)
   expect(bloqueadas).toEqual([])
 })
+
+test('link de recuperação Appwrite abre diretamente o formulário de nova senha', async ({ context, page }) => {
+  const bloqueadas = await bloquearRedeExterna(context)
+
+  await page.goto('/?recovery=1&userId=usuario-e2e&secret=segredo-e2e')
+
+  await expect(page.getByRole('heading', { name: 'Criar nova senha' })).toBeVisible()
+  await expect(page.getByPlaceholder('Nova senha (mín. 8 caracteres)')).toBeVisible()
+  await expect(page.getByPlaceholder('Confirme a nova senha')).toBeVisible()
+  expect(bloqueadas).toEqual([])
+})
