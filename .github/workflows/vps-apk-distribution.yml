@@ -94,7 +94,7 @@ jobs:
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 ubuntu@18.188.235.93 \
             'set -eu; sudo install -o root -g root -m 0644 /tmp/OficioDoMotor-release.apk /var/www/oficiodomotor/downloads/OficioDoMotor.apk; sudo rm -f /tmp/OficioDoMotor-release.apk; sudo /usr/local/sbin/publish-oficiodomotor-apk; test -s /var/www/oficiodomotor/downloads/OficioDoMotor.apk'
           REMOTE_SHA=$(ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o BatchMode=yes ubuntu@18.188.235.93 \
-            "sha256sum /var/www/oficiodomotor/downloads/OficioDoMotor.apk | awk '{print \\$1}'")
+            "sha256sum /var/www/oficiodomotor/downloads/OficioDoMotor.apk | awk '{print \$1}'")
           test "$REMOTE_SHA" = "$APK_SHA256"
           echo "VPS_APK_PUBLISHED=true"
           echo "VPS_APK_VERSION_CODE=$APK_VERSION_CODE"
