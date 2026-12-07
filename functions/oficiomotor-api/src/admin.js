@@ -1,0 +1,758 @@
+import { ID, Query } from "node-appwrite";
+import { ensureBillingPlans } from "./billing.js";
+import {
+  canonicalEmail,
+  normalizePhone,
+  sha256,
+  isValidBrazilPhone,
+} from "./domain.js";
+
+const DATABASE_ID = "6b15f77b001bcdeef805";
+const TABLES = Object.freeze({
+  oficinas: "6b15f7d10010177bc5f2",
+  usuarios: "6b15fa920020e0a77f84",
+  testes_usados: "6b15ff720020cfff2008",
+  auditoria: "om_admin_auditoria",
+  alertas: "om_alertas_seguranca",
+  pagamentos: "om_pagamentos",
+  planos: "om_planos_cobranca",
+  solicitacoes: "om_solicitacoes",
+  funcionalidades: "om_funcionalidades",
+});
+
+function fail(status, code, message) {
+  throw Object.assign(new Error(message), { status, code });
+}
+
+function readBody(req) {
+  if (req.bodyJson && typeof req.bodyJson === "object" && !Array.isArray(req.bodyJson)) return req.bodyJson;
+  if (!req.bodyText) return {};
+  try {
+    const value = JSON.parse(req.bodyText);
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+    return value;
+  } catch {
+    fail(400, "invalid_json", "JSON inválido.");
+  }
+}
+
+function required(value, label, min, max) {
+  const text = String(value ?? "").trim();
+  if (text.length < min || text.length > max) {
+    fail(422, "validation_error", label + " deve ter entre " + min + " e " + max + " caracteres.");
+  }
+  return text;
+}
+
+async function listAll(tables, tableId, queries = []) {
+  const rows = [];
+  for (let offset = 0; offset < 5000; offset += 100) {
+    const page = await tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId,
+      queries: [...queries, Query.limit(100), Query.offset(offset)],
+      total: false,
+    });
+    rows.push(...page.rows);
+    if (page.rows.length < 100) break;
+  }
+  return rows;
+}
+
+async function getRow(tables, tableId, rowId) {
+  try {
+    return await tables.getRow({ databaseId: DATABASE_ID, tableId, rowId });
+  } catch (error) {
+    if (Number(error?.code) === 404 || error?.type === "row_not_found") return null;
+    throw error;
+  }
+}
+
+async function findAuthUser(users, email) {
+  const normalized = String(email ?? "").trim().toLowerCase();
+  if (!normalized || !normalized.includes("@")) return null;
+  const list = await users.list({ search: normalized, total: false });
+  return (list.users || []).find((user) =>
+    String(user.email ?? "").trim().toLowerCase() === normalized
+  ) ?? null;
+}
+
+async function isAdminMember(adminTeams, userId, env) {
+  const teamId = String(env.APPWRITE_ADMIN_TEAM_ID ?? "").trim();
+  if (!teamId) return false;
+  const result = await adminTeams.listMemberships({
+    teamId,
+    queries: [Query.equal("userId", userId), Query.limit(2)],
+    total: false,
+  });
+  const membership = (result.memberships || []).find((item) =>
+    item.userId === userId && item.teamId === teamId && item.confirm === true
+  );
+  return Boolean(
+    membership &&
+    Array.isArray(membership.roles) &&
+    membership.roles.some((role) => role === "admin" || role === "owner"),
+  );
+}
+
+async function requireAdmin(adminTeams, account, env) {
+  const allowed = await isAdminMember(adminTeams, account.$id, env);
+  if (!allowed) fail(403, "admin_required", "Acesso administrativo não autorizado.");
+}
+
+async function audit(tables, adminId, email, officeId, action, reason, details) {
+  await tables.createRow({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.auditoria,
+    rowId: ID.unique(),
+    data: {
+      admin_id: adminId,
+      email: String(email ?? "").trim().toLowerCase(),
+      oficina_id: officeId ?? null,
+      acao: action,
+      motivo: reason,
+      detalhes: JSON.stringify(details ?? {}),
+      criado_em: new Date().toISOString(),
+    },
+  });
+}
+
+async function getOfficeOwnerProfile(tables, office) {
+  if (!office.owner_user_id) return null;
+  return getRow(tables, TABLES.usuarios, office.owner_user_id);
+}
+
+async function listOffices(tables, users) {
+  const [offices, profiles] = await Promise.all([
+    listAll(tables, TABLES.oficinas, [Query.orderDesc("criado_em")]),
+    listAll(tables, TABLES.usuarios),
+  ]);
+  const owners = new Map(
+    profiles.filter((profile) => profile.papel === "dono")
+      .map((profile) => [profile.$id, profile]),
+  );
+  const result = [];
+  for (const office of offices) {
+    const ownerId = office.owner_user_id ?? "";
+    const profile = owners.get(ownerId);
+    let email = null;
+    if (ownerId) {
+      try {
+        const user = await users.get({ userId: ownerId });
+        email = user.email ?? null;
+      } catch {
+        email = null;
+      }
+    }
+    result.push({
+      id: office.$id,
+      nome: office.nome,
+      telefone: office.telefone ?? null,
+      email,
+      plano: office.plano ?? null,
+      status_assinatura: office.status_assinatura,
+      teste_ate: office.teste_ate ?? null,
+      vencimento_assinatura: office.vencimento_assinatura ?? null,
+      dia_ciclo: office.dia_ciclo ?? null,
+      cancelamento_agendado: office.cancelamento_agendado === true,
+      criado_em: office.criado_em,
+      responsavel_id: profile?.$id ?? null,
+    });
+  }
+  return result;
+}
+
+async function listAlerts(tables) {
+  const rows = await listAll(tables, TABLES.alertas, [Query.orderDesc("criado_em")]);
+  const since = Date.now() - 24 * 60 * 60 * 1000;
+  const emailCounts = new Map();
+  const phoneCounts = new Map();
+  for (const row of rows) {
+    if (Date.parse(row.criado_em || "") < since) continue;
+    emailCounts.set(row.email, (emailCounts.get(row.email) || 0) + 1);
+    phoneCounts.set(row.telefone, (phoneCounts.get(row.telefone) || 0) + 1);
+  }
+  return rows.map((row) => ({
+    id: row.$id,
+    email: row.email,
+    telefone: row.telefone,
+    motivo: row.motivo,
+    criado_em: row.criado_em,
+    revisado_em: row.revisado_em ?? null,
+    tentativas_email_24h: emailCounts.get(row.email) || 0,
+    tentativas_telefone_24h: phoneCounts.get(row.telefone) || 0,
+  }));
+}
+
+async function diagnose(tables, users, email) {
+  const user = await findAuthUser(users, email);
+  const profile = user ? await getRow(tables, TABLES.usuarios, user.$id) : null;
+  const office = profile ? await getRow(tables, TABLES.oficinas, profile.oficina_id) : null;
+  const phone = normalizePhone(user?.prefs?.telefone ?? office?.telefone ?? "");
+  const canonical = canonicalEmail(email);
+  const [usedEmail, usedPhone, offices, profiles, alerts, auditRows] = await Promise.all([
+    tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.testes_usados,
+      queries: [Query.equal("identificador_hash", sha256("email:" + canonical)), Query.limit(1)],
+      total: false,
+    }),
+    phone
+      ? tables.listRows({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.testes_usados,
+          queries: [Query.equal("identificador_hash", sha256("tel:" + phone)), Query.limit(1)],
+          total: false,
+        })
+      : Promise.resolve({ rows: [] }),
+    listAll(tables, TABLES.oficinas),
+    listAll(tables, TABLES.usuarios),
+    listAll(tables, TABLES.alertas, [Query.equal("email", String(email).trim().toLowerCase())]),
+    listAll(tables, TABLES.auditoria, [Query.equal("email", String(email).trim().toLowerCase())]),
+  ]);
+  const ownerIds = new Set(profiles.filter((item) => item.papel === "dono").map((item) => item.oficina_id));
+  const orphanOffices = offices
+    .filter((item) => !ownerIds.has(item.$id))
+    .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)))
+    .map((item) => ({
+      id: item.$id,
+      nome: item.nome,
+      telefone: item.telefone ?? null,
+      plano: item.plano,
+      status_assinatura: item.status_assinatura,
+      criado_em: item.criado_em,
+      telefone_compativel: Boolean(phone) && normalizePhone(item.telefone) === phone,
+    }));
+  return {
+    email: String(email).trim().toLowerCase(),
+    auth_existe: Boolean(user),
+    auth_user_id: user?.$id ?? null,
+    email_confirmado: user?.emailVerification === true,
+    auth_criado_em: user?.$createdAt ?? null,
+    ultimo_login: user?.accessedAt ?? null,
+    telefone: phone || null,
+    nome_metadata: user?.name ?? user?.prefs?.nome ?? null,
+    perfil: profile && office ? {
+      id: profile.$id,
+      papel: profile.papel === "mecanico" ? "funcionario" : profile.papel,
+      oficina_id: office.$id,
+      oficina_nome: office.nome,
+      oficina_telefone: office.telefone ?? null,
+      oficina_status: office.status_assinatura,
+    } : null,
+    reserva_email_usada: (usedEmail.rows || []).length > 0,
+    reserva_telefone_usada: (usedPhone.rows || []).length > 0,
+    oficinas_sem_dono: orphanOffices,
+    alertas: alerts.map((row) => ({
+      motivo: row.motivo,
+      criado_em: row.criado_em,
+      revisado_em: row.revisado_em ?? null,
+    })),
+    auditoria: auditRows.map((row) => ({
+      acao: row.acao,
+      motivo: row.motivo,
+      criado_em: row.criado_em,
+      oficina_id: row.oficina_id ?? null,
+      detalhes: (() => {
+        try { return JSON.parse(row.detalhes || "{}"); } catch { return {}; }
+      })(),
+    })),
+  };
+}
+
+async function reassignOwner(tables, adminTeams, users, adminId, body) {
+  const email = required(body.email, "E-mail", 5, 320).toLowerCase();
+  const officeId = required(body.oficina_id, "Oficina", 1, 36);
+  const name = String(body.nome ?? "").trim();
+  const reason = required(body.motivo, "Justificativa", 15, 500);
+  const user = await findAuthUser(users, email);
+  if (!user || user.emailVerification !== true) {
+    fail(409, "verified_account_required", "Não existe conta Appwrite confirmada com esse e-mail.");
+  }
+  if (await getRow(tables, TABLES.usuarios, user.$id)) {
+    fail(409, "account_already_linked", "Esta conta já possui vínculo com uma oficina.");
+  }
+  const office = await getRow(tables, TABLES.oficinas, officeId);
+  if (!office) fail(404, "workshop_not_found", "Oficina não encontrada.");
+  const profiles = await listAll(tables, TABLES.usuarios, [Query.equal("oficina_id", officeId)]);
+  if (profiles.some((item) => item.papel === "dono")) {
+    fail(409, "workshop_already_has_owner", "A oficina já possui responsável.");
+  }
+  const accountPhone = normalizePhone(user.prefs?.telefone ?? "");
+  const officePhone = normalizePhone(office.telefone ?? "");
+  if (!isValidBrazilPhone(accountPhone) || accountPhone !== officePhone) {
+    fail(409, "phone_mismatch", "O telefone da conta não corresponde ao telefone da oficina. Não foi feito nenhum vínculo.");
+  }
+  const ownerName = name || String(user.name || user.prefs?.nome || email.split("@")[0]).slice(0, 160);
+  const membership = await adminTeams.createMembership({
+    teamId: office.team_id,
+    roles: ["owner"],
+    userId: user.$id,
+    name: ownerName,
+  });
+  if (
+    membership.userId !== user.$id ||
+    membership.teamId !== office.team_id ||
+    membership.confirm !== true ||
+    !Array.isArray(membership.roles) ||
+    !membership.roles.includes("owner")
+  ) {
+    await adminTeams.deleteMembership({ teamId: office.team_id, membershipId: membership.$id }).catch(() => null);
+    fail(409, "membership_not_confirmed", "A associação de proprietário não foi confirmada.");
+  }
+  try {
+    const now = new Date().toISOString();
+    const operations = [
+      {
+        action: "create",
+        databaseId: DATABASE_ID,
+        tableId: TABLES.usuarios,
+        rowId: user.$id,
+        data: {
+          oficina_id: officeId,
+          nome: ownerName,
+          papel: "dono",
+          membership_id: membership.$id,
+          usuario_login: null,
+          precisa_trocar_senha: false,
+          criado_em: now,
+        },
+      },
+      {
+        action: "update",
+        databaseId: DATABASE_ID,
+        tableId: TABLES.oficinas,
+        rowId: officeId,
+        data: { owner_user_id: user.$id },
+      },
+      {
+        action: "create",
+        databaseId: DATABASE_ID,
+        tableId: TABLES.auditoria,
+        rowId: ID.unique(),
+        data: {
+          admin_id: adminId,
+          email,
+          oficina_id: officeId,
+          acao: "reassociar_dono",
+          motivo: reason,
+          detalhes: JSON.stringify({
+            auth_user_id: user.$id,
+            oficina_nome: office.nome,
+            telefone: accountPhone,
+          }),
+          criado_em: now,
+        },
+      },
+    ];
+    const tx = await tables.createTransaction({ ttl: 60 });
+    try {
+      await tables.createOperations({ transactionId: tx.$id, operations });
+      await tables.updateTransaction({ transactionId: tx.$id, commit: true });
+    } catch (error) {
+      const current = await tables.getTransaction({ transactionId: tx.$id }).catch(() => null);
+      if (current?.status === "pending") {
+        await tables.updateTransaction({ transactionId: tx.$id, rollback: true }).catch(() => null);
+      }
+      throw error;
+    }
+  } catch (error) {
+    await adminTeams.deleteMembership({
+      teamId: office.team_id,
+      membershipId: membership.$id,
+    }).catch(() => null);
+    throw error;
+  }
+  return officeId;
+}
+
+async function releaseTrial(tables, users, adminId, body) {
+  const email = required(body.email, "E-mail", 5, 320).toLowerCase();
+  const releaseEmail = body.liberar_email === true;
+  const releasePhone = body.liberar_telefone === true;
+  const reason = required(body.motivo, "Justificativa", 15, 500);
+  if (!releaseEmail && !releasePhone) {
+    fail(422, "nothing_selected", "Selecione ao menos uma reserva para liberar.");
+  }
+  const user = await findAuthUser(users, email);
+  const phone = normalizePhone(user?.prefs?.telefone ?? "");
+  if (releasePhone && (!user || user.emailVerification !== true || !isValidBrazilPhone(phone))) {
+    fail(409, "verified_phone_required", "Para liberar o telefone, localize primeiro a conta confirmada correspondente.");
+  }
+  if (user && await getRow(tables, TABLES.usuarios, user.$id)) {
+    fail(409, "account_already_linked", "A conta já possui vínculo com uma oficina; não libere um novo teste.");
+  }
+  const offices = await listAll(tables, TABLES.oficinas);
+  const profiles = await listAll(tables, TABLES.usuarios);
+  const ownerIds = new Set(profiles.filter((profile) => profile.papel === "dono").map((profile) => profile.oficina_id));
+  if (phone && offices.some((office) =>
+    normalizePhone(office.telefone) === phone && !ownerIds.has(office.$id)
+  )) {
+    fail(409, "orphan_workshop_exists", "Existe uma oficina sem responsável com este telefone. Recupere o vínculo antes de liberar reservas.");
+  }
+
+  const operations = [];
+  const now = new Date().toISOString();
+  let emailRemoved = 0;
+  let phoneRemoved = 0;
+  if (releaseEmail) {
+    const hash = sha256("email:" + canonicalEmail(email));
+    const matches = await tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.testes_usados,
+      queries: [Query.equal("identificador_hash", hash), Query.limit(10)],
+      total: false,
+    });
+    for (const row of matches.rows) operations.push({
+      action: "delete",
+      databaseId: DATABASE_ID,
+      tableId: TABLES.testes_usados,
+      rowId: row.$id,
+    });
+    emailRemoved = matches.rows.length;
+  }
+  if (releasePhone) {
+    const hash = sha256("tel:" + phone);
+    const matches = await tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.testes_usados,
+      queries: [Query.equal("identificador_hash", hash), Query.limit(10)],
+      total: false,
+    });
+    for (const row of matches.rows) operations.push({
+      action: "delete",
+      databaseId: DATABASE_ID,
+      tableId: TABLES.testes_usados,
+      rowId: row.$id,
+    });
+    phoneRemoved = matches.rows.length;
+  }
+  if (emailRemoved + phoneRemoved === 0) {
+    fail(404, "trial_reservation_not_found", "Nenhuma reserva encontrada para este e-mail ou telefone.");
+  }
+  operations.push({
+    action: "create",
+    databaseId: DATABASE_ID,
+    tableId: TABLES.auditoria,
+    rowId: ID.unique(),
+    data: {
+      admin_id: adminId,
+      email,
+      oficina_id: null,
+      acao: "liberar_reserva_trial",
+      motivo: reason,
+      detalhes: JSON.stringify({
+        email_liberado: emailRemoved > 0,
+        telefone_liberado: phoneRemoved > 0,
+        telefone: phone || null,
+        auth_user_id: user?.$id ?? null,
+      }),
+      criado_em: now,
+    },
+  });
+  const tx = await tables.createTransaction({ ttl: 60 });
+  try {
+    await tables.createOperations({ transactionId: tx.$id, operations });
+    await tables.updateTransaction({ transactionId: tx.$id, commit: true });
+  } catch (error) {
+    const current = await tables.getTransaction({ transactionId: tx.$id }).catch(() => null);
+    if (current?.status === "pending") {
+      await tables.updateTransaction({ transactionId: tx.$id, rollback: true }).catch(() => null);
+    }
+    throw error;
+  }
+  return {
+    email_liberado: emailRemoved > 0,
+    telefone_liberado: phoneRemoved > 0,
+  };
+}
+
+export function isKnownAdminPath(method, path) {
+  const normalized = String(path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
+  if (method === "GET" && [
+    "/admin/access", "/admin/offices", "/admin/alerts", "/admin/payments",
+    "/admin/plans", "/admin/support/requests", "/admin/features",
+  ].includes(normalized)) return true;
+  if (method === "POST" && [
+    "/admin/diagnostics", "/admin/reassign-owner", "/admin/release-trial",
+    "/admin/features",
+  ].includes(normalized)) return true;
+  if (method === "PATCH" && [
+    /^\/admin\/offices\/[^/]+$/,
+    /^\/admin\/alerts\/[^/]+\/review$/,
+    /^\/admin\/plans\/[^/]+$/,
+    /^\/admin\/support\/requests\/[^/]+$/,
+    /^\/admin\/features\/[^/]+$/,
+  ].some((pattern) => pattern.test(normalized))) return true;
+  return false;
+}
+
+export async function handleAdminRoute({
+  req,
+  res,
+  tables,
+  account,
+  userTeams,
+  adminTeams,
+  users,
+  json,
+  env = process.env,
+}) {
+  const method = String(req.method ?? "GET").toUpperCase();
+  const path = String(req.path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
+  if (path === "/admin/access" && method === "GET") {
+    const isAdmin = await isAdminMember(adminTeams, account.$id, env);
+    return json(res, req, { ok: true, isAdmin });
+  }
+  await requireAdmin(adminTeams, account, env);
+  const body = readBody(req);
+
+  if (method === "GET" && path === "/admin/offices") {
+    return json(res, req, { ok: true, data: await listOffices(tables, users) });
+  }
+  if (method === "GET" && path === "/admin/alerts") {
+    return json(res, req, { ok: true, data: await listAlerts(tables) });
+  }
+  if (method === "POST" && path === "/admin/diagnostics") {
+    const email = required(body.email, "E-mail", 5, 320).toLowerCase();
+    return json(res, req, { ok: true, data: await diagnose(tables, users, email) });
+  }
+  if (method === "POST" && path === "/admin/reassign-owner") {
+    const officeId = await reassignOwner(tables, adminTeams, users, account.$id, body);
+    return json(res, req, { ok: true, oficina_id: officeId });
+  }
+  if (method === "POST" && path === "/admin/release-trial") {
+    const result = await releaseTrial(tables, users, account.$id, body);
+    return json(res, req, { ok: true, ...result });
+  }
+
+  if (method === "GET" && path === "/admin/payments") {
+    const [payments, offices] = await Promise.all([
+      listAll(tables, TABLES.pagamentos, [Query.orderDesc("criado_em")]),
+      listAll(tables, TABLES.oficinas),
+    ]);
+    const names = new Map(offices.map((office) => [office.$id, office.nome]));
+    return json(res, req, {
+      ok: true,
+      data: payments.map((payment) => ({
+        ...payment,
+        id: payment.$id,
+        valor: Number(payment.valor_centavos || 0) / 100,
+        oficinas: { nome: names.get(payment.oficina_id) ?? null },
+      })),
+    });
+  }
+  if (method === "GET" && path === "/admin/plans") {
+    await ensureBillingPlans(tables);
+    const plans = await listAll(tables, TABLES.planos);
+    return json(res, req, {
+      ok: true,
+      data: plans.map((plan) => ({
+        ...plan,
+        id: plan.$id,
+        preco: Number(plan.preco_centavos || 0) / 100,
+      })),
+    });
+  }
+  const planMatch = path.match(/^\/admin\/plans\/([^/]+)$/);
+  if (method === "PATCH" && planMatch) {
+    const plan = decodeURIComponent(planMatch[1]);
+    if (!["basico", "completo"].includes(plan)) {
+      fail(422, "invalid_plan", "Plano inválido.");
+    }
+    const price = Number(body.preco);
+    if (!Number.isFinite(price) || price <= 0 || price > 99999.99) {
+      fail(422, "invalid_price", "Informe um preço maior que zero.");
+    }
+    const existing = await tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.planos,
+      queries: [Query.equal("plano", plan), Query.limit(1)],
+      total: false,
+    });
+    if (!existing.rows[0]) fail(404, "plan_not_found", "Plano não encontrado.");
+    await tables.updateRow({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.planos,
+      rowId: existing.rows[0].$id,
+      data: {
+        preco_centavos: Math.round(price * 100),
+        atualizado_em: new Date().toISOString(),
+        atualizado_por: account.$id,
+      },
+    });
+    return json(res, req, { ok: true });
+  }
+  if (method === "GET" && path === "/admin/support/requests") {
+    const [requests, offices] = await Promise.all([
+      listAll(tables, TABLES.solicitacoes, [Query.orderDesc("criado_em")]),
+      listAll(tables, TABLES.oficinas),
+    ]);
+    const names = new Map(offices.map((office) => [office.$id, office.nome]));
+    return json(res, req, {
+      ok: true,
+      data: requests.map((request) => ({
+        ...request,
+        id: request.$id,
+        valor_estimado: request.valor_estimado_centavos == null
+          ? null
+          : Number(request.valor_estimado_centavos) / 100,
+        oficinas: { nome: names.get(request.oficina_id) ?? null },
+      })),
+    });
+  }
+  const supportMatch = path.match(/^\/admin\/support\/requests\/([^/]+)$/);
+  if (method === "PATCH" && supportMatch) {
+    const id = decodeURIComponent(supportMatch[1]);
+    const request = await getRow(tables, TABLES.solicitacoes, id);
+    if (!request) fail(404, "request_not_found", "Solicitação não encontrada.");
+    const status = String(body.status ?? request.status);
+    const allowedStatuses = [
+      "pendente", "em_analise", "aprovada",
+      "em_desenvolvimento", "concluida", "recusada",
+    ];
+    if (!allowedStatuses.includes(status)) {
+      fail(422, "invalid_request_status", "Status da solicitação inválido.");
+    }
+    let valueCents = request.valor_estimado_centavos ?? null;
+    if (body.valor_estimado !== undefined) {
+      if (body.valor_estimado === null || body.valor_estimado === "") {
+        valueCents = null;
+      } else {
+        const value = Number(body.valor_estimado);
+        if (!Number.isFinite(value) || value < 0 || value > 99999999.99) {
+          fail(422, "invalid_estimated_value", "Valor estimado inválido.");
+        }
+        valueCents = Math.round(value * 100);
+      }
+    }
+    const response = body.resposta_admin === undefined
+      ? request.resposta_admin ?? null
+      : String(body.resposta_admin ?? "").trim().slice(0, 4000) || null;
+    await tables.updateRow({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.solicitacoes,
+      rowId: id,
+      data: {
+        status,
+        valor_estimado_centavos: valueCents,
+        resposta_admin: response,
+        atualizado_em: new Date().toISOString(),
+      },
+    });
+    return json(res, req, { ok: true });
+  }
+  if (method === "GET" && path === "/admin/features") {
+    const flags = await listAll(tables, TABLES.funcionalidades);
+    const offices = await listAll(tables, TABLES.oficinas);
+    const names = new Map(offices.map((office) => [office.$id, office.nome]));
+    return json(res, req, {
+      ok: true,
+      data: flags.map((flag) => ({
+        ...flag,
+        id: flag.$id,
+        oficinas: { nome: names.get(flag.oficina_id) ?? null },
+      })),
+    });
+  }
+  if (method === "POST" && path === "/admin/features") {
+    const officeId = required(body.oficina_id, "Oficina", 1, 36);
+    const office = await getRow(tables, TABLES.oficinas, officeId);
+    if (!office) fail(404, "workshop_not_found", "Oficina não encontrada.");
+    const key = required(body.chave, "Chave", 2, 60).toLowerCase();
+    if (!/^[a-z][a-z0-9_]{1,59}$/.test(key)) {
+      fail(422, "invalid_feature_key", "A chave deve conter somente minúsculas, números e sublinhado.");
+    }
+    const name = required(body.nome, "Nome", 2, 100);
+    const existing = await tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.funcionalidades,
+      queries: [
+        Query.equal("oficina_id", officeId),
+        Query.equal("chave", key),
+        Query.limit(1),
+      ],
+      total: false,
+    });
+    if (existing.rows.length) fail(409, "feature_exists", "Este recurso já está cadastrado nesta oficina.");
+    const now = new Date().toISOString();
+    const row = await tables.createRow({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.funcionalidades,
+      rowId: ID.unique(),
+      data: {
+        oficina_id: officeId,
+        chave: key,
+        nome: name,
+        descricao: String(body.descricao ?? "").trim().slice(0, 4000) || null,
+        habilitado: false,
+        criado_em: now,
+        atualizado_em: now,
+      },
+    });
+    return json(res, req, { ok: true, data: { ...row, id: row.$id, oficinas: { nome: office.nome } } }, 201);
+  }
+  const featureMatch = path.match(/^\/admin\/features\/([^/]+)$/);
+  if (method === "PATCH" && featureMatch) {
+    const id = decodeURIComponent(featureMatch[1]);
+    const feature = await getRow(tables, TABLES.funcionalidades, id);
+    if (!feature) fail(404, "feature_not_found", "Recurso não encontrado.");
+    if (body.habilitado === undefined) {
+      fail(422, "feature_state_required", "Informe o estado do recurso.");
+    }
+    await tables.updateRow({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.funcionalidades,
+      rowId: id,
+      data: {
+        habilitado: Boolean(body.habilitado),
+        atualizado_em: new Date().toISOString(),
+      },
+    });
+    return json(res, req, { ok: true });
+  }
+
+  const officeMatch = path.match(/^\/admin\/offices\/([^/]+)$/);
+  if (method === "PATCH" && officeMatch) {
+    const officeId = decodeURIComponent(officeMatch[1]);
+    const office = await getRow(tables, TABLES.oficinas, officeId);
+    if (!office) fail(404, "workshop_not_found", "Oficina não encontrada.");
+    const plan = String(body.plano ?? "");
+    const status = String(body.status ?? "");
+    if (!["basico", "completo"].includes(plan) || !["teste", "ativo", "bloqueado"].includes(status)) {
+      fail(422, "invalid_subscription_update", "Plano ou status de assinatura inválido.");
+    }
+    const data = { plano: plan, status_assinatura: status };
+    if (status === "teste" && !office.teste_ate) {
+      fail(422, "trial_date_missing", "Informe a data de fim do teste antes de liberar esse status.");
+    }
+    await tables.updateRow({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.oficinas,
+      rowId: officeId,
+      data,
+    });
+    return json(res, req, { ok: true });
+  }
+
+  const alertMatch = path.match(/^\/admin\/alerts\/([^/]+)\/review$/);
+  if (method === "PATCH" && alertMatch) {
+    const alertId = decodeURIComponent(alertMatch[1]);
+    const alert = await getRow(tables, TABLES.alertas, alertId);
+    if (!alert) fail(404, "alert_not_found", "Alerta não encontrado.");
+    if (!alert.revisado_em) {
+      await tables.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.alertas,
+        rowId: alertId,
+        data: {
+          revisado_em: new Date().toISOString(),
+          revisado_por: account.$id,
+        },
+      });
+    }
+    return json(res, req, { ok: true });
+  }
+
+  return null;
+}

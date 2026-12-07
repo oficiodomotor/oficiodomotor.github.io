@@ -1,0 +1,212 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  handleAdminRoute,
+  isKnownAdminPath,
+} from "../src/admin.js";
+
+const account = { $id: "admin-user-1", email: "admin@example.com" };
+const env = { APPWRITE_ADMIN_TEAM_ID: "admin-team" };
+
+function response() {
+  const state = { result: null };
+  const json = (_res, _req, body, status = 200) => {
+    state.result = { body, status };
+    return state.result;
+  };
+  return { state, json };
+}
+
+function adminTeams() {
+  return {
+    async listMemberships() {
+      return {
+        memberships: [{
+          $id: "admin-membership",
+          userId: account.$id,
+          teamId: env.APPWRITE_ADMIN_TEAM_ID,
+          confirm: true,
+          roles: ["admin"],
+        }],
+      };
+    },
+  };
+}
+
+test("recognizes supported administrative routes", () => {
+  assert.equal(isKnownAdminPath("GET", "/admin/access"), true);
+  assert.equal(isKnownAdminPath("GET", "/admin/offices"), true);
+  assert.equal(isKnownAdminPath("GET", "/admin/alerts"), true);
+  assert.equal(isKnownAdminPath("POST", "/admin/diagnostics"), true);
+  assert.equal(isKnownAdminPath("POST", "/admin/reassign-owner"), true);
+  assert.equal(isKnownAdminPath("POST", "/admin/release-trial"), true);
+  assert.equal(isKnownAdminPath("PATCH", "/admin/offices/office-1"), true);
+  assert.equal(isKnownAdminPath("PATCH", "/admin/alerts/alert-1/review"), true);
+  assert.equal(isKnownAdminPath("POST", "/admin/anything"), false);
+});
+
+test("admin access is based on a confirmed membership in the configured admin Team", async () => {
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/access" },
+    res: {},
+    tables: {},
+    account,
+    userTeams: {},
+    adminTeams: adminTeams(),
+    users: {},
+    json,
+    env,
+  });
+  assert.deepEqual(state.result.body, { ok: true, isAdmin: true });
+});
+
+test("ordinary workshop members cannot query administrative data", async () => {
+  let rowsRead = false;
+  const { json } = response();
+  await assert.rejects(
+    handleAdminRoute({
+      req: { method: "GET", path: "/admin/offices" },
+      res: {},
+      tables: { async listRows() { rowsRead = true; return { rows: [] }; } },
+      account,
+      userTeams: {},
+      adminTeams: { async listMemberships() { return { memberships: [] }; } },
+      users: {},
+      json,
+      env,
+    }),
+    (error) => error.status === 403 && error.code === "admin_required",
+  );
+  assert.equal(rowsRead, false);
+});
+
+test("admin can list offices while exposing no account credential fields", async () => {
+  const tables = {
+    async listRows(args) {
+      if (args.tableId === "6b15f7d10010177bc5f2") {
+        return {
+          rows: [{
+            $id: "office-1",
+            owner_user_id: "owner-1",
+            nome: "Oficina Teste",
+            telefone: "11987654321",
+            plano: "basico",
+            status_assinatura: "ativo",
+            criado_em: "2026-12-01T10:00:00.000Z",
+          }],
+        };
+      }
+      return {
+        rows: [{
+          $id: "owner-1",
+          oficina_id: "office-1",
+          papel: "dono",
+          nome: "Responsável",
+        }],
+      };
+    },
+  };
+  const users = {
+    async get() {
+      return { email: "owner@example.com", password: "should-not-be-returned" };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/offices" },
+    res: {},
+    tables,
+    account,
+    userTeams: {},
+    adminTeams: adminTeams(),
+    users,
+    json,
+    env,
+  });
+  assert.equal(state.result.body.data[0].email, "owner@example.com");
+  assert.equal("password" in state.result.body.data[0], false);
+  assert.equal(state.result.body.data[0].id, "office-1");
+});
+
+test("admin subscription update validates plan and status before writing", async () => {
+  let updated = null;
+  const tables = {
+    async getRow() {
+      return { $id: "office-1", teste_ate: "2026-12-14" };
+    },
+    async updateRow(args) { updated = args; },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: {
+      method: "PATCH",
+      path: "/admin/offices/office-1",
+      bodyJson: { plano: "completo", status: "ativo" },
+    },
+    res: {},
+    tables,
+    account,
+    userTeams: {},
+    adminTeams: adminTeams(),
+    users: {},
+    json,
+    env,
+  });
+  assert.equal(state.result.body.ok, true);
+  assert.equal(updated.data.plano, "completo");
+  assert.equal(updated.data.status_assinatura, "ativo");
+});
+
+test("diagnostic lookup reports no existing profile for an unknown email", async () => {
+  const tables = {
+    async listRows(args) {
+      if (args.tableId === "6b15ff720020cfff2008") return { rows: [] };
+      return { rows: [] };
+    },
+  };
+  const users = { async list() { return { users: [] }; } };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: {
+      method: "POST",
+      path: "/admin/diagnostics",
+      bodyJson: { email: "person@example.com" },
+    },
+    res: {},
+    tables,
+    account,
+    userTeams: {},
+    adminTeams: adminTeams(),
+    users,
+    json,
+    env,
+  });
+  assert.equal(state.result.body.data.auth_existe, false);
+  assert.equal(state.result.body.data.perfil, null);
+  assert.equal(state.result.body.data.reserva_email_usada, false);
+});
+
+test("alert review is scoped to an existing alert and idempotent", async () => {
+  let update = null;
+  const tables = {
+    async getRow() {
+      return { $id: "alert-1", revisado_em: "2026-12-07T10:00:00.000Z" };
+    },
+    async updateRow(args) { update = args; },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "PATCH", path: "/admin/alerts/alert-1/review" },
+    res: {},
+    tables,
+    account,
+    userTeams: {},
+    adminTeams: adminTeams(),
+    users: {},
+    json,
+    env,
+  });
+  assert.equal(state.result.body.ok, true);
+  assert.equal(update, null);
+});

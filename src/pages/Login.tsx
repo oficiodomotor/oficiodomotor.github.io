@@ -29,6 +29,21 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
     urlInstalador('-win-x64.exe').then(setLinkWindows)
   }, [])
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('verification') !== '1' || !params.get('userId') || !params.get('secret')) return
+    let ativo = true
+    void supabase.auth.updateUser({}).then(({ error }: any) => {
+      if (!ativo) return
+      if (error) setErro('Não foi possível confirmar seu e-mail. Solicite um novo link e tente novamente.')
+      else {
+        setModo('entrar')
+        setAviso('E-mail confirmado com sucesso. Agora entre com sua senha.')
+      }
+    })
+    return () => { ativo = false }
+  }, [])
+
   async function enviar(e: FormEvent) {
     e.preventDefault()
     setErro('')
@@ -67,7 +82,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
         }
         const { error } = await supabase.auth.signInWithPassword({ email: credencial, password: senha })
         if (error) {
-          if (error.code === 'email_not_confirmed') setErro('Este e-mail ainda não foi confirmado. Confira sua caixa de entrada.')
+          if (error.code === 'email_not_confirmed') setErro(error.message || 'Este e-mail ainda não foi confirmado. Confira sua caixa de entrada.')
           else if (error.code === 'too_many_requests') setErro('Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.')
           else if (error.code === 'invalid_credentials') setErro('Usuário/e-mail ou senha incorretos. Confira os dados e tente novamente.')
           else setErro(`Não foi possível entrar: ${error.message}${error.code ? ` (${error.code})` : ''}`)
