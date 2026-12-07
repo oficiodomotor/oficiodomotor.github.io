@@ -13,10 +13,12 @@
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
     "android:apk": "npm run android:sync && cd android && gradlew.bat assembleDebug",
-    "test": "npx --yes vitest@3.2.4 run",
+    "test": "npx --yes vitest@3.2.4 run tests",
     "test:whatsapp": "npx --yes vitest@3.2.4 run tests/core.test.ts -t \"WhatsApp\"",
     "build:test": "tsc --noEmit && vite build --mode test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "appwrite:schema:extend": "node scripts/extend-appwrite-schema.mjs",
+    "appwrite:schema:extend:apply": "node scripts/extend-appwrite-schema.mjs --apply"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
@@ -25,6 +27,7 @@
     "@capacitor/core": "^8.6.2",
     "@marsidev/react-turnstile": "^1.6.3",
     "@supabase/supabase-js": "^2.45.0",
+    "appwrite": "^29.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.0.0"
