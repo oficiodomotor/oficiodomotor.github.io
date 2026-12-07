@@ -173,6 +173,23 @@ async function main() {
     throw new Error("A implantação não ficou pronta. Consulte os logs no Appwrite Console.");
   }
 
+  // "ready" means built but not necessarily active. Confirm the new version is
+  // the one that actually serves requests before running smoke tests.
+  const beforeActivation = await functions.get({ functionId });
+  if (beforeActivation.deploymentId !== deployment.$id) {
+    console.log("ACTIVATING_DEPLOYMENT true");
+    await functions.updateFunctionDeployment({
+      functionId,
+      deploymentId: deployment.$id,
+    });
+  }
+  const activeFunction = await functions.get({ functionId });
+  console.log("ACTIVE_DEPLOYMENT_ID " + activeFunction.deploymentId);
+  console.log("FUNCTION_LIVE " + activeFunction.live);
+  if (activeFunction.deploymentId !== deployment.$id || activeFunction.live !== true) {
+    throw new Error("A nova implantação foi compilada, mas não ficou ativa. A versão anterior foi preservada.");
+  }
+
   const health = await functions.createExecution({
     functionId,
     body: "{}",
@@ -190,7 +207,7 @@ async function main() {
   console.log("HEALTH_OK " + (healthPayload.ok === true));
 
   const protectedChecks = await Promise.all(
-    ["/session", "/clients", "/finance"].map((xpath) =>
+    ["/session", "/clients", "/finance", "/admin/access", "/admin/offices"].map((xpath) =>
       functions.createExecution({
         functionId,
         body: "{}",
@@ -205,6 +222,8 @@ async function main() {
   console.log("NO_JWT_SESSION_HTTP " + protectedChecks[0].responseStatusCode);
   console.log("NO_JWT_CLIENTS_HTTP " + protectedChecks[1].responseStatusCode);
   console.log("NO_JWT_FINANCE_HTTP " + protectedChecks[2].responseStatusCode);
+  console.log("NO_JWT_ADMIN_ACCESS_HTTP " + protectedChecks[3].responseStatusCode);
+  console.log("NO_JWT_ADMIN_OFFICES_HTTP " + protectedChecks[4].responseStatusCode);
 
   if (health.responseStatusCode !== 200 || healthPayload.ok !== true) {
     throw new Error("A rota /health não passou no teste de implantação.");
