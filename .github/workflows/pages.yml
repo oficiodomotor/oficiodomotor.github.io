@@ -40,6 +40,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Identificadores públicos do Appwrite necessários ao build do frontend.
+    # Nenhuma chave privada ou token é incluído no bundle.
+    env:
+      VITE_APPWRITE_ENDPOINT: https://nyc.cloud.appwrite.io/v1
+      VITE_APPWRITE_PROJECT_ID: 6b15f1490026afaa0c2c
+      VITE_APPWRITE_FUNCTION_ID: oficiomotor-api
+      VITE_APPWRITE_PUBLIC_FUNCTION_ID: 6b1606ad001a04e06e14
+      VITE_APPWRITE_PUBLIC_FUNCTION_URL: https://oficiomotor-health.nyc.appwrite.run
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
