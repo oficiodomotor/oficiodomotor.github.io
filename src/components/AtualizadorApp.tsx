@@ -20,8 +20,8 @@ function useAtualizador(somenteInterface: boolean) {
   const [status, setStatus] = useState('')
 
   useEffect(() => {
-    if (somenteInterface) return
     if (ehAndroid) {
+      if (somenteInterface) return
       let ativo = true
       verificarAtualizacaoAndroid().then((result) => {
         if (ativo) setStatus(result.message || (result.updated ? 'Atualização aplicada.' : 'Aplicativo verificado.'))
