@@ -13,7 +13,7 @@ import { PainelAtualizacao } from '../components/AtualizadorApp'
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
 const botao = 'rounded-lg bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 disabled:opacity-60'
-const cartao = 'space-y-3 rounded-xl bg-white p-4 shadow'
+const cartao = 'ofm-settings-section space-y-3'
 
 type Funcionario = {
   id: string
@@ -210,7 +210,7 @@ export default function Configuracoes() {
 
 
   return (
-    <div className="space-y-5">
+    <div className="ofm-settings-page space-y-5">
       <CabecalhoPagina
         contexto="Organização da oficina"
         titulo="Ajustes da oficina"

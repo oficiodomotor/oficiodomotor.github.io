@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { supabase } from '../lib/supabase'
@@ -72,7 +72,7 @@ export default function Painel() {
   const totalAbertas = r ? Object.values(r.porStatus).reduce((s, n) => s + (n ?? 0), 0) : 0
 
   return (
-    <div className="space-y-6">
+    <div className="ofm-dashboard flex flex-col space-y-6">
       <section className={`heroi heroi--${tipoAtendimento}`}>
         <div className="heroi-fotos" aria-hidden="true">
           {tipoAtendimento !== 'carro' && <img src="/img/oficina-moto-real.jpg" alt="" />}

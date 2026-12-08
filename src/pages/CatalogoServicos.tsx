@@ -79,8 +79,8 @@ export default function CatalogoServicos() {
   const filtrada = q ? lista.filter((s) => s.nome.toLowerCase().includes(q)) : lista
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-gray-200 bg-white p-4">
+    <div className="ofm-catalog-page space-y-4">
+      <div className="ofm-catalog-toolbar">
         <h2 className="font-semibold text-gray-800">Serviços que você faz</h2>
         <p className="mt-1 text-sm text-gray-600">Salve os serviços mais comuns e seus valores. Na hora de atender, você escolhe um item pronto ou digita outro.</p>
       </div>
@@ -93,7 +93,7 @@ export default function CatalogoServicos() {
       </div>
 
       {aberto && (
-        <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <form onSubmit={salvar} className="ofm-catalog-form space-y-3">
           <h3 className="font-semibold text-gray-800">{editId ? 'Editar serviço' : 'Adicionar serviço ao catálogo'}</h3>
           <input className={campo} placeholder="Ex.: Troca de óleo, revisão ou alinhamento" required value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} />
           <input className={campo} placeholder="Valor padrão (R$) — opcional" inputMode="decimal" value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} />
@@ -124,9 +124,9 @@ export default function CatalogoServicos() {
           {lista.length === 0 ? 'Seu catálogo ainda está vazio. Cadastre os serviços que você mais faz.' : 'Nenhum serviço encontrado.'}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="ofm-catalog-list">
           {filtrada.map((s) => (
-            <li key={s.id} className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow">
+            <li key={s.id} className="ofm-catalog-item flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-semibold text-gray-800">{s.nome}</div>
                 <div className="text-sm text-gray-600">{formatarMoeda(s.valor_padrao)}</div>

@@ -141,14 +141,14 @@ export default function ClienteDetalhe() {
   if (!cli) return <p className="text-gray-600">Cliente não encontrado. <Link className="text-orange-600" to="/clientes">Voltar</Link></p>
 
   return (
-    <div className="space-y-5">
+    <div className="ofm-client-detail space-y-5">
       <Link to="/clientes" className="text-orange-600">← Voltar para clientes</Link>
-      <h1 className="text-2xl font-bold text-gray-800">{cli.nome}</h1>
+      <div className="ofm-client-detail-heading"><h1 className="text-2xl font-bold text-gray-800">{cli.nome}</h1><span className="text-xs font-semibold tracking-widest text-amber-300">CADASTRO DO CLIENTE</span></div>
 
       {erro && <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
       {ok && <p role="status" className="rounded-lg bg-green-100 p-3 text-green-700">{ok}</p>}
 
-      <form onSubmit={salvarCliente} className="space-y-3 rounded-xl bg-white p-4 shadow">
+      <form onSubmit={salvarCliente} className="ofm-client-form space-y-3">
         <h2 className="font-semibold text-gray-800">Dados do cliente</h2>
         <input className={campo} required value={dados.nome} onChange={setD('nome')} placeholder="Nome" />
         <input className={campo} inputMode="tel" value={dados.telefone} onChange={setD('telefone')} placeholder="Telefone ou WhatsApp com DDD" />
@@ -166,7 +166,7 @@ export default function ClienteDetalhe() {
         </div>
 
         {addVeiculo && (
-          <form onSubmit={salvarVeiculo} className="space-y-3 rounded-xl bg-white p-4 shadow">
+          <form onSubmit={salvarVeiculo} className="ofm-client-form space-y-3">
             {tipoAtendimento === 'ambos' && (
               <label className="block text-sm font-medium text-gray-700">
                 É uma moto ou um carro?
@@ -194,7 +194,7 @@ export default function ClienteDetalhe() {
         ) : (
           <ul className="space-y-2">
             {veiculos.map((veiculo) => (
-              <li key={veiculo.id} className="flex items-start justify-between gap-3 rounded-xl bg-white p-4 shadow">
+              <li key={veiculo.id} className="ofm-client-vehicle-card flex items-start justify-between gap-3">
                 <div>
                   <div className="font-semibold text-gray-800">{nomeVeiculo(veiculo.tipo_veiculo)} · {formatarPlaca(veiculo.placa)}</div>
                   <div className="text-sm text-gray-600">{[veiculo.marca, veiculo.modelo, veiculo.ano, veiculo.cor].filter(Boolean).join(' · ') || 'Detalhes não informados'}</div>
@@ -207,7 +207,7 @@ export default function ClienteDetalhe() {
         )}
       </div>
 
-      <div className="rounded-xl bg-white p-4 shadow">
+      <div className="ofm-client-history-card">
         <h2 className="text-lg font-semibold text-gray-800">Histórico de serviços</h2>
         <p className="text-gray-600">Os serviços feitos para este cliente aparecem aqui quando estiverem registrados.</p>
       </div>
