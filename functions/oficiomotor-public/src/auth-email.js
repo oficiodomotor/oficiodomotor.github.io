@@ -357,6 +357,23 @@ async function completeVerification({
   if (sha256(normalizeEmail(user.email)) !== row.email_hash) {
     fail(400, "invalid_or_expired_token", "Este link não corresponde mais ao e-mail da conta.");
   }
+  // Persist and verify the Appwrite account flag before consuming the token.
+  // This prevents a transient Users API failure from burning a valid link.
+  const updatedUser = await users.updateEmailVerification({
+    userId: user.$id,
+    emailVerification: true,
+  });
+  const verifiedUser = updatedUser?.emailVerification === true
+    ? updatedUser
+    : await users.get({ userId: user.$id });
+  if (verifiedUser?.emailVerification !== true) {
+    fail(
+      502,
+      "verification_not_persisted",
+      "O Appwrite não confirmou a atualização do e-mail. Tente novamente.",
+    );
+  }
+
   const claimed = await tables.updateRows({
     databaseId: DATABASE_ID,
     tableId: TOKEN_TABLE_ID,
@@ -369,13 +386,16 @@ async function completeVerification({
   });
   const changed = Number(claimed.total ?? claimed.rows?.length ?? 0);
   if (changed !== 1) {
-    fail(400, "invalid_or_expired_token", "Este link já foi utilizado. Solicite outro.");
+    // Another request may have consumed the same token after the account was
+    // verified. Never report success unless Appwrite's account state is true.
+    const currentUser = await users.get({ userId: user.$id });
+    if (currentUser?.emailVerification !== true) {
+      fail(400, "invalid_or_expired_token", "Este link já foi utilizado. Solicite outro.");
+    }
+    return json(res, req, { ok: true, emailVerification: true, alreadyVerified: true });
   }
-  await users.updateEmailVerification({
-    userId: user.$id,
-    emailVerification: true,
-  });
-  return json(res, req, { ok: true });
+
+  return json(res, req, { ok: true, emailVerification: true });
 }
 
 async function completeRecovery({
