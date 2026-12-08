@@ -123,6 +123,7 @@ class QueryBuilder implements PromiseLike<CompatResult> {
   private returning = false
   private head = false
   private filters: Filter[] = []
+  private orGroups: Filter[][] = []
   private sorts: Sort[] = []
   private maxRows: number | null = null
 
@@ -145,6 +146,17 @@ class QueryBuilder implements PromiseLike<CompatResult> {
     this.filters.push({ column, operator: 'not', value, second: operator }); return this
   }
   ilike(column: string, pattern: string): this { this.filters.push({ column, operator: 'ilike', value: pattern }); return this }
+  or(expression: string): this {
+    const alternatives = String(expression ?? '').split(',').map((part) => part.trim()).filter(Boolean)
+    if (!alternatives.length) return this
+    const group = alternatives.map((part) => {
+      const match = /^([A-Za-z_][A-Za-z0-9_]*)\.ilike\.(.*)$/.exec(part)
+      if (!match) throw new ApiError('Filtro OR invalido ou nao suportado.', 422, 'invalid_or_filter')
+      return { column: match[1], operator: 'ilike' as const, value: match[2] }
+    })
+    this.orGroups.push(group)
+    return this
+  }
   gte(column: string, value: unknown): this { this.filters.push({ column, operator: 'gte', value }); return this }
   gt(column: string, value: unknown): this { this.filters.push({ column, operator: 'gt', value }); return this }
   lte(column: string, value: unknown): this { this.filters.push({ column, operator: 'lte', value }); return this }
@@ -187,7 +199,10 @@ class QueryBuilder implements PromiseLike<CompatResult> {
   }
 
   private filtered(rows: any[]): any[] {
-    let result = rows.filter((row) => this.filters.every((filter) => matches(row, filter)))
+    let result = rows.filter((row) =>
+      this.filters.every((filter) => matches(row, filter)) &&
+      this.orGroups.every((group) => group.some((filter) => matches(row, filter)))
+    )
     result = sortRows(result, this.sorts)
     if (this.maxRows !== null) result = result.slice(0, this.maxRows)
     return result
