@@ -33,3 +33,21 @@ export async function urlInstalador(sufixo: string): Promise<string | null> {
     return null
   }
 }
+
+// Resolve the APK from the stable release to avoid stale asset URLs after replacement.
+const API_RELEASE_ANDROID = 'https://api.github.com/repositories/1468219536/releases/tags/android-latest'
+const URL_APK_ANDROID_FALLBACK = 'https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk'
+
+export async function urlApkAndroid(): Promise<string> {
+  try {
+    const r = await fetch(API_RELEASE_ANDROID, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
+    if (!r.ok) return URL_APK_ANDROID_FALLBACK
+    const dados = (await r.json()) as { tag_name?: string; assets?: { name: string; state?: string; browser_download_url: string }[] }
+    const apk = dados.tag_name === 'android-latest'
+      ? dados.assets?.find((asset) => asset.name === 'OficioDoMotor.apk' && asset.state === 'uploaded')
+      : undefined
+    return apk?.browser_download_url ?? URL_APK_ANDROID_FALLBACK
+  } catch {
+    return URL_APK_ANDROID_FALLBACK
+  }
+}

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
-import { URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
+import { URL_DOWNLOAD, noSite, urlApkAndroid, urlInstalador, urlSite } from '../lib/urlSite'
 
 const campo = 'campo'
 const urlRedirecionamentoAuth = () => import.meta.env.MODE === 'test' ? window.location.origin : urlSite()
@@ -28,12 +28,14 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [linkWindows, setLinkWindows] = useState<string | null>(null)
+  const [linkAndroid, setLinkAndroid] = useState('https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk')
   const [senhaAlterada, setSenhaAlterada] = useState(false)
   const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
 
   useEffect(() => {
     if (!noSite || ehDesktop) return
     urlInstalador('-win-x64.exe').then(setLinkWindows)
+    urlApkAndroid().then(setLinkAndroid)
   }, [])
 
   useEffect(() => {
@@ -186,7 +188,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
                 >
                   Baixar para Windows
                 </a>
-                <a href="https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk" target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
+                <a href={linkAndroid} target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
                   Baixar para Android
                 </a>
               </div>

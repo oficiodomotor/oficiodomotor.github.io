@@ -1,7 +1,7 @@
 // Processo principal do app desktop (Windows/Mac). Abre o sistema numa janela.
 // O site compilado (pasta dist) é servido pelo protocolo interno app://oficio,
 // assim as rotas e os caminhos /img/... funcionam igual ao site na web.
-const { app, BrowserWindow, protocol, net, shell, Menu } = require('electron')
+const { app, BrowserWindow, protocol, net, shell, Menu, ipcMain } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs')
 const { pathToFileURL } = require('node:url')
@@ -19,7 +19,6 @@ if (!app.requestSingleInstanceLock()) {
 
 let janela = null
 
-const { ipcMain, dialog } = require('electron')
 const crypto = require('node:crypto')
 const os = require('node:os')
 const { spawn } = require('node:child_process')
@@ -121,17 +120,7 @@ async function verificarAtualizacaoWindows() {
     const installerAsset = release.assets?.find((asset) => asset.name === installerName && asset.state === 'uploaded')
     if (!installerAsset) throw new Error('O instalador desta versão não está disponível na Release.')
     if (!installerName.toLowerCase().endsWith('.exe')) throw new Error('A publicação não contém um instalador Windows válido.')
-    const choice = await dialog.showMessageBox(janela || undefined, {
-      type: 'info', title: 'Atualização disponível',
-      message: 'Uma nova versão do Ofício do Motor está disponível.',
-      detail: 'Versão instalada: ' + app.getVersion() + '\nNova versão: ' + latestVersion + '\nDeseja baixar e instalar agora?',
-      buttons: ['Atualizar agora', 'Depois'], defaultId: 0, cancelId: 1, noLink: true,
-    })
-    if (choice.response !== 0) {
-      const message = 'Atualização adiada. Você pode verificá-la novamente quando quiser.'
-      enviarStatusAtualizacao(message)
-      return { ok: true, updated: false, message }
-    }
+    // The Settings action is explicit user intent; no second confirmation is needed.
     enviarStatusAtualizacao('Baixando a atualização...')
     const safeName = installerName.replace(/[^a-zA-Z0-9._-]/g, '_')
     const installerPath = path.join(os.tmpdir(), safeName)
