@@ -34,21 +34,43 @@ export async function urlInstalador(sufixo: string): Promise<string | null> {
   }
 }
 
-// Resolve the APK from the stable release to avoid stale asset URLs after replacement.
+// Downloads the APK through GitHub's asset API. The browser_download_url can
+// intermittently return 404 for mutable stable-release tags; the asset API
+// resolves the current binary and redirects to a fresh, signed download URL.
 const API_RELEASE_ANDROID = 'https://api.github.com/repositories/1468219536/releases/tags/android-latest'
-const URL_APK_ANDROID_FALLBACK = 'https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk'
+const URL_RELEASE_ANDROID = 'https://github.com/oficiodomotor/oficiomotor.github.io/releases/tag/android-latest'
 
-export async function urlApkAndroid(): Promise<string> {
-  if (import.meta.env.MODE === 'test') return URL_APK_ANDROID_FALLBACK
-  try {
-    const r = await fetch(API_RELEASE_ANDROID, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
-    if (!r.ok) return URL_APK_ANDROID_FALLBACK
-    const dados = (await r.json()) as { tag_name?: string; assets?: { name: string; state?: string; browser_download_url: string }[] }
-    const apk = dados.tag_name === 'android-latest'
-      ? dados.assets?.find((asset) => asset.name === 'OficioDoMotor.apk' && asset.state === 'uploaded')
-      : undefined
-    return apk?.browser_download_url ?? URL_APK_ANDROID_FALLBACK
-  } catch {
-    return URL_APK_ANDROID_FALLBACK
+export async function baixarApkAndroid(): Promise<void> {
+  const releaseResponse = await fetch(API_RELEASE_ANDROID, {
+    headers: { Accept: 'application/vnd.github+json' },
+    cache: 'no-store',
+  })
+  if (!releaseResponse.ok) throw new Error('Could not check the APK release.')
+
+  const release = (await releaseResponse.json()) as {
+    tag_name?: string
+    assets?: { name: string; state?: string; url: string }[]
   }
+  const apk = release.tag_name === 'android-latest'
+    ? release.assets?.find((asset) => asset.name === 'OficioDoMotor.apk' && asset.state === 'uploaded')
+    : undefined
+  if (!apk) throw new Error('APK is not available in the stable release.')
+
+  const downloadResponse = await fetch(apk.url, {
+    headers: { Accept: 'application/octet-stream' },
+    cache: 'no-store',
+  })
+  if (!downloadResponse.ok) throw new Error('Could not download the APK.')
+
+  const blob = await downloadResponse.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = 'OficioDoMotor.apk'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
 }
+
+export { URL_RELEASE_ANDROID }
