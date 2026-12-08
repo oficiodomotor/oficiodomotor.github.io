@@ -591,8 +591,10 @@ const authCompat: any = {
       temporarySession = true
       await account.updatePrefs(options?.data ?? {})
       const url = new URL(options?.emailRedirectTo ?? window.location.origin)
-      url.searchParams.set('verification', '1')
-      await account.createVerification({ url: url.toString() })
+      url.searchParams.delete('verification')
+      await invokePublicApi('POST', '/auth/email/verification/request', {
+        redirectTo: url.toString(),
+      })
       await account.deleteSession({ sessionId: 'current' })
       temporarySession = false
       notifyAuthChanged('SIGNED_OUT')
@@ -614,9 +616,10 @@ const authCompat: any = {
       const internalEmployee = String(email).toLowerCase().endsWith('@login-funcionario.oficiodomotor.invalid')
       if (!user.emailVerification && !internalEmployee) {
         const verificationUrl = new URL(window.location.origin)
-        verificationUrl.searchParams.set('verification', '1')
         try {
-          await account.createVerification({ url: verificationUrl.toString() })
+          await invokePublicApi('POST', '/auth/email/verification/request', {
+            redirectTo: verificationUrl.toString(),
+          })
         } catch {
           await account.deleteSession({ sessionId: 'current' }).catch(() => null)
           throw new ApiError('Seu e-mail ainda não foi confirmado e não foi possível reenviar o link agora. Tente novamente mais tarde.', 403, 'email_not_confirmed')
@@ -642,9 +645,9 @@ const authCompat: any = {
   },
   async resetPasswordForEmail(email: string, options: any = {}) {
     try {
-      await account.createRecovery({
+      await invokePublicApi('POST', '/auth/email/recovery/request', {
         email: String(email).trim().toLowerCase(),
-        url: options.redirectTo ?? window.location.origin,
+        redirectTo: options.redirectTo ?? window.location.origin,
       })
       return { data: {}, error: null }
     } catch (cause) {
@@ -654,6 +657,27 @@ const authCompat: any = {
   async updateUser(attributes: any) {
     try {
       const params = new URLSearchParams(window.location.search)
+      const emailVerificationToken = params.get('emailVerificationToken')
+      const passwordRecoveryToken = params.get('passwordRecoveryToken')
+      if (emailVerificationToken) {
+        await invokePublicApi('POST', '/auth/email/verification/confirm', {
+          token: emailVerificationToken,
+        })
+        params.delete('emailVerificationToken')
+        window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''))
+        notifyAuthChanged('EMAIL_VERIFIED')
+        return { data: { user: null }, error: null }
+      }
+      if (passwordRecoveryToken) {
+        await invokePublicApi('POST', '/auth/email/recovery/complete', {
+          token: passwordRecoveryToken,
+          password: attributes.password,
+        })
+        params.delete('passwordRecoveryToken')
+        window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''))
+        notifyAuthChanged('PASSWORD_RECOVERY')
+        return { data: { user: null }, error: null }
+      }
       const userId = params.get('userId')
       const secret = params.get('secret')
       if (userId && secret && params.get('verification') === '1') {
