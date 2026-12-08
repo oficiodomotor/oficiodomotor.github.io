@@ -511,6 +511,10 @@ async function savePart(tables, profile, body, id = null) {
   officeWriteCheck(profile);
   ownerCheck(profile);
   const nome = requiredString(body.nome, "Nome da peça", 160);
+  const tipoVeiculo = requiredString(body.tipo_veiculo, "Tipo de veículo", 10).toLowerCase();
+  if (!["moto", "carro", "ambos"].includes(tipoVeiculo)) {
+    fail(422, "invalid_vehicle_type", "Escolha se a peça se aplica a motos, carros ou ambos.");
+  }
   const codigo = normalizePartCode(body.codigo);
   const value = moneyToCents(body.preco_venda ?? body.preco ?? 0, "Preço da peça");
   const quantidade = optionalInteger(body.quantidade_estoque ?? body.qtd ?? 0, "Estoque");
@@ -518,6 +522,7 @@ async function savePart(tables, profile, body, id = null) {
   const data = {
     nome,
     codigo,
+    tipo_veiculo: tipoVeiculo,
     preco_venda: centsToMoney(value),
     preco_venda_centavos: value,
     quantidade_estoque: quantidade ?? 0,
@@ -610,6 +615,7 @@ async function buildOrderDetail(tables, profile, orderId) {
       placa: motorcycle.placa,
       marca: motorcycle.marca,
       modelo: motorcycle.modelo,
+      tipo_veiculo: motorcycle.tipo_veiculo ?? "moto",
     },
     itens: items.map((item) =>
       normalizeMoneyRow(item, [["valor_unitario", "valor_unitario_centavos"]]),
@@ -1819,6 +1825,8 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
       ok: true,
       data: photos.map((photo) => ({
         id: photo.$id,
+        // Compatibilidade com o cliente legado: path identifica o arquivo no endpoint /photos/:id/content.
+        path: photo.$id,
         nome_arquivo: photo.nome_arquivo,
         mime_type: photo.mime_type,
         tamanho_bytes: photo.tamanho_bytes,
