@@ -153,6 +153,9 @@ jobs:
       - name: Build website and publish Android OTA bundle
         run: |
           npm run build
+          mkdir -p dist/downloads
+          cp android-release/OficioDoMotor.apk dist/downloads/OficioDoMotor.apk
+          cp android-release/OficioDoMotor.apk.sha256 dist/downloads/OficioDoMotor.apk.sha256
           (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*' 'ota/android/*' './ota/android/*')
           mkdir -p dist/ota/android
           cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip

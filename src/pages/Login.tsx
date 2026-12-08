@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
-import { URL_DOWNLOAD, URL_RELEASE_ANDROID, baixarApkAndroid, noSite, urlInstalador, urlSite } from '../lib/urlSite'
+import { URL_APK_ANDROID, URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
 
 const campo = 'campo'
 const urlRedirecionamentoAuth = () => import.meta.env.MODE === 'test' ? window.location.origin : urlSite()
@@ -185,15 +185,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
                   Baixar para Windows
                 </a>
                 <a
-                  href={URL_RELEASE_ANDROID}
-                  onClick={async (e) => {
-                    e.preventDefault()
-                    try {
-                      await baixarApkAndroid()
-                    } catch {
-                      window.location.href = URL_RELEASE_ANDROID
-                    }
-                  }}
+                  href={URL_APK_ANDROID}
                   className="download-app"
                   aria-label="Baixar aplicativo Oficio do Motor para Android"
                 >
