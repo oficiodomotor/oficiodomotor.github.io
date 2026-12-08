@@ -1,4 +1,5 @@
-import { Client, TablesDB } from "node-appwrite";
+import { Client, TablesDB, Users } from "node-appwrite";
+import { handleAuthEmailRoute } from "./src/auth-email.js";
 import { handlePublicQuote } from "./src/public-quote.js";
 import { handleAsaasWebhook } from "./src/asaas-webhook.js";
 
@@ -15,7 +16,7 @@ function headers(req) {
     "cache-control": "no-store, max-age=0",
     vary: "Origin",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "Content-Type",
+    "access-control-allow-headers": "Content-Type, X-Appwrite-User-JWT",
     "access-control-max-age": "600",
   };
   if (origin && ALLOWED_ORIGINS.has(origin)) {
@@ -28,7 +29,7 @@ function json(res, req, body, status = 200) {
   return res.json(body, status, headers(req));
 }
 
-function getTables(req) {
+function getAdminClient(req) {
   const endpoint = process.env.APPWRITE_FUNCTION_API_ENDPOINT;
   const project = process.env.APPWRITE_FUNCTION_PROJECT_ID;
   const key = req.headers?.["x-appwrite-key"];
@@ -38,11 +39,15 @@ function getTables(req) {
       code: "backend_not_configured",
     });
   }
-  const client = new Client()
-    .setEndpoint(endpoint)
-    .setProject(project)
-    .setKey(key);
-  return new TablesDB(client);
+  return new Client().setEndpoint(endpoint).setProject(project).setKey(key);
+}
+
+function getTables(req) {
+  return new TablesDB(getAdminClient(req));
+}
+
+function getUsers(req) {
+  return new Users(getAdminClient(req));
 }
 
 export default async function ({ req, res, log, error }) {
@@ -73,15 +78,27 @@ export default async function ({ req, res, log, error }) {
     }
   }
 
-  if (!path.startsWith("/quote/")) {
+  const isAuthEmailRoute = path.startsWith("/auth/email/");
+  if (!path.startsWith("/quote/") && !isAuthEmailRoute) {
     return json(res, req, { error: "not_found" }, 404);
   }
 
   try {
+    const tables = getTables(req);
+    if (isAuthEmailRoute) {
+      return await handleAuthEmailRoute({
+        req,
+        res,
+        tables,
+        users: getUsers(req),
+        json,
+        log,
+      });
+    }
     return await handlePublicQuote({
       req,
       res,
-      tables: getTables(req),
+      tables,
       json,
     });
   } catch (cause) {
