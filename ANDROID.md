@@ -1,49 +1,53 @@
 # Aplicativo Android — Ofício do Motor
 
-O APK oficial é compilado na nuvem pelo GitHub Actions e publicado diretamente no site. Não é necessário instalar Android Studio ou Android SDK.
+O APK oficial é compilado, assinado e validado pelo GitHub Actions. A distribuição é feita pelo GitHub Releases; o GitHub Pages hospeda o site e aponta para o canal estável do APK. Não há dependência de VPS.
 
-## Chave de assinatura criada
+## Chave de assinatura
 
-Foi criada uma chave de assinatura PKCS#12 permanente para o aplicativo. No computador autorizado, os arquivos estão em:
+A aplicação usa uma chave de assinatura PKCS#12 permanente. No computador autorizado, o backup está em:
 
 `C:\Users\iaras\Documents\OficioDoMotor-Release\`
 
 - `oficio-do-motor-release.p12`: chave privada de assinatura (backup essencial).
-- `GITHUB-ACTIONS-SECRETS.txt`: valores para configurar os quatro segredos privados do GitHub.
+- `GITHUB-ACTIONS-SECRETS.txt`: valores para configurar os segredos privados do GitHub.
 - `LEIA-ME.txt`: instruções de segurança e impressão digital do certificado.
 
-**Não publique, envie por e-mail/chat nem adicione esses arquivos ao repositório.** Mantenha duas cópias seguras da pasta, uma delas offline. Perder a chave pode impedir atualizações compatíveis para os usuários que instalaram o app.
+**Não publique, envie por e-mail/chat nem adicione esses arquivos ao repositório.** Mantenha cópias seguras, incluindo uma offline. Perder a chave pode impedir atualizações compatíveis para quem já instalou o aplicativo.
 
-## Etapa necessária: cadastrar os segredos no GitHub
+## Segredos necessários no GitHub
 
-O GitHub não permite que este fluxo de trabalho cadastre segredos privados por meio da integração disponível. É necessário fazer esta única etapa manualmente:
+Em **Settings → Secrets and variables → Actions**, configure:
 
-1. Abra o repositório `oficiodomotor/oficiodomotor.github.io` no GitHub.
-2. Acesse **Settings → Secrets and variables → Actions**.
-3. Clique em **New repository secret**.
-4. Abra localmente `GITHUB-ACTIONS-SECRETS.txt` na pasta indicada acima e crie os quatro segredos, copiando cada valor correspondente:
-   - `ANDROID_KEYSTORE_BASE64`
-   - `ANDROID_KEYSTORE_PASSWORD`
-   - `ANDROID_KEY_ALIAS`
-   - `ANDROID_KEY_PASSWORD`
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
-Não cole esses valores no chat. As duas senhas foram geradas automaticamente e são iguais para o formato PKCS#12.
+Não cole esses valores em chats, issues ou commits.
 
 ## Compilar e publicar
 
-Depois de cadastrar os quatro segredos:
+O workflow **Build and publish official Android APK** é executado ao atualizar o aplicativo na branch `main` ou manualmente em **Actions → Run workflow**. Ele:
 
-1. Abra **Actions** no repositório.
-2. Selecione **Build and publish official Android APK**.
-3. Clique em **Run workflow** e confirme.
+1. Executa os testes automatizados.
+2. Compila o APK de release com a chave oficial.
+3. Verifica a assinatura e calcula o SHA-256.
+4. Cria uma GitHub Release versionada (tag `android-v1.2.N`) com o APK e seu checksum.
+5. Atualiza o canal estável `android-latest`, sem alterar a release mais recente global usada pelo atualizador do aplicativo Windows.
+6. Publica o site no GitHub Pages, sem armazenar uma cópia do APK no Pages.
 
-O workflow compila a variante `release`, verifica a assinatura, publica o arquivo `public/downloads/OficioDoMotor.apk` e executa o deploy do site. O botão Android na tela de login só aparece quando o APK já estiver disponível.
+Link estável do APK:
 
-Link de download após a publicação:
-`https://oficiodomotor.github.io/downloads/OficioDoMotor.apk`
+`https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk`
+
+Histórico de versões:
+
+`https://github.com/oficiodomotor/oficiomotor.github.io/releases`
+
+O botão Android na tela de login abre o link estável do GitHub Releases. Cada versão também permanece disponível na respectiva release versionada.
 
 Antes de divulgar amplamente, teste instalação, login, navegação, fotos, uploads, links do WhatsApp e retorno do Android. A assinatura não elimina necessariamente os avisos do Android para instalações fora da Play Store.
 
 ## Versão do aplicativo
 
-Antes de cada lançamento, incremente `versionCode` e atualize `versionName` em `android/app/build.gradle`. Use sempre a mesma chave de assinatura criada para esta aplicação.
+O workflow define automaticamente `versionCode` e `versionName` a cada execução. Use sempre a mesma chave de assinatura criada para esta aplicação.

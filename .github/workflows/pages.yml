@@ -3,8 +3,8 @@ name: Deploy no GitHub Pages
 on:
   push:
     branches: [main]
-    # Alterações do app e do site são publicadas pelo fluxo do APK,
-    # que também inclui o APK oficial no mesmo deploy.
+    # Alterações do app e do site são publicadas pelo fluxo do APK.
+    # O instalador Android é distribuído separadamente pelo GitHub Releases.
     paths-ignore:
       - 'src/**'
       - 'public/**'
@@ -60,13 +60,6 @@ jobs:
       - name: Testes automatizados
         run: npm test
       - run: npm run build
-      - name: Preservar o APK oficial na publicação do site
-        run: |
-          mkdir -p dist/downloads
-          curl --fail --location --retry 3 --retry-all-errors \
-            https://oficiodomotor.github.io/downloads/OficioDoMotor.apk \
-            --output dist/downloads/OficioDoMotor.apk
-          test -s dist/downloads/OficioDoMotor.apk
       - name: Fallback SPA (rotas diretas como /orcamento/...)
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
