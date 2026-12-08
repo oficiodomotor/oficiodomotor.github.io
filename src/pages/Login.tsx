@@ -3,7 +3,6 @@ import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
 import { URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
-import { PainelAtualizacao } from '../components/AtualizadorApp'
 
 const campo = 'campo'
 const urlRedirecionamentoAuth = () => import.meta.env.MODE === 'test' ? window.location.origin : urlSite()
@@ -117,9 +116,6 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           </div>
           <h2 className="titulo text-3xl text-gray-800">{titulo}</h2>
           <p className="login-app-intro">Entre com seus dados para acessar sua oficina.</p>
-          {ehDesktop && <PainelAtualizacao />}
-
-
           {!supabaseConfigurado && (
             <p className="rounded bg-yellow-100 p-3 text-sm text-yellow-800">
               Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.
