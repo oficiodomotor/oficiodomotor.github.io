@@ -25,6 +25,10 @@ jobs:
         run: npm ci
       - name: Executar testes automatizados
         run: npm test
+      - name: Testar Function pública (Appwrite e e-mails)
+        run: |
+          npm ci --prefix functions/oficiomotor-public
+          npm test --prefix functions/oficiomotor-public
       - name: Instalar Chromium para testes E2E
         run: npx playwright install --with-deps chromium
       - name: Executar testes E2E isolados
