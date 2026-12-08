@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
-import { URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
+import { URL_DOWNLOAD, noSite, urlApkAndroid, urlInstalador, urlSite } from '../lib/urlSite'
 
 const campo = 'campo'
 const urlRedirecionamentoAuth = () => import.meta.env.MODE === 'test' ? window.location.origin : urlSite()
@@ -28,13 +28,10 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
   const [aviso, setAviso] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [linkWindows, setLinkWindows] = useState<string | null>(null)
+  const [linkAndroid, setLinkAndroid] = useState('https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk')
   const [senhaAlterada, setSenhaAlterada] = useState(false)
   const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
 
-  useEffect(() => {
-    if (!noSite || ehDesktop) return
-    urlInstalador('-win-x64.exe').then(setLinkWindows)
-  }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -181,12 +178,14 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <div className="downloads-lista">
                 <a
                   href={linkWindows ?? URL_DOWNLOAD}
+                  onMouseEnter={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
+                  onFocus={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
                   {...(linkWindows ? { download: true } : { target: '_blank', rel: 'noreferrer' })}
                   className="download-app"
                 >
                   Baixar para Windows
                 </a>
-                <a href="https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk" target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
+                <a href={linkAndroid} onMouseEnter={() => { void urlApkAndroid().then(setLinkAndroid) }} onFocus={() => { void urlApkAndroid().then(setLinkAndroid) }} target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
                   Baixar para Android
                 </a>
               </div>
