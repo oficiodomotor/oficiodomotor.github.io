@@ -13,7 +13,13 @@ const urlRecuperacaoSenha = () => {
 }
 
 export default function Login({ redefinir = false }: { redefinir?: boolean } = {}) {
-  const [modo, setModo] = useState<'entrar' | 'recuperar' | 'redefinir'>(() => redefinir || new URLSearchParams(window.location.search).get('recovery') === '1' || window.location.hash.includes('type=recovery') ? 'redefinir' : 'entrar')
+  const [modo, setModo] = useState<'entrar' | 'recuperar' | 'redefinir'>(() =>
+    redefinir ||
+    new URLSearchParams(window.location.search).has('passwordRecoveryToken') ||
+    window.location.hash.includes('type=recovery')
+      ? 'redefinir'
+      : 'entrar'
+  )
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [senhaNova, setSenhaNova] = useState('')
@@ -31,7 +37,9 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    if (params.get('verification') !== '1' || !params.get('userId') || !params.get('secret')) return
+    const hasCustomToken = params.has('emailVerificationToken')
+    const hasLegacyToken = params.get('verification') === '1' && params.has('userId') && params.has('secret')
+    if (!hasCustomToken && !hasLegacyToken) return
     let ativo = true
     void supabase.auth.updateUser({}).then(({ error }: any) => {
       if (!ativo) return
