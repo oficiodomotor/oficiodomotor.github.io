@@ -83,6 +83,17 @@ function Rotas() {
 
   if (carregando) return <div className="p-8 text-gray-600">Carregando...</div>
   if (!session) {
+    const authLinkParams = new URLSearchParams(location.search)
+    const hasAuthActionToken =
+      authLinkParams.has('emailVerificationToken') ||
+      authLinkParams.has('passwordRecoveryToken') ||
+      (authLinkParams.get('verification') === '1' &&
+        authLinkParams.has('userId') &&
+        authLinkParams.has('secret'))
+    // Links enviados por e-mail podem voltar à raiz do site. Priorize o
+    // formulário de autenticação para que Login processe o token antes
+    // de a página pública ser exibida.
+    if (hasAuthActionToken) return <Login />
     // No APK, a rota inicial deve abrir o login; a página pública fica apenas no navegador.
     if (location.pathname === '/' && !Capacitor.isNativePlatform()) return <SitePublico />
     if (/^\/cadastro\/?$/.test(location.pathname)) {
