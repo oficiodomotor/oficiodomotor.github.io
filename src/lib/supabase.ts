@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { account, ID, invokeApi, invokePublicApi, notifyAuthChanged, publicQuotePhotoUrl, ApiError } from './appwrite'
+import { createSignedUrls as createSignedUrlBatch } from './signedUrls'
 
 type CompatError = { message: string; code?: string; status?: number }
 type CompatResult = { data: any; error: CompatError | null; count?: number }
@@ -481,6 +482,14 @@ const storageStub = {
         } catch (cause) {
           return { data: null, error: errorOf(cause) }
         }
+      },
+      async createSignedUrls(paths: string[], expiresIn = 3600) {
+        if (bucket !== 'os-fotos' && bucket !== 'logos') {
+          return { data: null, error: new ApiError('Bucket não suportado.', 503, 'bucket_not_supported') }
+        }
+        return createSignedUrlBatch(paths, (path) =>
+          storageStub.from(bucket).createSignedUrl(path, expiresIn),
+        )
       },
       async remove(paths: string[]) {
         try {

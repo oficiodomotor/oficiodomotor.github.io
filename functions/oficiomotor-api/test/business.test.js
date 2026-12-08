@@ -308,3 +308,230 @@ test("a status change to in-progress refuses insufficient stock before opening a
   );
   assert.equal(transactionStarted, false);
 });
+
+
+test("creating a part stores the required vehicle type and initial stock movement atomically", async () => {
+  const staged = [];
+  let committed = false;
+  const tables = {
+    async createTransaction() {
+      return { $id: "tx-part" };
+    },
+    async createOperations({ transactionId, operations }) {
+      assert.equal(transactionId, "tx-part");
+      staged.push(...operations);
+    },
+    async updateTransaction({ commit }) {
+      committed = commit === true;
+    },
+    async getRow({ tableId, rowId }) {
+      assert.equal(tableId, "6b15fe470024021d7470");
+      return {
+        $id: rowId,
+        oficina_id: "office-1",
+        nome: "Filtro QA",
+        tipo_veiculo: "moto",
+        quantidade_estoque: 2,
+        estoque_minimo: 1,
+      };
+    },
+  };
+  const { state, json } = makeResponse();
+
+  await handleBusinessRoute({
+    req: {
+      method: "POST",
+      path: "/parts",
+      bodyJson: {
+        nome: "Filtro QA",
+        codigo: "QA-FILTRO-01",
+        preco_venda: 25.9,
+        quantidade_estoque: 2,
+        estoque_minimo: 1,
+        tipo_veiculo: "moto",
+      },
+      headers: {},
+    },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json,
+  });
+
+  assert.equal(state.result.status, 201);
+  assert.equal(committed, true);
+  const part = staged.find((operation) => operation.tableId === "6b15fe470024021d7470");
+  assert.equal(part?.data.tipo_veiculo, "moto");
+  const movement = staged.find((operation) => operation.tableId === "om_mov_estoque");
+  assert.equal(movement?.data.peca_id, part?.rowId);
+  assert.equal(movement?.data.origem, "cadastro_inicial");
+  assert.equal(movement?.data.saldo_posterior, 2);
+});
+
+test("updating a part persists the both-vehicle compatibility value", async () => {
+  let updated = null;
+  const tables = {
+    async getRow({ rowId }) {
+      return { $id: rowId, oficina_id: "office-1", nome: "Filtro QA", tipo_veiculo: "moto" };
+    },
+    async updateRow(args) {
+      updated = args;
+      return { $id: args.rowId, oficina_id: "office-1", ...args.data };
+    },
+  };
+  const { state, json } = makeResponse();
+
+  await handleBusinessRoute({
+    req: {
+      method: "PATCH",
+      path: "/parts/part-1",
+      bodyJson: {
+        nome: "Filtro QA",
+        codigo: "QA-FILTRO-01",
+        preco_venda: 25.9,
+        estoque_minimo: 1,
+        tipo_veiculo: "ambos",
+      },
+      headers: {},
+    },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json,
+  });
+
+  assert.equal(state.result.status, 200);
+  assert.equal(updated?.data.tipo_veiculo, "ambos");
+});
+
+test("part writes reject unsupported vehicle types before opening a transaction", async () => {
+  let transactionStarted = false;
+  const tables = {
+    async createTransaction() {
+      transactionStarted = true;
+      return { $id: "unexpected" };
+    },
+  };
+  const { json } = makeResponse();
+
+  await assert.rejects(
+    handleBusinessRoute({
+      req: {
+        method: "POST",
+        path: "/parts",
+        bodyJson: {
+          nome: "Peça inválida",
+          preco_venda: 10,
+          tipo_veiculo: "caminhao",
+        },
+        headers: {},
+      },
+      res: {},
+      tables,
+      profile: ownerProfile,
+      json,
+    }),
+    (error) => error.status === 422 && error.code === "invalid_vehicle_type",
+  );
+  assert.equal(transactionStarted, false);
+});
+
+
+test("order detail includes motorcycle vehicle type for compatible catalog filtering", async () => {
+  const tables = {
+    async getRow({ tableId, rowId }) {
+      if (tableId === "6b15fc450003d4ba9d5c" && rowId === "order-qa") {
+        return {
+          $id: "order-qa",
+          oficina_id: "office-1",
+          cliente_id: "client-qa",
+          moto_id: "motorcycle-qa",
+          status: "orcamento",
+          valor_total_centavos: 0,
+        };
+      }
+      if (tableId === "6b15fb2d0000897b8d30" && rowId === "client-qa") {
+        return {
+          $id: "client-qa",
+          oficina_id: "office-1",
+          nome: "Cliente QA",
+          telefone: "79998424306",
+        };
+      }
+      if (tableId === "6b15fbac0027176b74be" && rowId === "motorcycle-qa") {
+        return {
+          $id: "motorcycle-qa",
+          oficina_id: "office-1",
+          placa: "QAT6E28",
+          marca: "Honda",
+          modelo: "CG 160 QA",
+          tipo_veiculo: "moto",
+        };
+      }
+      return null;
+    },
+    async listRows() {
+      return { rows: [] };
+    },
+  };
+  const { state, json } = makeResponse();
+
+  await handleBusinessRoute({
+    req: { method: "GET", path: "/orders/order-qa", headers: {} },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json,
+  });
+
+  assert.equal(state.result.status, 200);
+  assert.equal(state.result.body.data.motos.tipo_veiculo, "moto");
+});
+
+
+test("order photo listing exposes the Appwrite photo ID as the signed-content path", async () => {
+  const tables = {
+    async getRow({ tableId, rowId }) {
+      assert.equal(tableId, "6b15fc450003d4ba9d5c");
+      assert.equal(rowId, "order-qa");
+      return { $id: "order-qa", oficina_id: "office-1", mecanico_id: null };
+    },
+    async listRows({ tableId, queries }) {
+      assert.equal(tableId, "6b15fd8a00294c5f3c58");
+      assert.ok(queries.some((query) => {
+        const parsed = JSON.parse(query);
+        return parsed.method === "equal" &&
+          parsed.attribute === "os_id" &&
+          parsed.values.includes("order-qa");
+      }));
+      return {
+        rows: [{
+          $id: "photo-qa",
+          oficina_id: "office-1",
+          os_id: "order-qa",
+          drive_file_id: "drive-file-qa",
+          nome_arquivo: "ofm-qa-photo.jpg",
+          mime_type: "image/jpeg",
+          tamanho_bytes: 29000,
+          status_upload: "pronto",
+          criado_em: "2026-12-08T12:00:00.000Z",
+        }],
+      };
+    },
+  };
+  const { state, json } = makeResponse();
+
+  await handleBusinessRoute({
+    req: { method: "GET", path: "/orders/order-qa/photos", headers: {} },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json,
+  });
+
+  assert.equal(state.result.status, 200);
+  assert.equal(state.result.body.data.length, 1);
+  assert.equal(state.result.body.data[0].id, "photo-qa");
+  assert.equal(state.result.body.data[0].path, "photo-qa");
+  assert.equal(state.result.body.data[0].status_upload, "pronto");
+});
