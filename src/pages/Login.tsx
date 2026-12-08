@@ -186,7 +186,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
                 >
                   Baixar para Windows
                 </a>
-                <a href="/downloads/OficioDoMotor.apk?v=3" download className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
+                <a href="https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk" target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
                   Baixar para Android
                 </a>
               </div>
