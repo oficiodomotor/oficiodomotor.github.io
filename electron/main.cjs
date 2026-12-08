@@ -40,9 +40,16 @@ function compararVersoes(a, b) {
   return 0
 }
 
-async function baixarArquivo(url, destino) {
-  const response = await fetch(url, { headers: { 'User-Agent': 'OficioDoMotor-Updater' } })
-  if (!response.ok || !response.body) throw new Error('Não foi possível baixar o instalador.')
+const GITHUB_REPO_API = 'https://api.github.com/repositories/1468219536'
+const GITHUB_API_HEADERS = {
+  Accept: 'application/octet-stream',
+  'User-Agent': 'OficioDoMotor-Updater',
+  'X-GitHub-Api-Version': '2022-11-28',
+}
+
+async function baixarAssetGithub(assetId, destino) {
+  const response = await fetch(`${GITHUB_REPO_API}/releases/assets/${assetId}`, { headers: GITHUB_API_HEADERS })
+  if (!response.ok || !response.body) throw new Error('Não foi possível baixar o instalador publicado.')
   await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destino))
 }
 
@@ -58,18 +65,35 @@ async function verificarAtualizacaoWindows() {
   }
   enviarStatusAtualizacao('Verificando atualizações...')
   try {
-    const response = await fetch('https://github.com/oficiodomotor/oficiodomotor.github.io/releases/latest/download/latest.json?cache=' + Date.now(), {
-      headers: { 'User-Agent': 'OficioDoMotor-Updater', 'Cache-Control': 'no-cache' },
+    const releaseResponse = await fetch(`${GITHUB_REPO_API}/releases/latest?cache=${Date.now()}`, {
+      headers: { ...GITHUB_API_HEADERS, Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' },
     })
-    if (!response.ok) throw new Error('Não foi possível consultar a versão publicada.')
-    const manifest = await response.json()
+    if (!releaseResponse.ok) throw new Error('Não foi possível consultar a versão publicada no GitHub.')
+    const release = await releaseResponse.json()
+    if (release.draft || release.prerelease || !String(release.tag_name || '').startsWith('desktop-v')) {
+      throw new Error('Não há uma versão estável do Windows publicada.')
+    }
+    const manifestAsset = release.assets?.find((asset) => asset.name === 'latest.json' && asset.state === 'uploaded')
+    if (!manifestAsset) throw new Error('A publicação não contém o manifesto de atualização.')
+    const manifestResponse = await fetch(`${GITHUB_REPO_API}/releases/assets/${manifestAsset.id}`, { headers: GITHUB_API_HEADERS })
+    if (!manifestResponse.ok) throw new Error('Não foi possível baixar o manifesto da atualização.')
+    const manifest = JSON.parse(await manifestResponse.text())
     const latestVersion = manifest.version
     const installerUrl = new URL(manifest.url)
     const expected = String(manifest.sha256 || '').toLowerCase()
+    const installerPathParts = installerUrl.pathname.split('/')
     if (!/^\d+\.\d+\.\d+$/.test(latestVersion || '') ||
+        release.tag_name !== `desktop-v${latestVersion}` ||
         installerUrl.protocol !== 'https:' ||
         installerUrl.hostname !== 'github.com' ||
-        !installerUrl.pathname.startsWith('/oficiodomotor/oficiodomotor.github.io/releases/download/desktop-v') ||
+        installerPathParts.length !== 7 ||
+        installerPathParts[1] !== 'oficiodomotor' ||
+        installerPathParts[2] !== 'oficiodomotor.github.io' ||
+        installerPathParts[3] !== 'releases' ||
+        installerPathParts[4] !== 'download' ||
+        installerPathParts[5] !== release.tag_name ||
+        !installerPathParts[6] ||
+
         !/^[a-f0-9]{64}$/.test(expected)) {
       throw new Error('O manifesto de atualização não é válido ou não é confiável.')
     }
@@ -78,7 +102,9 @@ async function verificarAtualizacaoWindows() {
       enviarStatusAtualizacao(message, 'success')
       return { ok: true, updated: false, message }
     }
-    const installerName = path.basename(installerUrl.pathname)
+    const installerName = installerPathParts[6]
+    const installerAsset = release.assets?.find((asset) => asset.name === installerName && asset.state === 'uploaded')
+    if (!installerAsset) throw new Error('O instalador desta versão não está disponível na Release.')
     if (!installerName.toLowerCase().endsWith('.exe')) throw new Error('A publicação não contém um instalador Windows válido.')
     const choice = await dialog.showMessageBox(janela || undefined, {
       type: 'info', title: 'Atualização disponível',
@@ -94,7 +120,7 @@ async function verificarAtualizacaoWindows() {
     enviarStatusAtualizacao('Baixando a atualização...')
     const safeName = installerName.replace(/[^a-zA-Z0-9._-]/g, '_')
     const installerPath = path.join(os.tmpdir(), safeName)
-    await baixarArquivo(installerUrl.toString(), installerPath)
+    await baixarAssetGithub(installerAsset.id, installerPath)
     const actual = await calcularSha256(installerPath)
     if (!/^[a-f0-9]{64}$/.test(expected) || actual !== expected) {
       fs.rmSync(installerPath, { force: true })
@@ -133,13 +159,19 @@ function abrirJanela() {
     return { action: 'deny' }
   })
   janela.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('app://')) {
+    let origemPermitida = url.startsWith('app://')
+    try {
+      origemPermitida = origemPermitida || new URL(url).origin === 'https://oficiodomotor.github.io'
+    } catch {}
+    if (!origemPermitida) {
       e.preventDefault()
       if (/^https?:|^mailto:/i.test(url)) shell.openExternal(url)
     }
   })
 
-  janela.loadURL('app://oficio/')
+  // Em produção, usa a origem HTTPS autorizada no Appwrite para autenticação/API.
+  // O protocolo local permanece disponível para desenvolvimento.
+  janela.loadURL(app.isPackaged ? 'https://oficiodomotor.github.io/' : 'app://oficio/')
   janela.on('closed', () => { janela = null })
 }
 

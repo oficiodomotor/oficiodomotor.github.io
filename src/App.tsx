@@ -94,8 +94,9 @@ function Rotas() {
     // formulário de autenticação para que Login processe o token antes
     // de a página pública ser exibida.
     if (hasAuthActionToken) return <Login />
-    // No APK, a rota inicial deve abrir o login; a página pública fica apenas no navegador.
-    if (location.pathname === '/' && !Capacitor.isNativePlatform()) return <SitePublico />
+    // No Android e no desktop, a rota inicial abre o login; a página pública fica no navegador.
+    const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
+    if (location.pathname === '/' && !Capacitor.isNativePlatform() && !ehDesktop) return <SitePublico />
     if (/^\/cadastro\/?$/.test(location.pathname)) {
       if (Capacitor.isNativePlatform()) return <Navigate to="/entrar" replace />
       return <CadastroOficina />
