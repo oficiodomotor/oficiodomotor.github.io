@@ -665,9 +665,18 @@ const authCompat: any = {
       const emailVerificationToken = params.get('emailVerificationToken')
       const passwordRecoveryToken = params.get('passwordRecoveryToken')
       if (emailVerificationToken) {
-        await invokePublicApi('POST', '/auth/email/verification/confirm', {
-          token: emailVerificationToken,
-        })
+        const confirmation = await invokePublicApi<{ emailVerification?: boolean }>(
+          'POST',
+          '/auth/email/verification/confirm',
+          { token: emailVerificationToken },
+        )
+        if (confirmation?.emailVerification !== true) {
+          throw new ApiError(
+            'O servidor ainda não confirmou a verificação do e-mail. Tente novamente.',
+            502,
+            'verification_not_persisted',
+          )
+        }
         params.delete('emailVerificationToken')
         window.history.replaceState({}, '', window.location.pathname + (params.toString() ? '?' + params.toString() : ''))
         notifyAuthChanged('EMAIL_VERIFIED')
