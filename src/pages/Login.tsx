@@ -32,11 +32,6 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
   const [senhaAlterada, setSenhaAlterada] = useState(false)
   const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
 
-  useEffect(() => {
-    if (!noSite || ehDesktop) return
-    urlInstalador('-win-x64.exe').then(setLinkWindows)
-    urlApkAndroid().then(setLinkAndroid)
-  }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -183,12 +178,14 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <div className="downloads-lista">
                 <a
                   href={linkWindows ?? URL_DOWNLOAD}
+                  onMouseEnter={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
+                  onFocus={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
                   {...(linkWindows ? { download: true } : { target: '_blank', rel: 'noreferrer' })}
                   className="download-app"
                 >
                   Baixar para Windows
                 </a>
-                <a href={linkAndroid} target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
+                <a href={linkAndroid} onMouseEnter={() => { void urlApkAndroid().then(setLinkAndroid) }} onFocus={() => { void urlApkAndroid().then(setLinkAndroid) }} target="_blank" rel="noreferrer" className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
                   Baixar para Android
                 </a>
               </div>
