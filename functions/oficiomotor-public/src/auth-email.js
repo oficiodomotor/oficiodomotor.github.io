@@ -177,6 +177,15 @@ async function listRecentToken(tables, emailHash, type) {
   return result.rows?.[0] ?? null;
 }
 
+export function shouldThrottleTokenResend(last, now) {
+  return Boolean(
+    last &&
+    !last.usado_em &&
+    Number.isFinite(Date.parse(last.criado_em)) &&
+    now.getTime() - Date.parse(last.criado_em) < RESEND_COOLDOWN_MS
+  );
+}
+
 async function invalidatePreviousTokens(tables, userId, type, now) {
   const result = await tables.listRows(tokenTableQuery([
     Query.equal("auth_user_id", userId),
@@ -209,10 +218,7 @@ async function issueToken({
 
   const emailHash = sha256(email);
   const last = await listRecentToken(tables, emailHash, type);
-  if (last && Number.isFinite(Date.parse(last.criado_em)) &&
-      now.getTime() - Date.parse(last.criado_em) < RESEND_COOLDOWN_MS) {
-    return;
-  }
+  if (shouldThrottleTokenResend(last, now)) return;
 
   await invalidatePreviousTokens(tables, user.$id, type, now);
 
