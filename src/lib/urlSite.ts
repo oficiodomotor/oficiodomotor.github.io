@@ -39,6 +39,7 @@ const API_RELEASE_ANDROID = 'https://api.github.com/repositories/1468219536/rele
 const URL_APK_ANDROID_FALLBACK = 'https://github.com/oficiodomotor/oficiomotor.github.io/releases/download/android-latest/OficioDoMotor.apk'
 
 export async function urlApkAndroid(): Promise<string> {
+  if (import.meta.env.MODE === 'test') return URL_APK_ANDROID_FALLBACK
   try {
     const r = await fetch(API_RELEASE_ANDROID, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' })
     if (!r.ok) return URL_APK_ANDROID_FALLBACK
