@@ -264,3 +264,206 @@ main button:disabled {
   .ofm-dashboard .placar,
   .ofm-clients-page .ofm-client-card { transition: none; }
 }
+
+/* ===== Consistência visual das telas complementares ===== */
+.ofm-client-detail,
+.ofm-settings-page,
+.ofm-catalog-page,
+.ofm-reminders-page,
+.ofm-new-os-page,
+.ofm-support-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-width: 0;
+}
+
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(form, .ofm-surface, .ofm-empty-surface) {
+  min-width: 0;
+  border: 1px solid rgba(154,164,178,.17);
+  border-radius: .95rem;
+  background: linear-gradient(155deg, rgba(28,38,51,.97), rgba(16,23,32,.99));
+  color: #d9e0e8;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 12px 28px rgba(0,0,0,.18);
+}
+
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(h1,h2,h3) {
+  color: var(--cromo, #e8edf3);
+  text-wrap: balance;
+}
+
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-width: 0;
+  border-color: rgba(154,164,178,.25);
+  background-color: #0e151e;
+  color: #e8edf3;
+  border-radius: .65rem;
+}
+
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(input,select,textarea)::placeholder {
+  color: #7f8b99;
+  opacity: 1;
+}
+
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(input,select,textarea):focus {
+  border-color: var(--tungstenio, #f2a03d);
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(242,160,61,.11);
+}
+
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(label,p,li) {
+  overflow-wrap: anywhere;
+}
+
+.ofm-client-detail > a:first-child {
+  width: fit-content;
+  color: #eeb46b;
+  font-weight: 700;
+  font-size: .86rem;
+}
+.ofm-client-detail .ofm-client-detail-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .65rem;
+}
+.ofm-client-detail .ofm-client-vehicle-card,
+.ofm-client-detail .ofm-client-history-card {
+  padding: 1rem;
+  border: 1px solid rgba(154,164,178,.15);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #1b2531, #121a23);
+  box-shadow: 0 8px 22px rgba(0,0,0,.15);
+}
+.ofm-client-detail .ofm-client-form { padding: clamp(1rem, 2.4vw, 1.5rem); }
+
+.ofm-settings-page > form { padding: clamp(1rem, 2.4vw, 1.5rem); }
+.ofm-settings-page .ofm-settings-section {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  border: 1px solid rgba(154,164,178,.16);
+  border-radius: .95rem;
+  background: linear-gradient(155deg, rgba(28,38,51,.96), rgba(17,24,33,.98));
+}
+.ofm-settings-page .ofm-settings-section + .ofm-settings-section { margin-top: .9rem; }
+
+.ofm-catalog-page > .ofm-catalog-toolbar {
+  padding: 1rem;
+  border: 1px solid rgba(154,164,178,.18);
+  border-radius: .9rem;
+  background: linear-gradient(150deg, #1c2632, #111821);
+}
+.ofm-catalog-page .ofm-catalog-form { padding: clamp(1rem, 2.4vw, 1.5rem); }
+.ofm-catalog-page .ofm-catalog-list { display: grid; gap: .7rem; }
+.ofm-catalog-page .ofm-catalog-item {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid rgba(154,164,178,.15);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #1b2531, #121a23);
+  box-shadow: 0 8px 22px rgba(0,0,0,.15);
+}
+.ofm-catalog-page .ofm-catalog-item :is(button,a) { min-height: 2.5rem; }
+
+.ofm-new-os-page > .ofm-new-os-section {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  border: 1px solid rgba(154,164,178,.17);
+  border-radius: .95rem;
+  background: linear-gradient(155deg, rgba(28,38,51,.97), rgba(16,23,32,.99));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 12px 28px rgba(0,0,0,.18);
+}
+.ofm-new-os-page .ofm-vehicle-match {
+  border: 1px solid rgba(73,173,133,.3);
+  border-radius: .75rem;
+  background: rgba(35,111,82,.15);
+  color: #bcebd6;
+}
+.ofm-new-os-page .ofm-vehicle-result {
+  border: 1px solid rgba(154,164,178,.15);
+  border-radius: .7rem;
+  background: rgba(255,255,255,.035);
+  color: #d9e0e8;
+}
+.ofm-new-os-page .ofm-new-os-submit { min-height: 3.1rem; letter-spacing: .01em; }
+
+.ofm-reminders-page .ofm-reminder-card {
+  padding: 1rem;
+  border: 1px solid rgba(154,164,178,.16);
+  border-radius: .85rem;
+  background: linear-gradient(145deg, #1b2531, #121a23);
+  box-shadow: 0 8px 22px rgba(0,0,0,.15);
+}
+.ofm-support-page .ofm-support-form,
+.ofm-support-page .ofm-support-ticket {
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  border: 1px solid rgba(154,164,178,.17);
+  border-radius: .95rem;
+  background: linear-gradient(155deg, rgba(28,38,51,.97), rgba(16,23,32,.99));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 12px 28px rgba(0,0,0,.18);
+}
+.ofm-support-page .ofm-support-ticket + .ofm-support-ticket { margin-top: .7rem; }
+
+@media (max-width: 640px) {
+  .ofm-client-detail, .ofm-settings-page, .ofm-catalog-page,
+  .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page { gap: .9rem; }
+  .ofm-catalog-page .ofm-catalog-item { padding: .85rem; }
+  .ofm-reminders-page .ofm-reminder-card { padding: .85rem; }
+}
+
+/* Ajustes finais de legibilidade em telas estreitas e mensagens de estado. */
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) [role="alert"] {
+  border: 1px solid rgba(239,100,100,.28);
+  border-radius: .75rem;
+  background: rgba(127,35,35,.18);
+  color: #ffc5c5;
+}
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) [role="status"] {
+  border: 1px solid rgba(73,173,133,.28);
+  border-radius: .75rem;
+  background: rgba(35,111,82,.16);
+  color: #bcebd6;
+}
+@media (max-width: 420px) {
+  :is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) .grid.grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) :is(button, a) {
+    overflow-wrap: anywhere;
+  }
+  .ofm-client-detail .ofm-client-detail-heading h1 { font-size: 1.45rem; }
+}
+
+/* Contraste tipográfico consistente nos cartões escuros. */
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) .text-gray-900,
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) .text-gray-800 {
+  color: #e3e9f0;
+}
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) .text-gray-700 {
+  color: #cbd5e1;
+}
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) .text-gray-600 {
+  color: #aeb9c7;
+}
+:is(.ofm-client-detail, .ofm-settings-page, .ofm-catalog-page, .ofm-reminders-page, .ofm-new-os-page, .ofm-support-page) .text-gray-500 {
+  color: #8996a6;
+}
+.ofm-catalog-page > div.rounded-xl {
+  border: 1px solid rgba(154,164,178,.17);
+  border-radius: .9rem;
+  background: linear-gradient(155deg, rgba(28,38,51,.97), rgba(16,23,32,.99));
+  color: #aeb9c7;
+}
+.ofm-support-page .ofm-support-ticket {
+  padding: 1rem;
+  border: 1px solid rgba(154,164,178,.16);
+  border-radius: .95rem;
+  background: linear-gradient(155deg, rgba(28,38,51,.97), rgba(16,23,32,.99));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.045), 0 12px 28px rgba(0,0,0,.18);
+}
+.ofm-support-page .ofm-support-empty {
+  padding: 1.5rem;
+  border: 1px dashed rgba(154,164,178,.3);
+  border-radius: .95rem;
+  color: #aeb9c7;
+  text-align: center;
+}

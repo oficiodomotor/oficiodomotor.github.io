@@ -121,7 +121,7 @@ export default function Lembretes() {
   const total = grupos.reduce((s, g) => s + g.itens.length, 0)
 
   return (
-    <div className="space-y-4">
+    <div className="ofm-reminders-page space-y-4">
       <CabecalhoPagina
         titulo="Retornos e lembretes"
         descricao="Lembre seus clientes da próxima revisão, troca de óleo ou manutenção na hora certa."
@@ -171,7 +171,7 @@ export default function Lembretes() {
                   <h2 className={`font-bold ${g.titulo === 'Já passou da data' ? 'text-red-700' : 'text-gray-800'}`}>{g.titulo}</h2>
                   <ul className="space-y-2">
                     {g.itens.map((l) => (
-                      <li key={l.id} className="space-y-2 rounded-xl bg-white p-4 shadow">
+                      <li key={l.id} className="ofm-reminder-card space-y-2">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <div className="font-semibold text-gray-800">{TIPO_ROTULO[l.tipo]}</div>

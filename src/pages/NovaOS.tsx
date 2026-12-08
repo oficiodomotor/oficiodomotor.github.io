@@ -173,10 +173,10 @@ export default function NovaOS() {
   const setNv = (k: keyof typeof n) => (e: { target: { value: string } }) => setN({ ...n, [k]: e.target.value })
 
   return (
-    <form onSubmit={salvar} className="space-y-4">
+    <form onSubmit={salvar} className="ofm-new-os-page space-y-4">
       <CabecalhoPagina titulo="Novo atendimento" descricao="Vamos começar identificando o veículo. Digite a placa para procurar um cadastro existente ou incluir um novo." />
 
-      <div className="space-y-2 rounded-xl bg-white p-4 shadow">
+      <div className="ofm-new-os-section space-y-2">
         <label className="text-sm font-medium text-gray-700">Placa do veículo</label>
         <div className="flex gap-2">
           <input
@@ -191,7 +191,7 @@ export default function NovaOS() {
         </div>
 
         {veiculo && (
-          <p className="rounded-lg bg-green-50 p-3 text-green-800">
+          <p className="ofm-vehicle-match p-3">
             Encontramos: <b>{nomeVeiculo(veiculo.tipo_veiculo)} · {formatarPlaca(veiculo.placa)}</b>
             <br />{veiculo.clientes?.nome} · {[veiculo.marca, veiculo.modelo].filter(Boolean).join(' ') || 'Sem marca e modelo informados'}
           </p>
@@ -203,7 +203,7 @@ export default function NovaOS() {
             <ul className="space-y-1">
               {achados.map((item) => (
                 <li key={item.id}>
-                  <button type="button" onClick={() => escolher(item)} className="w-full rounded-lg bg-gray-50 p-3 text-left active:bg-gray-100">
+                  <button type="button" onClick={() => escolher(item)} className="ofm-vehicle-result w-full rounded-lg p-3 text-left">
                     <b>{formatarPlaca(item.placa)}</b> · {item.clientes?.nome}
                     <span className="block text-sm text-gray-500">{nomeVeiculo(item.tipo_veiculo)} · {[item.marca, item.modelo].filter(Boolean).join(' ')}</span>
                   </button>
@@ -221,7 +221,7 @@ export default function NovaOS() {
       </div>
 
       {novo && !veiculo && (
-        <div className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <div className="ofm-new-os-section space-y-3">
           <h2 className="font-semibold text-gray-800">Quem é o dono deste veículo?</h2>
           {tipoAtendimento === 'ambos' && (
             <label className="block text-sm font-medium text-gray-700">
@@ -244,7 +244,7 @@ export default function NovaOS() {
       )}
 
       {(veiculo || novo) && (
-        <div className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <div className="ofm-new-os-section space-y-3">
           <label className="block text-sm font-medium text-gray-700">
             O que precisa ser feito?
             <textarea className={campo + ' mt-1'} rows={3} placeholder="Conte o que o cliente explicou. Ex.: barulho ao frear." value={defeito} onChange={(e) => setDefeito(e.target.value)} />
