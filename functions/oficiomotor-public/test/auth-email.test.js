@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { handleAuthEmailRoute } from "../src/auth-email.js";
+import { handleAuthEmailRoute, shouldThrottleTokenResend } from "../src/auth-email.js";
 
 function makeResponse() {
   const state = { result: null };
@@ -180,4 +180,17 @@ test("verification token remains available when Appwrite does not persist emailV
     (error) => error?.code === "verification_not_persisted" && error?.status === 502,
   );
   assert.equal(row.usado_em, null);
+});
+
+
+test("a consumed verification token does not block an immediate resend", () => {
+  const now = new Date("2026-12-08T12:00:00.000Z");
+  assert.equal(shouldThrottleTokenResend({
+    criado_em: "2026-12-08T11:59:00.000Z",
+    usado_em: "2026-12-08T11:59:30.000Z",
+  }, now), false);
+  assert.equal(shouldThrottleTokenResend({
+    criado_em: "2026-12-08T11:59:00.000Z",
+    usado_em: null,
+  }, now), true);
 });
