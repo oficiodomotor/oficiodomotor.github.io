@@ -4,6 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import AdminExtras from './AdminExtras'
 import AdminCobrancas from './AdminCobrancas'
 import AdminRecuperacaoCadastros from './AdminRecuperacaoCadastros'
+import AdminGestao from './AdminGestao'
 import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 
 type Oficina = {
@@ -44,7 +45,7 @@ export default function Admin() {
   const [carregandoAlertas, setCarregandoAlertas] = useState(false)
   const [erroAlertas, setErroAlertas] = useState('')
   const [salvandoAlerta, setSalvandoAlerta] = useState<string | null>(null)
-  const [aba, setAba] = useState<'oficinas' | 'cobrancas' | 'seguranca' | 'recuperacao' | 'solicitacoes' | 'recursos'>('oficinas')
+  const [aba, setAba] = useState<'oficinas' | 'cobrancas' | 'seguranca' | 'recuperacao' | 'solicitacoes' | 'recursos' | 'gestao'>('oficinas')
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -144,7 +145,7 @@ export default function Admin() {
 
       <main className="mx-auto max-w-7xl space-y-7 px-4 py-7 md:px-8">
         <nav className="flex flex-wrap gap-2 rounded-2xl border border-white/[0.08] bg-[#101925] p-2">
-          {[{id:'oficinas',label:'Oficinas'},{id:'cobrancas',label:'Cobranças Pix'},{id:'seguranca',label:`Segurança${alertas.some(a => !a.revisado_em) ? ` · ${alertas.filter(a => !a.revisado_em).length}` : ''}`},{id:'recuperacao',label:'Recuperar cadastros'},{id:'solicitacoes',label:'Solicitações'},{id:'recursos',label:'Recursos exclusivos'}].map(item => <button key={item.id} onClick={() => { setAba(item.id as typeof aba); if (item.id === 'seguranca') void carregarAlertas() }} className={"rounded-xl px-4 py-2.5 text-sm font-semibold transition "+(aba===item.id?"bg-orange-500 text-[#17130f]":"text-slate-300 hover:bg-white/5")}>{item.label}</button>)}
+          {[{id:'oficinas',label:'Oficinas'},{id:'cobrancas',label:'Cobranças Pix'},{id:'seguranca',label:`Segurança${alertas.some(a => !a.revisado_em) ? ` · ${alertas.filter(a => !a.revisado_em).length}` : ''}`},{id:'recuperacao',label:'Recuperar cadastros'},{id:'solicitacoes',label:'Solicitações'},{id:'recursos',label:'Recursos exclusivos'},{id:'gestao',label:'Usu?rios e auditoria'}].map(item => <button key={item.id} onClick={() => { setAba(item.id as typeof aba); if (item.id === 'seguranca') void carregarAlertas() }} className={"rounded-xl px-4 py-2.5 text-sm font-semibold transition "+(aba===item.id?"bg-orange-500 text-[#17130f]":"text-slate-300 hover:bg-white/5")}>{item.label}</button>)}
         </nav>
         {aba === 'oficinas' ? <>
         <section className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
@@ -288,7 +289,7 @@ export default function Admin() {
             {carregandoAlertas ? <p className="p-8 text-center text-sm text-slate-400">Carregando alertas...</p> : alertas.length === 0 ? <p className="p-8 text-center text-sm text-slate-400">Nenhuma tentativa de reutilização de trial registrada ainda.</p> : <div className="divide-y divide-white/[0.06]">{alertas.map(alerta => <article key={alerta.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between"><div className="min-w-0 space-y-2"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${alerta.revisado_em ? 'bg-slate-500/10 text-slate-400' : 'bg-amber-400/10 text-amber-300'}`}>{alerta.revisado_em ? 'Revisado' : 'Pendente'}</span><span className="text-xs text-slate-500">{new Date(alerta.criado_em).toLocaleString('pt-BR')}</span></div><p className="break-all text-sm font-semibold text-white">{alerta.email}</p><p className="text-sm text-slate-300">Telefone: {alerta.telefone}</p><p className="text-xs text-slate-400">{alerta.motivo === 'email_e_telefone_reutilizados' ? 'E-mail e telefone já utilizados em outro teste' : alerta.motivo === 'email_reutilizado' ? 'E-mail já utilizado em outro teste' : 'Telefone já utilizado em outro teste'}</p><p className="text-xs text-slate-500">Últimas 24h: {alerta.tentativas_email_24h} tentativa(s) com este e-mail · {alerta.tentativas_telefone_24h} com este telefone</p></div>{!alerta.revisado_em && <button onClick={() => void marcarAlertaRevisado(alerta)} disabled={salvandoAlerta === alerta.id} className="shrink-0 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">{salvandoAlerta === alerta.id ? 'Salvando...' : 'Marcar como revisado'}</button>}</article>)}</div>}
           </section>
           <p className="text-xs leading-relaxed text-slate-500">Limite desta versão: registra bloqueios do trial depois da confirmação do e-mail. Não registra tentativas de CAPTCHA reprovadas nem IP do visitante. Para acompanhar desafios automatizados, consulte as métricas do Turnstile no Cloudflare.</p>
-        </> : aba === 'recuperacao' ? <AdminRecuperacaoCadastros /> : <AdminExtras embedded section={aba} />}
+        </> : aba === 'recuperacao' ? <AdminRecuperacaoCadastros /> : aba === 'gestao' ? <AdminGestao /> : <AdminExtras embedded section={aba} />}
       </main>
     </div>
   )

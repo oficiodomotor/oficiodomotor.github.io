@@ -162,6 +162,54 @@ async function listOffices(tables, users) {
   return result;
 }
 
+async function listAdminUsers(tables, users) {
+  const [profiles, offices] = await Promise.all([
+    listAll(tables, TABLES.usuarios, [Query.orderDesc("criado_em")]),
+    listAll(tables, TABLES.oficinas),
+  ]);
+  const officeNames = new Map(offices.map((office) => [office.$id, office.nome]));
+  const result = [];
+  for (let offset = 0; offset < profiles.length; offset += 20) {
+    const batch = await Promise.all(profiles.slice(offset, offset + 20).map(async (profile) => {
+      let auth = null;
+      try { auth = await users.get({ userId: profile.$id }); } catch { /* perfil legado sem conta Auth */ }
+      return {
+        id: profile.$id,
+        nome: profile.nome ?? auth?.name ?? "Usu?rio sem nome",
+        email: auth?.email ?? null,
+        papel: profile.papel === "mecanico" ? "funcionario" : profile.papel ?? "indefinido",
+        oficina_id: profile.oficina_id ?? null,
+        oficina_nome: officeNames.get(profile.oficina_id) ?? null,
+        email_confirmado: auth?.emailVerification === true,
+        criado_em: profile.criado_em ?? auth?.$createdAt ?? null,
+        ultimo_acesso: auth?.accessedAt ?? null,
+        conta_auth_encontrada: Boolean(auth),
+      };
+    }));
+    result.push(...batch);
+  }
+  return result;
+}
+
+async function listAudit(tables) {
+  const page = await tables.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.auditoria,
+    queries: [Query.orderDesc("criado_em"), Query.limit(200)],
+    total: false,
+  });
+  return (page.rows || []).map((row) => ({
+    id: row.$id,
+    admin_id: row.admin_id ?? null,
+    email: row.email ?? null,
+    oficina_id: row.oficina_id ?? null,
+    acao: row.acao ?? "a??o administrativa",
+    motivo: row.motivo ?? null,
+    criado_em: row.criado_em ?? null,
+    detalhes: (() => { try { return JSON.parse(row.detalhes || "{}"); } catch { return {}; } })(),
+  }));
+}
+
 async function listAlerts(tables) {
   const rows = await listAll(tables, TABLES.alertas, [Query.orderDesc("criado_em")]);
   const since = Date.now() - 24 * 60 * 60 * 1000;
@@ -471,6 +519,7 @@ export function isKnownAdminPath(method, path) {
   const normalized = String(path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
   if (method === "GET" && [
     "/admin/access", "/admin/offices", "/admin/alerts", "/admin/payments",
+    "/admin/users", "/admin/audit",
     "/admin/plans", "/admin/support/requests", "/admin/features",
   ].includes(normalized)) return true;
   if (method === "POST" && [
@@ -509,6 +558,12 @@ export async function handleAdminRoute({
 
   if (method === "GET" && path === "/admin/offices") {
     return json(res, req, { ok: true, data: await listOffices(tables, users) });
+  }
+  if (method === "GET" && path === "/admin/users") {
+    return json(res, req, { ok: true, data: await listAdminUsers(tables, users) });
+  }
+  if (method === "GET" && path === "/admin/audit") {
+    return json(res, req, { ok: true, data: await listAudit(tables) });
   }
   if (method === "GET" && path === "/admin/alerts") {
     return json(res, req, { ok: true, data: await listAlerts(tables) });
@@ -581,6 +636,7 @@ export async function handleAdminRoute({
         atualizado_por: account.$id,
       },
     });
+    await audit(tables, account.$id, account.email, null, "alterar_preco_plano", "Pre?o de plano alterado no painel", { plano: plan, preco_anterior_centavos: existing.rows[0].preco_centavos ?? null, preco_novo_centavos: Math.round(price * 100) });
     return json(res, req, { ok: true });
   }
   if (method === "GET" && path === "/admin/support/requests") {
@@ -640,6 +696,7 @@ export async function handleAdminRoute({
         atualizado_em: new Date().toISOString(),
       },
     });
+    await audit(tables, account.$id, account.email, request.oficina_id, "atualizar_solicitacao", "Solicita??o atualizada no painel", { solicitacao_id: id, status_anterior: request.status, status_novo: status });
     return json(res, req, { ok: true });
   }
   if (method === "GET" && path === "/admin/features") {
@@ -690,6 +747,7 @@ export async function handleAdminRoute({
         atualizado_em: now,
       },
     });
+    await audit(tables, account.$id, account.email, officeId, "criar_recurso_oficina", "Recurso criado desativado", { recurso_id: row.$id, chave: key });
     return json(res, req, { ok: true, data: { ...row, id: row.$id, oficinas: { nome: office.nome } } }, 201);
   }
   const featureMatch = path.match(/^\/admin\/features\/([^/]+)$/);
@@ -709,6 +767,7 @@ export async function handleAdminRoute({
         atualizado_em: new Date().toISOString(),
       },
     });
+    await audit(tables, account.$id, account.email, feature.oficina_id, "alterar_recurso_oficina", "Permiss?o de recurso alterada", { recurso_id: id, chave: feature.chave, habilitado_anterior: feature.habilitado === true, habilitado_novo: body.habilitado === true });
     return json(res, req, { ok: true });
   }
 
@@ -732,6 +791,7 @@ export async function handleAdminRoute({
       rowId: officeId,
       data,
     });
+    await audit(tables, account.$id, account.email, officeId, "atualizar_assinatura_oficina", "Plano ou acesso alterado no painel", { plano_anterior: office.plano ?? null, plano_novo: plan, status_anterior: office.status_assinatura, status_novo: status });
     return json(res, req, { ok: true });
   }
 
@@ -750,6 +810,7 @@ export async function handleAdminRoute({
           revisado_por: account.$id,
         },
       });
+      await audit(tables, account.$id, account.email, null, "revisar_alerta_seguranca", "Alerta marcado como revisado", { alerta_id: alertId, email_alerta: alert.email ?? null });
     }
     return json(res, req, { ok: true });
   }
