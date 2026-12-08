@@ -24,7 +24,11 @@ const crypto = require('node:crypto')
 const os = require('node:os')
 const { spawn } = require('node:child_process')
 const { pipeline } = require('node:stream/promises')
-const { Readable } = require('node:stream')
+const { Readable, Transform } = require('node:stream')
+
+function registrarLogAtualizacao(message) {
+  try { fs.appendFileSync(require('node:path').join(app.getPath('userData'), 'updater.log'), '[' + new Date().toISOString() + '] ' + message + '\n', 'utf8') } catch {}
+}
 
 function enviarStatusAtualizacao(message, type = 'info') {
   if (janela && !janela.isDestroyed()) janela.webContents.send('updater:status', { message, type })
@@ -47,10 +51,21 @@ const GITHUB_API_HEADERS = {
   'X-GitHub-Api-Version': '2022-11-28',
 }
 
-async function baixarAssetGithub(assetId, destino) {
-  const response = await fetch(`${GITHUB_REPO_API}/releases/assets/${assetId}`, { headers: GITHUB_API_HEADERS })
-  if (!response.ok || !response.body) throw new Error('Não foi possível baixar o instalador publicado.')
-  await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destino))
+async function baixarAssetGithub(assetId, destino, tamanhoEsperado = 0) {
+  const response = await fetch(GITHUB_REPO_API + '/releases/assets/' + assetId, { headers: GITHUB_API_HEADERS })
+  if (!response.ok || !response.body) throw new Error('Não foi possível baixar o instalador publicado (HTTP ' + response.status + ').')
+  const total = Number(response.headers.get('content-length')) || tamanhoEsperado
+  let recebido = 0, ultimoPercentual = -1
+  const acompanhar = new Transform({ transform(chunk, encoding, callback) {
+    recebido += chunk.length
+    const percentual = total > 0 ? Math.min(100, Math.floor(recebido / total * 100)) : -1
+    if (percentual >= 0 && (percentual === 100 || percentual >= ultimoPercentual + 5)) { ultimoPercentual = percentual; enviarStatusAtualizacao('Baixando a atualização... ' + percentual + '%') }
+    callback(null, chunk)
+  } })
+  await pipeline(Readable.fromWeb(response.body), acompanhar, fs.createWriteStream(destino))
+  if (total > 0 && recebido !== total) throw new Error('O download foi interrompido: tamanho recebido diferente do esperado.')
+  if (!recebido) throw new Error('O GitHub retornou um instalador vazio.')
+  registrarLogAtualizacao('Download concluído: ' + recebido + ' bytes.')
 }
 
 async function calcularSha256(arquivo) {
@@ -120,23 +135,35 @@ async function verificarAtualizacaoWindows() {
     enviarStatusAtualizacao('Baixando a atualização...')
     const safeName = installerName.replace(/[^a-zA-Z0-9._-]/g, '_')
     const installerPath = path.join(os.tmpdir(), safeName)
-    await baixarAssetGithub(installerAsset.id, installerPath)
+    registrarLogAtualizacao('Iniciando download da versão ' + latestVersion + '. Tamanho esperado: ' + installerAsset.size + ' bytes.')
+    await baixarAssetGithub(installerAsset.id, installerPath, installerAsset.size)
     const actual = await calcularSha256(installerPath)
     if (!/^[a-f0-9]{64}$/.test(expected) || actual !== expected) {
       fs.rmSync(installerPath, { force: true })
       throw new Error('A verificação de integridade do instalador falhou. Nada foi instalado.')
     }
-    enviarStatusAtualizacao('Download concluído. Abrindo o instalador...')
-    const processo = spawn(installerPath, [], { detached: true, stdio: 'ignore' })
-    processo.unref()
-    app.quit()
-    return { ok: true, updated: true, message: 'O instalador foi iniciado.' }
+    enviarStatusAtualizacao('Download concluído. Conferindo integridade...')
+    const stats = fs.statSync(installerPath)
+    if (!stats.isFile() || stats.size !== installerAsset.size) throw new Error('O instalador baixado está incompleto. Tente novamente.')
+    registrarLogAtualizacao('SHA-256 validado para ' + installerName + '.')
+    enviarStatusAtualizacao('Integridade confirmada. Iniciando o instalador do Windows...')
+    await new Promise((resolve, reject) => {
+      const processo = spawn(installerPath, [], { detached: true, stdio: 'ignore', windowsHide: false })
+      processo.once('error', reject)
+      processo.once('spawn', resolve)
+    })
+    registrarLogAtualizacao('Processo do instalador iniciado com sucesso.')
+    enviarStatusAtualizacao('Instalador iniciado. O Ofício do Motor será fechado para concluir a atualização.')
+    setTimeout(() => app.quit(), 800)
+    return { ok: true, updated: true, message: 'Instalador iniciado. Siga as instruções do Windows para concluir a atualização.' }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Falha ao verificar atualizações.'
-    enviarStatusAtualizacao(message, 'error')
+    registrarLogAtualizacao('ERRO: ' + message)
+    enviarStatusAtualizacao('Não foi possível iniciar a atualização: ' + message, 'error')
     return { ok: false, message }
   }
 }
+
 ipcMain.handle('updater:check', () => verificarAtualizacaoWindows())
 
 
