@@ -955,10 +955,10 @@ export default function OSDetalhe() {
     `flex-1 rounded-lg px-4 py-2 text-center ${ativo ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700'}`
 
   return (
-    <div className="space-y-4">
+    <div className="ofm-os-detail flex flex-col space-y-4">
       <Link to="/os" className="text-orange-600">← Voltar para serviços</Link>
 
-      <div className="space-y-2 rounded-xl bg-white p-4 shadow">
+      <div className="ofm-os-summary space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-2xl font-bold text-gray-800">Atendimento #{os.numero}</h1>
           <span className={`rounded-full px-3 py-1 text-sm font-semibold ${COR[os.status]}`}>{ROTULO[os.status]}</span>
@@ -1048,7 +1048,7 @@ export default function OSDetalhe() {
       ) : (
         <ul className="space-y-2">
           {itens.map((i) => (
-            <li key={i.id} className="rounded-xl bg-white p-4 shadow">
+            <li key={i.id} className="ofm-os-item">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-semibold text-gray-800">{i.descricao}</div>
@@ -1067,7 +1067,7 @@ export default function OSDetalhe() {
         </ul>
       )}
 
-      {!funcionario && <div className="flex items-center justify-between rounded-xl bg-gray-800 p-4 text-white">
+      {!funcionario && <div className="ofm-os-total flex items-center justify-between p-4 text-white">
         <span>Total</span>
         <span className="text-2xl font-bold text-orange-400">{formatarMoeda(Number(os.valor_total))}</span>
       </div>}
@@ -1219,7 +1219,7 @@ export default function OSDetalhe() {
         </div>
       )}
 
-      {!funcionario && <div className="space-y-2 rounded-xl bg-white p-4 shadow">
+      {!funcionario && <div className="ofm-os-summary space-y-2">
         <h2 className="text-lg font-bold text-gray-800">Mostre o orçamento ao cliente</h2>
         <p className="text-sm text-gray-600">Envie um link pelo WhatsApp. O cliente vê os valores e pode aprovar ou recusar, sem criar conta.</p>
         <button className="w-full rounded-lg bg-green-600 px-4 py-3 font-semibold text-white" onClick={enviarOrcamentoWhats}>

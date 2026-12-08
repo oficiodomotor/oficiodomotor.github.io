@@ -105,7 +105,7 @@ export default function Clientes() {
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
   return (
-    <div className="space-y-4">
+    <div className="ofm-clients-page flex flex-col space-y-4">
       <CabecalhoPagina
         titulo="Clientes"
         descricao="Encontre seus clientes, consulte os veículos cadastrados e mantenha os contatos da oficina organizados."
@@ -113,7 +113,7 @@ export default function Clientes() {
       />
 
       {novo && (
-        <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <form onSubmit={salvar} className="ofm-client-form space-y-3">
           <h2 className="font-semibold text-gray-800">Dados do cliente</h2>
           <input className={campo} placeholder="Nome do cliente" required value={f.nome} onChange={set('nome')} />
           <input className={campo} placeholder="Telefone ou WhatsApp com DDD" inputMode="tel" value={f.telefone} onChange={set('telefone')} />
@@ -145,26 +145,26 @@ export default function Clientes() {
 
       {erro && <p role="alert" className="rounded-lg bg-red-100 p-3 text-red-700">{erro}</p>}
 
-      <input className={campo} placeholder="Buscar cliente pelo nome ou veículo pela placa" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <label className="ofm-clients-search"><span className="sr-only">Buscar cliente pelo nome ou veículo pela placa</span><svg viewBox="0 0 24 24" aria-hidden="true" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.2 4.2" /></svg><input placeholder="Buscar cliente pelo nome ou placa do veículo" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
 
       {carregando ? (
         <p className="text-gray-600">Carregando clientes...</p>
       ) : filtrada.length === 0 ? (
-        <div className="rounded-xl bg-white p-5 text-center shadow">
+        <div className="ofm-client-empty p-5 text-center">
           <p className="font-medium text-gray-800">{lista.length === 0 ? 'Ainda não há clientes cadastrados.' : 'Não encontramos esse cliente.'}</p>
           <p className="mt-1 text-sm text-gray-500">{lista.length === 0 ? 'Toque em “Novo cliente” para começar.' : 'Confira o nome ou a placa e tente novamente.'}</p>
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="ofm-client-list">
           {filtrada.map((c) => (
             <li key={c.id}>
-              <Link to={`/clientes/${c.id}`} className="block rounded-xl bg-white p-4 shadow active:bg-gray-50">
-                <div className="font-semibold text-gray-800">{c.nome}</div>
-                <div className="text-sm text-gray-500">{formatarTelefone(c.telefone) || 'Telefone não informado'}</div>
+              <Link to={`/clientes/${c.id}`} className="ofm-client-card">
+                <div className="ofm-client-card-name">{c.nome}</div>
+                <div className="ofm-client-card-meta">{formatarTelefone(c.telefone) || 'Telefone não informado'}</div>
                 {c.motos.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     {c.motos.map((v) => (
-                      <span key={v.id} className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-700">
+                      <span key={v.id} className="ofm-client-vehicle rounded-full px-3 py-1 text-xs">
                         {nomeVeiculo(v.tipo_veiculo)} · {formatarPlaca(v.placa)}{v.modelo ? ' · ' + v.modelo : ''}
                       </span>
                     ))}
