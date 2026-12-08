@@ -60,6 +60,22 @@ jobs:
       - name: Testes automatizados
         run: npm test
       - run: npm run build
+      - name: Preparar pacote OTA Android e manifesto validado por hash
+        shell: bash
+        run: |
+          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*' 'ota/android/*' './ota/android/*')
+          mkdir -p dist/ota/android
+          cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
+          bundle_size=$(stat -c%s dist/ota/android/bundle.zip)
+          test "$bundle_size" -le 157286400
+          bundle_sha256=$(sha256sum dist/ota/android/bundle.zip | cut -d ' ' -f1)
+          cat > dist/ota/android/latest.json <<EOF
+          {
+            "version": "${GITHUB_SHA}",
+            "url": "https://oficiodomotor.github.io/ota/android/bundle.zip",
+            "sha256": "${bundle_sha256}"
+          }
+          EOF
       - name: Fallback SPA (rotas diretas como /orcamento/...)
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

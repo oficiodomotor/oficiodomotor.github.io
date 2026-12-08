@@ -153,7 +153,7 @@ jobs:
       - name: Build website and publish Android OTA bundle
         run: |
           npm run build
-          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*')
+          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*' 'ota/android/*' './ota/android/*')
           mkdir -p dist/ota/android
           cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
           OTA_BUNDLE_SIZE=$(stat -c%s dist/ota/android/bundle.zip)
