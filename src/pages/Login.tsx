@@ -163,7 +163,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <button type="button" onClick={() => { setModo('recuperar'); setErro(''); setAviso('') }} className="link">
                 Esqueci minha senha (responsável)
               </button>
-              <a href="https://wa.me/5579998424306?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
+              <a href="https://wa.me/5579981412698?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
             </>
           )}
           {(modo === 'recuperar' || modo === 'redefinir') && (
