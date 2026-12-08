@@ -14,7 +14,7 @@ const endpoint = "https://nyc.cloud.appwrite.io/v1";
 const projectId = "6b15f1490026afaa0c2c";
 const functionId = "6b1606ad001a04e06e14";
 const execute = ["any"];
-const scopes = ["rows.read", "rows.write"];
+const scopes = ["rows.read", "rows.write", "users.read", "users.write"];
 
 function parseEnv(source) {
   const values = {};
@@ -77,6 +77,12 @@ async function main() {
     current.entrypoint === "index.js" &&
     JSON.stringify(sorted(current.execute)) === JSON.stringify([]) &&
     JSON.stringify(sorted(current.scopes)) === JSON.stringify(["rows.read"]);
+  const previousPublicConfig =
+    current.runtime === "node-22" &&
+    current.enabled === true &&
+    current.entrypoint === "index.js" &&
+    JSON.stringify(sorted(current.execute)) === JSON.stringify(execute) &&
+    JSON.stringify(sorted(current.scopes)) === JSON.stringify(["rows.read", "rows.write"]);
   const finalPublicConfig =
     current.runtime === "node-22" &&
     current.enabled === true &&
@@ -84,7 +90,7 @@ async function main() {
     JSON.stringify(sorted(current.execute)) === JSON.stringify(execute) &&
     JSON.stringify(sorted(current.scopes)) === JSON.stringify(scopes);
 
-  if (oldDiagnosticConfig) {
+  if (oldDiagnosticConfig || previousPublicConfig) {
     const updateParams = {
       functionId,
       name: "OficioMotor Public Quote",
@@ -96,7 +102,7 @@ async function main() {
       logging: true,
       entrypoint: "index.js",
       commands: "npm install",
-      description: "Função pública restrita a leitura e resposta de orçamentos por token. Não possui rotas administrativas, CRUD da oficina, uploads, estoque, equipes ou financeiro.",
+      description: "Função pública para orçamentos por token e e-mails de confirmação/recuperação com tokens próprios. Sem rotas de CRUD, equipes, estoque ou financeiro.",
     };
     const preserveFields = [
       "events", "schedule", "installationId", "providerRepositoryId",
