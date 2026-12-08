@@ -640,6 +640,11 @@ const authCompat: any = {
       notifyAuthChanged('SIGNED_OUT')
       return { error: null }
     } catch (cause) {
+      const code = Number((cause as any)?.code)
+      if (code === 401 || code === 404) {
+        notifyAuthChanged('SIGNED_OUT')
+        return { error: null }
+      }
       return { error: errorOf(cause) }
     }
   },
