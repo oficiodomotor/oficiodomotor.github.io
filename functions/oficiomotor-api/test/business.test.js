@@ -533,5 +533,6 @@ test("order photo listing exposes the Appwrite photo ID as the signed-content pa
   assert.equal(state.result.body.data.length, 1);
   assert.equal(state.result.body.data[0].id, "photo-qa");
   assert.equal(state.result.body.data[0].path, "photo-qa");
+  assert.equal(state.result.body.data[0].os_id, "order-qa");
   assert.equal(state.result.body.data[0].status_upload, "pronto");
 });

@@ -1825,6 +1825,8 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
       ok: true,
       data: photos.map((photo) => ({
         id: photo.$id,
+        // O adaptador compatível reaplica filtros locais após a consulta à rota da OS.
+        os_id: photo.os_id,
         // Compatibilidade com o cliente legado: path identifica o arquivo no endpoint /photos/:id/content.
         path: photo.$id,
         nome_arquivo: photo.nome_arquivo,
