@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { registrarEvento } from '../lib/telemetria'
 import { Emblema } from '../components/Cenario'
 
 import { urlRedirecionamentoAuth } from '../lib/urlSite'
@@ -59,6 +60,7 @@ export default function CadastroOficina() {
           },
         },
       })
+      if (!error) registrarEvento('cadastro_concluido', { plano })
       if (error) setErro(error.message)
       else if (data.session) navigate('/', { replace: true })
       else setConfirmacao(true)

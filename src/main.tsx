@@ -8,8 +8,10 @@ import './oficina.css'
 import './cinema.css'
 import './premium-polish.css'
 import App from './App'
+import { instalarCapturaErros } from './lib/telemetria'
 
 async function iniciarAplicacao() {
+  instalarCapturaErros()
   if (Capacitor.isNativePlatform()) {
     // O Android pode recriar o processo enquanto a câmera está aberta.
     // Registra e aguarda o ouvinte ANTES de montar o React para não perder

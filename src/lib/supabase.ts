@@ -876,6 +876,10 @@ export const supabase = ({
         const result = await invokeApi<any>('GET', '/admin/users')
         return { data: result.data, error: null }
       }
+      if (name === 'admin_metricas') {
+        const result = await invokeApi<any>('GET', '/admin/metrics')
+        return { data: result.data, error: null }
+      }
       if (name === 'admin_listar_auditoria') {
         const result = await invokeApi<any>('GET', '/admin/audit')
         return { data: result.data, error: null }

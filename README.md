@@ -64,3 +64,10 @@ O workflow `Ambiente de testes` roda em pull requests para `main` e executa test
 - `APPWRITE_BACKEND_MAP.md` e `GOOGLE_DRIVE_SETUP.md`: detalhes de integração.
 - `ANDROID.md` e `DESKTOP.md`: aplicativos nativos/desktop.
 - `PROJETO.md`, `DEPLOY.md` e `CONTINUAR.md`: **históricos**; não seguir como instrução operacional atual.
+
+## Fase 2 (base segura)
+
+Métricas administrativas agregadas (`GET /admin/metrics`), base de telemetria
+de funil/erros desligada por padrão e elegibilidade de lembretes sem envio
+estão documentadas em `FASE2_ATIVACAO.md`, incluindo definições, limites e
+os dados/decisões necessários para ativar cada item.

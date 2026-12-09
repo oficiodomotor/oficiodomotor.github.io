@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
+import { registrarEvento } from '../lib/telemetria'
 import { useAuth } from '../hooks/useAuth'
 import { soDigitos } from '../lib/formatos'
 import { reduzirImagem } from '../lib/imagem'
@@ -66,6 +67,7 @@ export default function Configuracoes() {
     if (error) {
       setErroAssinatura('Não foi possível solicitar o encerramento: ' + error.message)
     } else {
+      registrarEvento('assinatura_cancelamento_solicitado', { plano: of.plano ?? '' })
       setMsgAssinatura('Encerramento solicitado. Seu acesso permanece até o vencimento atual.')
       await recarregarPerfil()
     }
@@ -310,7 +312,7 @@ export default function Configuracoes() {
           A cobrança é mensal via Pix, sem débito automático. Para trocar de plano ou renovar, gere uma nova cobrança Pix do plano desejado; a troca passa a valer após a confirmação do pagamento.
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link to="/pix" className={botao}>
+          <Link to="/pix" className={botao} onClick={() => registrarEvento('checkout_pix_iniciado', { plano: of.plano ?? '', status: of.status_assinatura })}>
             {of.status_assinatura === 'teste' ? 'Escolher plano e gerar Pix' : 'Trocar de plano ou renovar'}
           </Link>
           {of.status_assinatura === 'ativo' && of.vencimento_assinatura && !of.cancelamento_agendado && (

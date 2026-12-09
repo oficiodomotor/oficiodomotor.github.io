@@ -1,5 +1,6 @@
 import { ID, Query } from "node-appwrite";
 import { ensureBillingPlans } from "./billing.js";
+import { computeAdminMetrics } from "./admin-metrics.js";
 import {
   canonicalEmail,
   normalizePhone,
@@ -632,7 +633,7 @@ export function isKnownAdminPath(method, path) {
   const normalized = String(path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
   if (method === "GET" && [
     "/admin/access", "/admin/offices", "/admin/alerts", "/admin/payments",
-    "/admin/users", "/admin/audit",
+    "/admin/users", "/admin/audit", "/admin/metrics",
     "/admin/plans", "/admin/support/requests", "/admin/features",
   ].includes(normalized)) return true;
   if (method === "POST" && [
@@ -676,6 +677,15 @@ export async function handleAdminRoute({
   if (method === "GET" && path === "/admin/users") {
     const data = await listAdminUsers(tables, users);
     return json(res, req, { ok: true, data, meta: listMeta(data) });
+  }
+  if (method === "GET" && path === "/admin/metrics") {
+    const [offices, payments, plans] = await Promise.all([
+      listAll(tables, TABLES.oficinas),
+      listAll(tables, TABLES.pagamentos),
+      listAll(tables, TABLES.planos),
+    ]);
+    const data = computeAdminMetrics({ offices, payments, plans });
+    return json(res, req, { ok: true, data });
   }
   if (method === "GET" && path === "/admin/audit") {
     const data = await listAudit(tables);

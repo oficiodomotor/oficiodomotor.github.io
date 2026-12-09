@@ -22,6 +22,23 @@ type Oficina = {
 }
 
 type Edicao = { plano: string; status: string }
+type MetricasAdmin = {
+  oficinas: { em_tolerancia: number; vencido_bloqueado: number; cancelamento_agendado: number }
+  mrr_estimado: { valor: number; oficinas_incluidas: number }
+  pagamentos_confirmados: {
+    oficinas_com_pagamento: number
+    participacao_sobre_total: number | null
+    receita_ultimos_30_dias: number
+    receita_mes_corrente: number
+  }
+  vencimentos: {
+    assinaturas_proximos_7_dias: number
+    valor_proximos_7_dias: number
+    testes_encerrando_proximos_3_dias: number
+  }
+}
+const dinheiroAdmin = (valor: number) =>
+  valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 type AlertaSeguranca = { id: string; email: string; telefone: string; motivo: string; criado_em: string; revisado_em: string | null; tentativas_email_24h: number; tentativas_telefone_24h: number }
 
 const dataCurta = (valor: string) => {
@@ -46,6 +63,7 @@ export default function Admin() {
   const [erroAlertas, setErroAlertas] = useState('')
   const [salvandoAlerta, setSalvandoAlerta] = useState<string | null>(null)
   const [aba, setAba] = useState<'oficinas' | 'cobrancas' | 'seguranca' | 'recuperacao' | 'solicitacoes' | 'recursos' | 'gestao'>('oficinas')
+  const [metricas, setMetricas] = useState<MetricasAdmin | null>(null)
 
   const carregar = useCallback(async () => {
     setCarregando(true)
@@ -64,6 +82,14 @@ export default function Admin() {
   }, [])
 
   useEffect(() => { void carregar() }, [carregar, session?.user.id])
+
+  useEffect(() => {
+    let ativo = true
+    void supabase.rpc('admin_metricas').then(({ data, error }) => {
+      if (ativo && !error && data) setMetricas(data as MetricasAdmin)
+    })
+    return () => { ativo = false }
+  }, [session?.user.id])
 
   const carregarAlertas = useCallback(async () => {
     setCarregandoAlertas(true)
@@ -180,6 +206,27 @@ export default function Admin() {
             </article>
           ))}
         </section>
+
+        {metricas && (
+          <section className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5 md:p-6">
+            <h2 className="text-lg font-bold">Receita e vencimentos</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                { label: 'MRR estimado', value: dinheiroAdmin(metricas.mrr_estimado.valor), detail: `${metricas.mrr_estimado.oficinas_incluidas} oficina(s) em período pago vigente` },
+                { label: 'Pix confirmado (30 dias)', value: dinheiroAdmin(metricas.pagamentos_confirmados.receita_ultimos_30_dias), detail: `${dinheiroAdmin(metricas.pagamentos_confirmados.receita_mes_corrente)} no mês corrente` },
+                { label: 'Vencimentos em 7 dias', value: String(metricas.vencimentos.assinaturas_proximos_7_dias), detail: `${dinheiroAdmin(metricas.vencimentos.valor_proximos_7_dias)} a renovar · ${metricas.vencimentos.testes_encerrando_proximos_3_dias} teste(s) encerrando em 3 dias` },
+                { label: 'Já pagaram alguma vez', value: String(metricas.pagamentos_confirmados.oficinas_com_pagamento), detail: metricas.pagamentos_confirmados.participacao_sobre_total === null ? 'Sem oficinas cadastradas' : `${Math.round(metricas.pagamentos_confirmados.participacao_sobre_total * 100)}% do total · ${metricas.oficinas.em_tolerancia} em tolerância · ${metricas.oficinas.cancelamento_agendado} com cancelamento agendado` },
+              ].map(item => (
+                <article key={item.label} className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#151f2c] to-[#101721] p-5">
+                  <p className="text-sm font-medium text-slate-400">{item.label}</p>
+                  <p className="mt-3 text-2xl font-bold tracking-tight text-slate-100">{item.value}</p>
+                  <p className="mt-1 text-xs text-slate-500">{item.detail}</p>
+                </article>
+              ))}
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-slate-500">MRR é estimativa pelo preço vigente das oficinas em período pago vigente; a cobrança é Pix mensal avulso, sem débito automático. “Já pagaram” não é conversão de coorte do trial. Definições em FASE2_ATIVACAO.md.</p>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5 md:p-6">
           <h2 className="text-lg font-bold">Novos clientes</h2>
