@@ -1,7 +1,7 @@
-﻿# DESKTOP.md: programa para Windows e Mac (Ofício do motor)
+# DESKTOP.md: programa para Windows e Mac (Ofício do motor)
 
 Repo: C:\Users\iaras\oficiodomotor.github.io (GitHub: oficiodomotor/oficiodomotor.github.io, branch main).
-Sistema atual: web (Vite + React + TypeScript + Supabase). O programa desktop é o mesmo sistema dentro de uma janela (Electron). O Supabase continua sendo o banco (precisa de internet).
+Sistema atual: web (Vite + React + TypeScript), com Appwrite como backend fonte da verdade e adaptador legado de compatibilidade. Em produção, o Electron abre o site oficial HTTPS dentro da janela para usar a mesma origem autorizada no Appwrite e evitar falhas CORS; o app exige internet. O protocolo local app:// fica reservado ao desenvolvimento.
 
 ## Compatibilidade Windows (limite técnico atual)
 - O desktop usa Electron 45, portanto requer Windows 10 ou posterior.
@@ -40,7 +40,7 @@ Use o Remote Desktop Commander. Leia C:\Users\iaras\oficiodomotor.github.io\DESK
 - [ ] 4. Build local do instalador Windows (.exe NSIS) e teste de abrir, logar e usar.
 - [ ] 5. GitHub Actions: build Windows x64+ARM64 + Mac ao criar uma tag `desktop-vX.Y.Z`, anexando os instaladores na Release.
 - [ ] 6. Ícone final, nome do app, link do WhatsApp abrindo no navegador padrão, impressão de orçamento.
-- [ ] 7. Atualização automática Windows a partir das Releases.
+- [x] 7. Atualização automática Windows pelas Releases: verificação automática na abertura e botão manual na tela de login e em Configurações; manifesto e instalador obtidos pela API de Releases e SHA-256 conferido.
 - [ ] 8. (Opcional) Assinatura de código Windows e Mac + notarização.
 
 ## Diário

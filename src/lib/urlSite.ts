@@ -33,3 +33,6 @@ export async function urlInstalador(sufixo: string): Promise<string | null> {
     return null
   }
 }
+
+// Public static download served by GitHub Pages (not the private-release API path).
+export const URL_APK_ANDROID = `${SITE_PUBLICO.replace(/\/$/, '')}/downloads/OficioDoMotor.apk`

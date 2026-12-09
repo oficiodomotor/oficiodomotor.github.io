@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
-import { URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
+import { URL_APK_ANDROID, URL_DOWNLOAD, noSite, urlInstalador, urlSite } from '../lib/urlSite'
 
 const campo = 'campo'
 const urlRedirecionamentoAuth = () => import.meta.env.MODE === 'test' ? window.location.origin : urlSite()
@@ -29,11 +29,8 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
   const [enviando, setEnviando] = useState(false)
   const [linkWindows, setLinkWindows] = useState<string | null>(null)
   const [senhaAlterada, setSenhaAlterada] = useState(false)
+  const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
 
-  useEffect(() => {
-    if (!noSite) return
-    urlInstalador('-win-x64.exe').then(setLinkWindows)
-  }, [])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -115,7 +112,6 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
           </div>
           <h2 className="titulo text-3xl text-gray-800">{titulo}</h2>
           <p className="login-app-intro">Entre com seus dados para acessar sua oficina.</p>
-
           {!supabaseConfigurado && (
             <p className="rounded bg-yellow-100 p-3 text-sm text-yellow-800">
               Configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY no arquivo .env.
@@ -167,7 +163,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <button type="button" onClick={() => { setModo('recuperar'); setErro(''); setAviso('') }} className="link">
                 Esqueci minha senha (responsável)
               </button>
-              <a href="https://wa.me/5579998424306?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
+              <a href="https://wa.me/5579981412698?text=Ol%C3%A1!%20Quero%20falar%20sobre%20o%20Of%C3%ADcio%20do%20Motor." target="_blank" rel="noopener noreferrer" className="link">Falar com a equipe</a>
             </>
           )}
           {(modo === 'recuperar' || modo === 'redefinir') && (
@@ -175,18 +171,24 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               Voltar para entrar
             </button>
           )}
-          {noSite && (
+          {noSite && !ehDesktop && (
             <div className="downloads-entrada mt-5 border-t border-gray-700 pt-4 text-center">
               <p className="mb-3 text-sm text-gray-400">Acesse pelo navegador ou use o aplicativo</p>
               <div className="downloads-lista">
                 <a
                   href={linkWindows ?? URL_DOWNLOAD}
+                  onMouseEnter={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
+                  onFocus={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
                   {...(linkWindows ? { download: true } : { target: '_blank', rel: 'noreferrer' })}
                   className="download-app"
                 >
                   Baixar para Windows
                 </a>
-                <a href="/downloads/OficioDoMotor.apk?v=3" download className="download-app" aria-label="Baixar aplicativo Ofício do Motor para Android">
+                <a
+                  href={URL_APK_ANDROID}
+                  className="download-app"
+                  aria-label="Baixar aplicativo Oficio do Motor para Android"
+                >
                   Baixar para Android
                 </a>
               </div>

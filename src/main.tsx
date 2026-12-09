@@ -6,6 +6,7 @@ import { guardarResultadoCamera, type ResultadoFotoCamera } from './lib/cameraRe
 import './index.css'
 import './oficina.css'
 import './cinema.css'
+import './premium-polish.css'
 import App from './App'
 
 async function iniciarAplicacao() {

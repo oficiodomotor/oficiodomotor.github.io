@@ -100,6 +100,12 @@ export default function Admin() {
 
   async function atualizar(oficina: Oficina) {
     const edicao = edicoes[oficina.id] ?? { plano: 'basico', status: 'bloqueado' }
+    if (edicao.status === 'bloqueado' && oficina.status_assinatura !== 'bloqueado') {
+      const confirmado = window.confirm(
+        `Bloquear o acesso de ${oficina.nome}? A oficina ficará em modo de consulta até ser liberada novamente.`,
+      )
+      if (!confirmado) return
+    }
     setSalvando(oficina.id)
     setErro('')
     setAviso('')

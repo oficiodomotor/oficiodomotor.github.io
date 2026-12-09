@@ -9,7 +9,9 @@ on:
       - main
     paths:
       - '.github/workflows/android-apk.yml'
-      - '.github/workflows/vps-apk-distribution.yml'
+      - '.github/workflows/pages.yml'
+      - 'src/pages/Login.tsx'
+      - 'ANDROID.md'
       - 'src/**'
       - 'public/**'
       - 'package.json'
@@ -20,7 +22,7 @@ on:
       - 'android/**'
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -31,7 +33,7 @@ concurrency:
 
 jobs:
   build-release:
-    name: Build signed APK and publish it on the website
+    name: Build and verify signed Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -90,7 +92,6 @@ jobs:
       - name: Build web app and sync Capacitor
         run: |
           npm run build
-          rm -f dist/downloads/OficioDoMotor.apk
           npx cap sync android
 
       - name: Build signed release APK
@@ -107,13 +108,55 @@ jobs:
           test -s "$APK"
           "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
 
+      - name: Prepare APK release assets
+        run: |
+          mkdir -p android-release
+          cp android/app/build/outputs/apk/release/app-release.apk android-release/OficioDoMotor.apk
+          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 "  OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
+
+      - name: Publish versioned Android GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v1.2.${{ github.run_number }}
+          name: Ofício do Motor Android 1.2.${{ github.run_number }}
+          body: |
+            Versão oficial do aplicativo Android.
+
+            - Pacote: br.com.oficiodomotor.gestao
+            - Versão: 1.2.${{ github.run_number }}
+            - APK validado pelo GitHub Actions.
+          files: |
+            android-release/OficioDoMotor.apk
+            android-release/OficioDoMotor.apk.sha256
+          fail_on_unmatched_files: true
+          make_latest: false
+
+      - name: Update stable Android download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Ofício do Motor Android — versão mais recente
+          body: |
+            Canal estável de download do APK Android. O arquivo é atualizado a cada publicação validada.
+
+            Versão publicada: 1.2.${{ github.run_number }}
+          files: |
+            android-release/OficioDoMotor.apk
+            android-release/OficioDoMotor.apk.sha256
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: false
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
       - name: Build website and publish Android OTA bundle
         run: |
           npm run build
-          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*')
+          mkdir -p dist/downloads
+          cp android-release/OficioDoMotor.apk dist/downloads/OficioDoMotor.apk
+          cp android-release/OficioDoMotor.apk.sha256 dist/downloads/OficioDoMotor.apk.sha256
+          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*' 'ota/android/*' './ota/android/*')
           mkdir -p dist/ota/android
           cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
           OTA_BUNDLE_SIZE=$(stat -c%s dist/ota/android/bundle.zip)
@@ -127,8 +170,6 @@ jobs:
             "sha256": "${OTA_SHA256}"
           }
           EOF
-          mkdir -p dist/downloads
-          cp android/app/build/outputs/apk/release/app-release.apk dist/downloads/OficioDoMotor.apk
           cp dist/index.html dist/404.html
 
       - name: Upload website

@@ -42,11 +42,11 @@ export default function Suporte() {
     setTitulo(''); setDescricao(''); setAviso('Solicitação enviada. Você poderá acompanhar o andamento aqui.')
     await carregar()
   }
-  return <div className="space-y-6">
+  return <div className="ofm-support-page space-y-6">
     <CabecalhoPagina contexto="Estamos aqui para ajudar" titulo="Ajuda e melhorias" descricao="Tire dúvidas, conte o que não está funcionando ou sugira uma melhoria para sua oficina." />
     {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
     {aviso && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{aviso}</p>}
-    <form onSubmit={enviar} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+    <form onSubmit={enviar} className="ofm-support-form space-y-4">
       <h2 className="text-lg font-bold text-gray-900">Nova solicitação</h2>
       <label className="block text-sm font-medium text-gray-700">Tipo
         <select className={campo+' mt-1'} value={categoria} onChange={e=>setCategoria(e.target.value)}>
@@ -68,7 +68,7 @@ export default function Suporte() {
     </form>
     <section className="space-y-3">
       <div><h2 className="text-lg font-bold text-gray-900">Minhas solicitações</h2><p className="text-sm text-gray-500">Acompanhe as respostas e o andamento.</p></div>
-      {lista.length===0 ? <p className="rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">Você ainda não enviou solicitações.</p> : lista.map(s=><article key={s.id} className="space-y-2 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+      {lista.length===0 ? <p className="ofm-support-empty">Você ainda não enviou solicitações.</p> : lista.map(s=><article key={s.id} className="ofm-support-ticket space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold text-gray-900">{s.titulo}</h3><span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">{statusLabel[s.status]??s.status}</span></div>
         <p className="text-sm text-gray-600">{s.descricao}</p>
         <p className="text-xs text-gray-500">{s.categoria==='melhoria'?'Melhoria':s.categoria==='correcao'?'Correção':'Dúvida'} · {s.escopo==='exclusivo'?'Exclusiva':'Pode ser geral'} · {new Date(s.criado_em).toLocaleDateString('pt-BR')}</p>

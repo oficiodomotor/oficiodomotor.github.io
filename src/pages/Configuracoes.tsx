@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import CabecalhoPagina from '../components/CabecalhoPagina'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
@@ -13,7 +14,7 @@ import { PainelAtualizacao } from '../components/AtualizadorApp'
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
 const botao = 'rounded-lg bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 disabled:opacity-60'
-const cartao = 'space-y-3 rounded-xl bg-white p-4 shadow'
+const cartao = 'ofm-settings-section space-y-3'
 
 type Funcionario = {
   id: string
@@ -50,8 +51,26 @@ export default function Configuracoes() {
   const [funcionarioEmAcao, setFuncionarioEmAcao] = useState<string | null>(null)
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([])
   const [codigoAcesso, setCodigoAcesso] = useState<CodigoAcesso | null>(null)
+  const [cancelandoAssinatura, setCancelandoAssinatura] = useState(false)
+  const [msgAssinatura, setMsgAssinatura] = useState('')
+  const [erroAssinatura, setErroAssinatura] = useState('')
   const [erroEquipe, setErroEquipe] = useState('')
   const [msgEquipe, setMsgEquipe] = useState('')
+
+  async function cancelarAssinatura() {
+    if (!window.confirm('Solicitar o encerramento da assinatura? Não haverá nova cobrança e o acesso permanece até o fim do período já pago.')) return
+    setCancelandoAssinatura(true)
+    setMsgAssinatura('')
+    setErroAssinatura('')
+    const { error } = await supabase.rpc('solicitar_cancelamento_assinatura')
+    if (error) {
+      setErroAssinatura('Não foi possível solicitar o encerramento: ' + error.message)
+    } else {
+      setMsgAssinatura('Encerramento solicitado. Seu acesso permanece até o vencimento atual.')
+      await recarregarPerfil()
+    }
+    setCancelandoAssinatura(false)
+  }
 
   async function carregarFuncionarios() {
     const { data, error } = await supabase
@@ -210,7 +229,7 @@ export default function Configuracoes() {
 
 
   return (
-    <div className="space-y-5">
+    <div className="ofm-settings-page space-y-5">
       <CabecalhoPagina
         contexto="Organização da oficina"
         titulo="Ajustes da oficina"
@@ -287,6 +306,26 @@ export default function Configuracoes() {
         {of.vencimento_assinatura && <p className="text-sm text-gray-600">Vencimento atual: {dataTeste(of.vencimento_assinatura)}.</p>}
         {assin.vencimentoPendente && <p className="text-sm text-amber-700">Sua assinatura ativa ainda não tem vencimento cadastrado. O acesso atual foi preservado; procure o suporte para regularização.</p>}
         {of.cancelamento_agendado && <p className="text-sm text-amber-700">A renovação foi cancelada. O acesso permanece até o vencimento.</p>}
+        <p className="text-sm text-gray-600">
+          A cobrança é mensal via Pix, sem débito automático. Para trocar de plano ou renovar, gere uma nova cobrança Pix do plano desejado; a troca passa a valer após a confirmação do pagamento.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/pix" className={botao}>
+            {of.status_assinatura === 'teste' ? 'Escolher plano e gerar Pix' : 'Trocar de plano ou renovar'}
+          </Link>
+          {of.status_assinatura === 'ativo' && of.vencimento_assinatura && !of.cancelamento_agendado && (
+            <button
+              type="button"
+              disabled={cancelandoAssinatura}
+              onClick={() => void cancelarAssinatura()}
+              className="rounded-lg border border-red-300 bg-white px-5 py-3 font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+            >
+              {cancelandoAssinatura ? 'Solicitando...' : 'Solicitar encerramento'}
+            </button>
+          )}
+        </div>
+        {msgAssinatura && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msgAssinatura}</p>}
+        {erroAssinatura && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erroAssinatura}</p>}
       </section>
 
       <section className={cartao}>

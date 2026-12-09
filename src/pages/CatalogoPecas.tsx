@@ -169,8 +169,8 @@ export default function CatalogoPecas() {
   )
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-gray-200 bg-white p-4">
+    <div className="ofm-catalog-page space-y-4">
+      <div className="ofm-catalog-toolbar">
         <h2 className="font-semibold text-gray-800">Peças e materiais</h2>
         <p className="mt-1 text-sm text-gray-600">Veja o que tem disponível, defina um mínimo e receba um alerta quando precisar repor.</p>
       </div>
@@ -194,7 +194,7 @@ export default function CatalogoPecas() {
       )}
 
       {aberto && perfil?.papel === 'dono' && (
-        <form onSubmit={salvar} className="space-y-3 rounded-xl bg-white p-4 shadow">
+        <form onSubmit={salvar} className="ofm-catalog-form space-y-3">
           <h3 className="font-semibold text-gray-800">{editId ? 'Editar item' : 'Adicionar ao estoque'}</h3>
           <input className={campo} placeholder="Nome da peça ou material" required value={f.nome} onChange={set('nome')} />
           <input className={campo} placeholder="Código ou referência (opcional)" value={f.codigo} onChange={set('codigo')} />
@@ -237,9 +237,9 @@ export default function CatalogoPecas() {
           {lista.length === 0 ? 'Seu estoque ainda está vazio. Cadastre as peças e materiais que costuma usar.' : 'Nenhum item encontrado.'}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="ofm-catalog-list">
           {filtrada.map((p) => (
-            <li key={p.id} className="rounded-xl bg-white p-4 shadow">
+            <li key={p.id} className="ofm-catalog-item">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="font-semibold text-gray-800">{p.nome}</div>

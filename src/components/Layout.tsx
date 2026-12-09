@@ -63,7 +63,7 @@ export default function Layout() {
 
   return (
     <div className="min-h-full md:flex">
-      <aside className="menu-lateral hidden md:flex md:w-64 md:flex-col text-white">
+      <aside className="menu-lateral hidden md:flex md:w-64 md:flex-col md:sticky md:top-0 md:h-screen md:shrink-0 md:overflow-y-auto text-white">
         <div className="px-5 pb-5 pt-7">
           <div className="marca">
             <Emblema tamanho={46} />
@@ -93,7 +93,7 @@ export default function Layout() {
         </button>
       </aside>
 
-      <div className="area-principal flex-1 pb-24 md:pb-0">
+      <div className="area-principal min-w-0 flex-1 pb-24 md:pb-0">
         <div className="topo-desktop">
           <span className="titulo text-lg uppercase tracking-widest text-gray-600">
             {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}
@@ -121,7 +121,7 @@ export default function Layout() {
             )}
           </div>
         )}
-        <main className="mx-auto max-w-5xl p-4 md:p-8">
+        <main className="shell-content mx-auto w-full max-w-[84rem] p-4 md:px-8 md:py-7">
           <Outlet />
         </main>
       </div>

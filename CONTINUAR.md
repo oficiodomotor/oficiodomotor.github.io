@@ -1,4 +1,6 @@
-﻿# CONTINUAR.md: como retomar o projeto em qualquer conta do Claude
+> **Documento histórico — não é a fonte de verdade atual.** Ele descreve uma fase anterior do projeto (incluindo Supabase e/ou Netlify/Vercel). Para arquitetura, deploy e operação atuais, consulte o `README.md` na raiz do repositório.
+
+# CONTINUAR.md: como retomar o projeto em qualquer conta do Claude
 
 ## Comando único (colar numa conversa nova, com o Remote Desktop Commander conectado)
 

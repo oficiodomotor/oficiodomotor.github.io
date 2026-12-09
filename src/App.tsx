@@ -30,6 +30,17 @@ const Contratacao = lazy(() => import('./pages/Contratacao'))
 const CadastroOficina = lazy(() => import('./pages/CadastroOficina'))
 const PrimeiroAcessoFuncionario = lazy(() => import('./pages/PrimeiroAcessoFuncionario'))
 
+function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
+  return (
+    <div role="status" aria-live="polite" aria-label={texto} className="mx-auto w-full max-w-3xl space-y-3 p-8">
+      <p className="text-gray-600">{texto}</p>
+      <div aria-hidden="true" className="h-4 w-2/3 animate-pulse rounded bg-gray-200" />
+      <div aria-hidden="true" className="h-4 w-1/2 animate-pulse rounded bg-gray-200" />
+      <div aria-hidden="true" className="h-24 animate-pulse rounded-xl bg-gray-100" />
+    </div>
+  )
+}
+
 function RestaurarRotaCamera() {
   const navigate = useNavigate()
 
@@ -81,7 +92,7 @@ function Rotas() {
   // O SDK pode limpar o fragmento após processar o link; o evento PASSWORD_RECOVERY é a fonte confiável.
   if (recuperacao || window.location.hash.includes('type=recovery')) return <Login redefinir />
 
-  if (carregando) return <div className="p-8 text-gray-600">Carregando...</div>
+  if (carregando) return <Carregando />
   if (!session) {
     const authLinkParams = new URLSearchParams(location.search)
     const hasAuthActionToken =
@@ -94,8 +105,9 @@ function Rotas() {
     // formulário de autenticação para que Login processe o token antes
     // de a página pública ser exibida.
     if (hasAuthActionToken) return <Login />
-    // No APK, a rota inicial deve abrir o login; a página pública fica apenas no navegador.
-    if (location.pathname === '/' && !Capacitor.isNativePlatform()) return <SitePublico />
+    // No Android e no desktop, a rota inicial abre o login; a página pública fica no navegador.
+    const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
+    if (location.pathname === '/' && !Capacitor.isNativePlatform() && !ehDesktop) return <SitePublico />
     if (/^\/cadastro\/?$/.test(location.pathname)) {
       if (Capacitor.isNativePlatform()) return <Navigate to="/entrar" replace />
       return <CadastroOficina />
@@ -104,7 +116,7 @@ function Rotas() {
   }
 
   if (/\/admin(?:\/(?:solicitacoes|recursos))?\/?$/.test(location.pathname)) {
-    if (verificandoAdmin) return <div className="min-h-screen bg-[#0b1016] p-8 text-gray-300">Verificando acesso administrativo...</div>
+    if (verificandoAdmin) return <div className="min-h-screen bg-[#0b1016]"><Carregando texto="Verificando acesso administrativo..." /></div>
     if (ehAdmin) return <Admin />
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#0b1016] p-6 text-center text-white">
@@ -210,7 +222,7 @@ export default function App() {
       <RestaurarRotaCamera />
       {/* Não aplicar OTA automaticamente dentro de um atendimento: o Android pode recriar o processo ao voltar da câmera. A atualização manual continua disponível nas Configurações. */}
       <AtualizadorPorRota />
-      <Suspense fallback={<div className="p-8 text-gray-600">Carregando módulo...</div>}>
+      <Suspense fallback={<Carregando texto="Carregando módulo..." />}>
         <Routes>
           <Route path="/contratar" element={<Contratacao />} />
           <Route path="/orcamento/:token" element={<OrcamentoPublico />} />
