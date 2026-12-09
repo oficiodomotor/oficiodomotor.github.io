@@ -13,6 +13,7 @@ const dinheiro = (n: number) => Number(n).toLocaleString('pt-BR', { style: 'curr
 export default function AdminCobrancas() {
   const [pagamentos, setPagamentos] = useState<Pagamento[]>([])
   const [precos, setPrecos] = useState<Record<string, string>>({})
+  const [precosOriginais, setPrecosOriginais] = useState<Record<string, string>>({})
   const [carregando, setCarregando] = useState(true)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
@@ -27,7 +28,9 @@ export default function AdminCobrancas() {
     if (h.error || p.error) setErro('Não foi possível carregar o painel de cobrança. ' + (h.error?.message || p.error?.message))
     else {
       setPagamentos((h.data ?? []) as unknown as Pagamento[])
-      setPrecos(Object.fromEntries(((p.data ?? []) as Plano[]).map(v => [v.plano, String(v.preco)])))
+      const precosCarregados = Object.fromEntries(((p.data ?? []) as Plano[]).map(v => [v.plano, String(v.preco)]))
+      setPrecos(precosCarregados)
+      setPrecosOriginais(precosCarregados)
     }
     setCarregando(false)
   }, [])
@@ -40,14 +43,31 @@ export default function AdminCobrancas() {
       setErro('Informe preços válidos e maiores que zero para os dois planos.')
       return
     }
+    const alterados = (['basico', 'completo'] as const).filter(
+      plano => Number(precos[plano]) !== Number(precosOriginais[plano]),
+    )
+    if (!alterados.length) {
+      setErro('')
+      setAviso('Nenhum preço foi alterado.')
+      return
+    }
+    const resumo = alterados.map(plano =>
+      `${plano === 'completo' ? 'Completo' : 'Básico'}: ${dinheiro(Number(precosOriginais[plano]))} → ${dinheiro(Number(precos[plano]))}`,
+    ).join('\n')
+    if (!window.confirm(`Confirmar a alteração de preço?\n\n${resumo}\n\nOs novos valores valem para as próximas cobranças geradas.`)) return
     setOcupado(true); setErro(''); setAviso('')
-    const atualizacoes = await Promise.all((['basico', 'completo'] as const).map(plano =>
-      supabase.from('planos_cobranca').update({ preco: Number(precos[plano]) }).eq('plano', plano)
-    ))
+    for (const plano of alterados) {
+      const { error } = await supabase.from('planos_cobranca').update({ preco: Number(precos[plano]) }).eq('plano', plano)
+      if (error) {
+        setOcupado(false)
+        setErro('Não foi possível salvar os preços: ' + error.message)
+        await carregar()
+        return
+      }
+    }
     setOcupado(false)
-    const falha = atualizacoes.find(r => r.error)?.error
-    if (falha) setErro('Não foi possível salvar os preços: ' + falha.message)
-    else { setAviso('Preços atualizados.'); await carregar() }
+    setAviso('Preços atualizados.')
+    await carregar()
   }
 
   const status = (p: Pagamento) => p.status === 'confirmado' ? 'Confirmado' : p.status === 'aguardando_pagamento' ? 'Aguardando Pix' : p.status === 'expirado' ? 'Expirado' : p.status === 'cancelado' ? 'Cancelado' : p.status
@@ -76,7 +96,7 @@ export default function AdminCobrancas() {
           <div><h2 className="text-lg font-bold">Pagamentos Asaas</h2><p className="mt-1 text-sm text-slate-400">A confirmação é recebida automaticamente pelo webhook do Asaas.</p></div>
           <button onClick={() => void carregar()} disabled={carregando} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300">Atualizar</button>
         </div>
-        {carregando ? <p className="p-8 text-center text-slate-400">Carregando...</p> : pagamentos.length === 0 ? <p className="p-8 text-center text-slate-400">Nenhum pagamento registrado.</p> : (
+        {carregando ? <p role="status" aria-live="polite" className="p-8 text-center text-slate-400">Carregando pagamentos...</p> : pagamentos.length === 0 ? <p className="p-8 text-center text-slate-400">Nenhum pagamento registrado.</p> : (
           <div className="divide-y divide-white/10">
             {pagamentos.map(p => <article key={p.id} className="space-y-2 p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
