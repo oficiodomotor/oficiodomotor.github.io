@@ -44,9 +44,11 @@ function required(value, label, min, max) {
   return text;
 }
 
+const ADMIN_LIST_LIMIT = 5000;
+
 async function listAll(tables, tableId, queries = []) {
   const rows = [];
-  for (let offset = 0; offset < 5000; offset += 100) {
+  for (let offset = 0; offset < ADMIN_LIST_LIMIT; offset += 100) {
     const page = await tables.listRows({
       databaseId: DATABASE_ID,
       tableId,
@@ -54,9 +56,29 @@ async function listAll(tables, tableId, queries = []) {
       total: false,
     });
     rows.push(...page.rows);
-    if (page.rows.length < 100) break;
+    if (page.rows.length < 100) return rows;
+  }
+  // Nunca truncar silenciosamente: acima do teto, a tela administrativa
+  // precisa de paginação/busca no servidor antes de exibir uma lista parcial.
+  const probe = await tables.listRows({
+    databaseId: DATABASE_ID,
+    tableId,
+    queries: [...queries, Query.limit(1), Query.offset(ADMIN_LIST_LIMIT)],
+    total: false,
+  });
+  if (probe.rows.length) {
+    fail(
+      413,
+      "admin_list_limit_exceeded",
+      "A lista administrativa excedeu o limite de " + ADMIN_LIST_LIMIT +
+        " registros. Refine a consulta ou implemente paginação no servidor antes de continuar.",
+    );
   }
   return rows;
+}
+
+function listMeta(data) {
+  return { limite: ADMIN_LIST_LIMIT, retornados: data.length };
 }
 
 async function getRow(tables, tableId, rowId) {
@@ -100,21 +122,112 @@ async function requireAdmin(adminTeams, account, env) {
   if (!allowed) fail(403, "admin_required", "Acesso administrativo não autorizado.");
 }
 
-async function audit(tables, adminId, email, officeId, action, reason, details) {
-  await tables.createRow({
+function auditReason(body, fallback) {
+  const reason = String(body?.motivo ?? "").trim();
+  if (reason.length > 500) {
+    fail(422, "invalid_audit_reason", "O motivo deve ter no máximo 500 caracteres.");
+  }
+  return reason || fallback;
+}
+
+function auditOperation(account, officeId, action, reason, details) {
+  return {
+    action: "create",
     databaseId: DATABASE_ID,
     tableId: TABLES.auditoria,
     rowId: ID.unique(),
     data: {
-      admin_id: adminId,
-      email: String(email ?? "").trim().toLowerCase(),
+      admin_id: account.$id,
+      email: String(account.email ?? "").trim().toLowerCase(),
       oficina_id: officeId ?? null,
       acao: action,
       motivo: reason,
       detalhes: JSON.stringify(details ?? {}),
       criado_em: new Date().toISOString(),
     },
-  });
+  };
+}
+
+async function runAdminTransaction(tables, operations) {
+  const tx = await tables.createTransaction({ ttl: 60 });
+  try {
+    await tables.createOperations({ transactionId: tx.$id, operations });
+    await tables.updateTransaction({ transactionId: tx.$id, commit: true });
+  } catch (error) {
+    try {
+      const current = await tables.getTransaction({ transactionId: tx.$id });
+      if (current?.status === "pending") {
+        await tables.updateTransaction({ transactionId: tx.$id, rollback: true });
+      }
+    } catch {
+      // Preserve the original failure.
+    }
+    throw error;
+  }
+}
+
+async function updateWithAudit(tables, { tableId, rowId, data, account, officeId, action, reason, details }) {
+  await runAdminTransaction(tables, [
+    { action: "update", databaseId: DATABASE_ID, tableId, rowId, data },
+    auditOperation(account, officeId, action, reason, details),
+  ]);
+}
+
+function paymentProjection(payment, officeName) {
+  return {
+    id: payment.$id,
+    oficina_id: payment.oficina_id,
+    plano: payment.plano,
+    valor: Number(payment.valor_centavos || 0) / 100,
+    status: payment.status,
+    criado_em: payment.criado_em ?? null,
+    confirmado_em: payment.confirmado_em ?? null,
+    novo_vencimento: payment.novo_vencimento ?? null,
+    motivo_rejeicao: payment.motivo_rejeicao ?? null,
+    provedor: payment.provedor ?? null,
+    oficinas: { nome: officeName ?? null },
+  };
+}
+
+function planProjection(plan) {
+  return {
+    id: plan.$id,
+    plano: plan.plano,
+    preco: Number(plan.preco_centavos || 0) / 100,
+  };
+}
+
+function requestProjection(request, officeName) {
+  return {
+    id: request.$id,
+    oficina_id: request.oficina_id,
+    categoria: request.categoria,
+    escopo: request.escopo,
+    titulo: request.titulo,
+    descricao: request.descricao,
+    status: request.status,
+    valor_estimado: request.valor_estimado_centavos == null
+      ? null
+      : Number(request.valor_estimado_centavos) / 100,
+    resposta_admin: request.resposta_admin ?? null,
+    criado_em: request.criado_em ?? null,
+    atualizado_em: request.atualizado_em ?? null,
+    oficinas: { nome: officeName ?? null },
+  };
+}
+
+function featureProjection(flag, officeName) {
+  return {
+    id: flag.$id,
+    oficina_id: flag.oficina_id,
+    chave: flag.chave,
+    nome: flag.nome,
+    descricao: flag.descricao ?? null,
+    habilitado: flag.habilitado === true,
+    criado_em: flag.criado_em ?? null,
+    atualizado_em: flag.atualizado_em ?? null,
+    oficinas: { nome: officeName ?? null },
+  };
 }
 
 async function getOfficeOwnerProfile(tables, office) {
@@ -508,10 +621,12 @@ export async function handleAdminRoute({
   const body = readBody(req);
 
   if (method === "GET" && path === "/admin/offices") {
-    return json(res, req, { ok: true, data: await listOffices(tables, users) });
+    const data = await listOffices(tables, users);
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
   }
   if (method === "GET" && path === "/admin/alerts") {
-    return json(res, req, { ok: true, data: await listAlerts(tables) });
+    const data = await listAlerts(tables);
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
   }
   if (method === "POST" && path === "/admin/diagnostics") {
     const email = required(body.email, "E-mail", 5, 320).toLowerCase();
@@ -532,27 +647,16 @@ export async function handleAdminRoute({
       listAll(tables, TABLES.oficinas),
     ]);
     const names = new Map(offices.map((office) => [office.$id, office.nome]));
-    return json(res, req, {
-      ok: true,
-      data: payments.map((payment) => ({
-        ...payment,
-        id: payment.$id,
-        valor: Number(payment.valor_centavos || 0) / 100,
-        oficinas: { nome: names.get(payment.oficina_id) ?? null },
-      })),
-    });
+    const data = payments.map((payment) =>
+      paymentProjection(payment, names.get(payment.oficina_id)),
+    );
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
   }
   if (method === "GET" && path === "/admin/plans") {
     await ensureBillingPlans(tables);
     const plans = await listAll(tables, TABLES.planos);
-    return json(res, req, {
-      ok: true,
-      data: plans.map((plan) => ({
-        ...plan,
-        id: plan.$id,
-        preco: Number(plan.preco_centavos || 0) / 100,
-      })),
-    });
+    const data = plans.map(planProjection);
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
   }
   const planMatch = path.match(/^\/admin\/plans\/([^/]+)$/);
   if (method === "PATCH" && planMatch) {
@@ -571,14 +675,23 @@ export async function handleAdminRoute({
       total: false,
     });
     if (!existing.rows[0]) fail(404, "plan_not_found", "Plano não encontrado.");
-    await tables.updateRow({
-      databaseId: DATABASE_ID,
+    const priceCents = Math.round(price * 100);
+    await updateWithAudit(tables, {
       tableId: TABLES.planos,
       rowId: existing.rows[0].$id,
       data: {
-        preco_centavos: Math.round(price * 100),
+        preco_centavos: priceCents,
         atualizado_em: new Date().toISOString(),
         atualizado_por: account.$id,
+      },
+      account,
+      officeId: null,
+      action: "alterar_preco_plano",
+      reason: auditReason(body, "Preço de plano alterado no painel administrativo"),
+      details: {
+        plano: plan,
+        antes: { preco_centavos: existing.rows[0].preco_centavos ?? null },
+        depois: { preco_centavos: priceCents },
       },
     });
     return json(res, req, { ok: true });
@@ -589,17 +702,10 @@ export async function handleAdminRoute({
       listAll(tables, TABLES.oficinas),
     ]);
     const names = new Map(offices.map((office) => [office.$id, office.nome]));
-    return json(res, req, {
-      ok: true,
-      data: requests.map((request) => ({
-        ...request,
-        id: request.$id,
-        valor_estimado: request.valor_estimado_centavos == null
-          ? null
-          : Number(request.valor_estimado_centavos) / 100,
-        oficinas: { nome: names.get(request.oficina_id) ?? null },
-      })),
-    });
+    const data = requests.map((request) =>
+      requestProjection(request, names.get(request.oficina_id)),
+    );
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
   }
   const supportMatch = path.match(/^\/admin\/support\/requests\/([^/]+)$/);
   if (method === "PATCH" && supportMatch) {
@@ -629,8 +735,7 @@ export async function handleAdminRoute({
     const response = body.resposta_admin === undefined
       ? request.resposta_admin ?? null
       : String(body.resposta_admin ?? "").trim().slice(0, 4000) || null;
-    await tables.updateRow({
-      databaseId: DATABASE_ID,
+    await updateWithAudit(tables, {
       tableId: TABLES.solicitacoes,
       rowId: id,
       data: {
@@ -639,6 +744,23 @@ export async function handleAdminRoute({
         resposta_admin: response,
         atualizado_em: new Date().toISOString(),
       },
+      account,
+      officeId: request.oficina_id,
+      action: "atualizar_solicitacao",
+      reason: auditReason(body, "Solicitação atualizada no painel administrativo"),
+      details: {
+        solicitacao_id: id,
+        antes: {
+          status: request.status,
+          valor_estimado_centavos: request.valor_estimado_centavos ?? null,
+          resposta_admin: request.resposta_admin ?? null,
+        },
+        depois: {
+          status,
+          valor_estimado_centavos: valueCents,
+          resposta_admin: response,
+        },
+      },
     });
     return json(res, req, { ok: true });
   }
@@ -646,14 +768,8 @@ export async function handleAdminRoute({
     const flags = await listAll(tables, TABLES.funcionalidades);
     const offices = await listAll(tables, TABLES.oficinas);
     const names = new Map(offices.map((office) => [office.$id, office.nome]));
-    return json(res, req, {
-      ok: true,
-      data: flags.map((flag) => ({
-        ...flag,
-        id: flag.$id,
-        oficinas: { nome: names.get(flag.oficina_id) ?? null },
-      })),
-    });
+    const data = flags.map((flag) => featureProjection(flag, names.get(flag.oficina_id)));
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
   }
   if (method === "POST" && path === "/admin/features") {
     const officeId = required(body.oficina_id, "Oficina", 1, 36);
@@ -676,21 +792,39 @@ export async function handleAdminRoute({
     });
     if (existing.rows.length) fail(409, "feature_exists", "Este recurso já está cadastrado nesta oficina.");
     const now = new Date().toISOString();
-    const row = await tables.createRow({
-      databaseId: DATABASE_ID,
-      tableId: TABLES.funcionalidades,
-      rowId: ID.unique(),
-      data: {
-        oficina_id: officeId,
-        chave: key,
-        nome: name,
-        descricao: String(body.descricao ?? "").trim().slice(0, 4000) || null,
-        habilitado: false,
-        criado_em: now,
-        atualizado_em: now,
+    const rowId = ID.unique();
+    const row = {
+      $id: rowId,
+      oficina_id: officeId,
+      chave: key,
+      nome: name,
+      descricao: String(body.descricao ?? "").trim().slice(0, 4000) || null,
+      habilitado: false,
+      criado_em: now,
+      atualizado_em: now,
+    };
+    const { $id: _rowId, ...data } = row;
+    await runAdminTransaction(tables, [
+      {
+        action: "create",
+        databaseId: DATABASE_ID,
+        tableId: TABLES.funcionalidades,
+        rowId,
+        data,
       },
-    });
-    return json(res, req, { ok: true, data: { ...row, id: row.$id, oficinas: { nome: office.nome } } }, 201);
+      auditOperation(
+        account,
+        officeId,
+        "criar_recurso_oficina",
+        auditReason(body, "Recurso exclusivo criado desativado no painel administrativo"),
+        {
+          recurso_id: rowId,
+          antes: null,
+          depois: { chave: key, nome: name, habilitado: false },
+        },
+      ),
+    ]);
+    return json(res, req, { ok: true, data: featureProjection(row, office.nome) }, 201);
   }
   const featureMatch = path.match(/^\/admin\/features\/([^/]+)$/);
   if (method === "PATCH" && featureMatch) {
@@ -700,13 +834,23 @@ export async function handleAdminRoute({
     if (body.habilitado === undefined) {
       fail(422, "feature_state_required", "Informe o estado do recurso.");
     }
-    await tables.updateRow({
-      databaseId: DATABASE_ID,
+    const enabled = Boolean(body.habilitado);
+    await updateWithAudit(tables, {
       tableId: TABLES.funcionalidades,
       rowId: id,
       data: {
-        habilitado: Boolean(body.habilitado),
+        habilitado: enabled,
         atualizado_em: new Date().toISOString(),
+      },
+      account,
+      officeId: feature.oficina_id,
+      action: "alterar_recurso_oficina",
+      reason: auditReason(body, "Permissão de recurso alterada no painel administrativo"),
+      details: {
+        recurso_id: id,
+        chave: feature.chave,
+        antes: { habilitado: feature.habilitado === true },
+        depois: { habilitado: enabled },
       },
     });
     return json(res, req, { ok: true });
@@ -726,11 +870,21 @@ export async function handleAdminRoute({
     if (status === "teste" && !office.teste_ate) {
       fail(422, "trial_date_missing", "Informe a data de fim do teste antes de liberar esse status.");
     }
-    await tables.updateRow({
-      databaseId: DATABASE_ID,
+    await updateWithAudit(tables, {
       tableId: TABLES.oficinas,
       rowId: officeId,
       data,
+      account,
+      officeId,
+      action: "atualizar_assinatura_oficina",
+      reason: auditReason(body, "Plano ou status da oficina alterado no painel administrativo"),
+      details: {
+        antes: {
+          plano: office.plano ?? null,
+          status_assinatura: office.status_assinatura ?? null,
+        },
+        depois: { plano: plan, status_assinatura: status },
+      },
     });
     return json(res, req, { ok: true });
   }
@@ -741,13 +895,22 @@ export async function handleAdminRoute({
     const alert = await getRow(tables, TABLES.alertas, alertId);
     if (!alert) fail(404, "alert_not_found", "Alerta não encontrado.");
     if (!alert.revisado_em) {
-      await tables.updateRow({
-        databaseId: DATABASE_ID,
+      const reviewedAt = new Date().toISOString();
+      await updateWithAudit(tables, {
         tableId: TABLES.alertas,
         rowId: alertId,
         data: {
-          revisado_em: new Date().toISOString(),
+          revisado_em: reviewedAt,
           revisado_por: account.$id,
+        },
+        account,
+        officeId: null,
+        action: "revisar_alerta_seguranca",
+        reason: auditReason(body, "Alerta de segurança marcado como revisado"),
+        details: {
+          alerta_id: alertId,
+          antes: { revisado_em: null, revisado_por: alert.revisado_por ?? null },
+          depois: { revisado_em: reviewedAt, revisado_por: account.$id },
         },
       });
     }

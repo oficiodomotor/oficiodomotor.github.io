@@ -17,6 +17,22 @@ function response() {
   return { state, json };
 }
 
+function transactionTables(overrides = {}) {
+  const staged = [];
+  return {
+    staged,
+    async createTransaction() { return { $id: "tx-admin" }; },
+    async createOperations({ operations }) { staged.push(...operations); },
+    async updateTransaction() { return { status: "committed" }; },
+    async getTransaction() { return { status: "committed" }; },
+    ...overrides,
+  };
+}
+
+function auditOperationFrom(tables) {
+  return tables.staged.find((operation) => operation.tableId === "om_admin_auditoria");
+}
+
 function adminTeams() {
   return {
     async listMemberships() {
@@ -130,13 +146,16 @@ test("admin can list offices while exposing no account credential fields", async
 });
 
 test("admin subscription update validates plan and status before writing", async () => {
-  let updated = null;
-  const tables = {
+  const tables = transactionTables({
     async getRow() {
-      return { $id: "office-1", teste_ate: "2026-12-14" };
+      return {
+        $id: "office-1",
+        plano: "basico",
+        status_assinatura: "teste",
+        teste_ate: "2026-12-14",
+      };
     },
-    async updateRow(args) { updated = args; },
-  };
+  });
   const { state, json } = response();
   await handleAdminRoute({
     req: {
@@ -154,8 +173,18 @@ test("admin subscription update validates plan and status before writing", async
     env,
   });
   assert.equal(state.result.body.ok, true);
+  const updated = tables.staged.find((operation) => operation.action === "update");
   assert.equal(updated.data.plano, "completo");
   assert.equal(updated.data.status_assinatura, "ativo");
+  const audit = auditOperationFrom(tables);
+  assert.equal(audit.data.admin_id, account.$id);
+  assert.equal(audit.data.email, account.email);
+  assert.equal(audit.data.oficina_id, "office-1");
+  assert.equal(audit.data.acao, "atualizar_assinatura_oficina");
+  assert.deepEqual(JSON.parse(audit.data.detalhes), {
+    antes: { plano: "basico", status_assinatura: "teste" },
+    depois: { plano: "completo", status_assinatura: "ativo" },
+  });
 });
 
 test("diagnostic lookup reports no existing profile for an unknown email", async () => {
@@ -209,4 +238,119 @@ test("alert review is scoped to an existing alert and idempotent", async () => {
   });
   assert.equal(state.result.body.ok, true);
   assert.equal(update, null);
+});
+
+
+test("admin payments, requests and features expose only explicit fields", async () => {
+  const rowsByTable = {
+    om_pagamentos: [{
+      $id: "payment-1", oficina_id: "office-1", plano: "completo",
+      valor_centavos: 7990, status: "confirmado", criado_em: "2026-12-09T10:00:00.000Z",
+      confirmado_em: null, novo_vencimento: null, motivo_rejeicao: null,
+      provedor: "asaas", pix_payload: "nao-expor", asaas_payment_id: "nao-expor",
+    }],
+    om_solicitacoes: [{
+      $id: "request-1", oficina_id: "office-1", categoria: "melhoria",
+      escopo: "exclusivo", titulo: "Pedido", descricao: "Detalhes", status: "pendente",
+      valor_estimado_centavos: 15000, resposta_admin: null,
+      criado_em: "2026-12-09T10:00:00.000Z", atualizado_em: null, campo_interno: "nao-expor",
+    }],
+    om_funcionalidades: [{
+      $id: "feature-1", oficina_id: "office-1", chave: "recurso_x", nome: "Recurso X",
+      descricao: null, habilitado: true, criado_em: null, atualizado_em: null,
+      campo_interno: "nao-expor",
+    }],
+    "6b15f7d10010177bc5f2": [{ $id: "office-1", nome: "Oficina Central" }],
+  };
+  const tables = {
+    async listRows({ tableId }) { return { rows: rowsByTable[tableId] ?? [] }; },
+  };
+  const cases = [
+    ["/admin/payments", ["pix_payload", "asaas_payment_id", "valor_centavos"]],
+    ["/admin/support/requests", ["campo_interno", "valor_estimado_centavos"]],
+    ["/admin/features", ["campo_interno"]],
+  ];
+  for (const [path, forbidden] of cases) {
+    const { state, json } = response();
+    await handleAdminRoute({
+      req: { method: "GET", path }, res: {}, tables, account,
+      userTeams: {}, adminTeams: adminTeams(), users: {}, json, env,
+    });
+    assert.equal(state.result.body.data[0].oficinas.nome, "Oficina Central", path);
+    assert.deepEqual(state.result.body.meta, { limite: 5000, retornados: 1 }, path);
+    for (const field of forbidden) {
+      assert.equal(field in state.result.body.data[0], false, path + " " + field);
+    }
+  }
+});
+
+test("admin price, request and feature changes are audited with before and after", async () => {
+  const priceTables = transactionTables({
+    async listRows() {
+      return { rows: [{ $id: "plan-1", plano: "basico", preco_centavos: 4990 }] };
+    },
+  });
+  await handleAdminRoute({
+    req: { method: "PATCH", path: "/admin/plans/basico", bodyJson: { preco: 54.9 } },
+    res: {}, tables: priceTables, account, userTeams: {},
+    adminTeams: adminTeams(), users: {}, json: response().json, env,
+  });
+  assert.deepEqual(JSON.parse(auditOperationFrom(priceTables).data.detalhes), {
+    plano: "basico",
+    antes: { preco_centavos: 4990 },
+    depois: { preco_centavos: 5490 },
+  });
+
+  const requestTables = transactionTables({
+    async getRow() {
+      return {
+        $id: "request-1", oficina_id: "office-1", status: "pendente",
+        valor_estimado_centavos: null, resposta_admin: null,
+      };
+    },
+  });
+  await handleAdminRoute({
+    req: {
+      method: "PATCH", path: "/admin/support/requests/request-1",
+      bodyJson: { status: "aprovada", valor_estimado: 200, resposta_admin: "Aprovado" },
+    },
+    res: {}, tables: requestTables, account, userTeams: {},
+    adminTeams: adminTeams(), users: {}, json: response().json, env,
+  });
+  const requestAudit = JSON.parse(auditOperationFrom(requestTables).data.detalhes);
+  assert.equal(requestAudit.antes.status, "pendente");
+  assert.equal(requestAudit.depois.status, "aprovada");
+  assert.equal(requestAudit.depois.valor_estimado_centavos, 20000);
+
+  const featureTables = transactionTables({
+    async getRow() {
+      return { $id: "feature-1", oficina_id: "office-1", chave: "recurso_x", habilitado: false };
+    },
+  });
+  await handleAdminRoute({
+    req: { method: "PATCH", path: "/admin/features/feature-1", bodyJson: { habilitado: true } },
+    res: {}, tables: featureTables, account, userTeams: {},
+    adminTeams: adminTeams(), users: {}, json: response().json, env,
+  });
+  assert.deepEqual(JSON.parse(auditOperationFrom(featureTables).data.detalhes).depois, {
+    habilitado: true,
+  });
+});
+
+test("admin list limit is explicit instead of silently truncating", async () => {
+  let calls = 0;
+  const tables = {
+    async listRows() {
+      calls += 1;
+      return { rows: Array.from({ length: 100 }, (_, index) => ({ $id: "row-" + index })) };
+    },
+  };
+  await assert.rejects(
+    handleAdminRoute({
+      req: { method: "GET", path: "/admin/features" }, res: {}, tables, account,
+      userTeams: {}, adminTeams: adminTeams(), users: {}, json: response().json, env,
+    }),
+    (error) => error.status === 413 && error.code === "admin_list_limit_exceeded",
+  );
+  assert.equal(calls, 51);
 });
