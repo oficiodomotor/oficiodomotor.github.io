@@ -44,7 +44,7 @@ npm ci --prefix functions/oficiomotor-public
 npm test --prefix functions/oficiomotor-public
 ```
 
-O workflow `Ambiente de testes` roda em pull requests para `main` e executa testes do frontend, das Functions, E2E isolados e o build de testes. Merge na `main` pode disparar publicação; portanto, mudanças devem entrar por pull request revisado.
+O workflow `Ambiente de testes` roda em pull requests para `main` e executa testes do frontend, da Function pública, E2E isolados e o build de testes. Os testes da Function da API devem ser rodados localmente até o workflow ser atualizado por quem tiver permissão de workflows no GitHub. Merge na `main` pode disparar publicação; portanto, mudanças devem entrar por pull request revisado.
 
 ## Segredos e ambientes
 
