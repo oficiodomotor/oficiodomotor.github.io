@@ -272,6 +272,16 @@ function ownerCheck(profile) {
   }
 }
 
+function completePlanCheck(profile, resource) {
+  if (profile.oficina?.plano !== "completo") {
+    fail(
+      403,
+      "complete_plan_required",
+      resource + " faz parte do Plano Completo. Faça upgrade para usar este recurso.",
+    );
+  }
+}
+
 async function getOffice(tables, officeId) {
   const office = await getRow(tables, T.oficinas, officeId);
   if (!office) fail(404, "workshop_not_found", "Oficina não encontrada.");
@@ -510,6 +520,7 @@ async function saveService(tables, profile, body, id = null) {
 async function savePart(tables, profile, body, id = null) {
   officeWriteCheck(profile);
   ownerCheck(profile);
+  completePlanCheck(profile, "Peças e estoque");
   const nome = requiredString(body.nome, "Nome da peça", 160);
   const tipoVeiculo = requiredString(body.tipo_veiculo, "Tipo de veículo", 10).toLowerCase();
   if (!["moto", "carro", "ambos"].includes(tipoVeiculo)) {
@@ -572,6 +583,7 @@ async function deleteService(tables, profile, id) {
 async function deletePart(tables, profile, id) {
   officeWriteCheck(profile);
   ownerCheck(profile);
+  completePlanCheck(profile, "Peças e estoque");
   const part = await getOwned(tables, "pecas", id, profile.oficina.id);
   const items = await listRows(tables, T.os_itens, profile.oficina.id, [
     Query.equal("peca_id", id),
@@ -1017,6 +1029,7 @@ async function saveReminder(tables, profile, body, id = null) {
   const motoId = requiredString(body.moto_id, "Moto", 36);
   await getOwned(tables, "motos", motoId, profile.oficina.id);
   ownerCheck(profile);
+  completePlanCheck(profile, "Lembretes");
   const tipo = String(body.tipo ?? "oleo");
   if (!REMINDER_TYPES.has(tipo)) fail(422, "invalid_reminder_type", "Tipo de lembrete inválido.");
   const dataPrevista = body.data_prevista
@@ -1061,6 +1074,7 @@ async function saveReminder(tables, profile, body, id = null) {
 async function saveFinance(tables, profile, body, id = null) {
   officeWriteCheck(profile);
   ownerCheck(profile);
+  completePlanCheck(profile, "Financeiro");
   const tipo = String(body.tipo ?? "");
   if (!FINANCE_TYPES.has(tipo)) fail(422, "invalid_finance_type", "Tipo de lançamento inválido.");
   const descricao = requiredString(body.descricao, "Descrição", 2000);
@@ -1108,6 +1122,7 @@ async function saveFinance(tables, profile, body, id = null) {
 async function updateFinance(tables, profile, id, body) {
   officeWriteCheck(profile);
   ownerCheck(profile);
+  completePlanCheck(profile, "Financeiro");
   const current = await getOwned(tables, "financeiro", id, profile.oficina.id);
 
   if (Object.keys(body).length === 1 && body.pago !== undefined) {
@@ -1706,6 +1721,7 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
 
   if (method === "GET" && path === "/parts") {
     ownerCheck(profile);
+    completePlanCheck(profile, "Peças e estoque");
     return json(res, req, {
       ok: true,
       data: await listCatalog(tables, "pecas", profile.oficina.id),
@@ -1885,16 +1901,20 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
 
   if (method === "GET" && path === "/reminders") {
     ownerCheck(profile);
+    completePlanCheck(profile, "Lembretes");
     return json(res, req, {
       ok: true,
       data: await listReminders(tables, profile.oficina.id, getRouteQuery(req, "pending") !== "false"),
     });
   }
   if (path === "/reminders" && method === "POST") {
+    // saveReminder valida a posse do veículo antes do papel/plano para não
+    // revelar registros de outra oficina.
     return json(res, req, { ok: true, data: await saveReminder(tables, profile, body) }, 201);
   }
   if (parts[0] === "reminders" && parts.length === 2 && method === "PATCH") {
     ownerCheck(profile);
+    completePlanCheck(profile, "Lembretes");
     if (body.enviado !== undefined && Object.keys(body).length === 1) {
       officeWriteCheck(profile);
       await getOwned(tables, "lembretes", parts[1], profile.oficina.id);
@@ -1913,6 +1933,7 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
   if (parts[0] === "reminders" && parts.length === 2 && method === "DELETE") {
     officeWriteCheck(profile);
     ownerCheck(profile);
+    completePlanCheck(profile, "Lembretes");
     await getOwned(tables, "lembretes", parts[1], profile.oficina.id);
     await tables.deleteRow({ databaseId: DB, tableId: T.lembretes, rowId: parts[1] });
     return json(res, req, { ok: true });
@@ -1920,6 +1941,7 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
 
   if (method === "GET" && path === "/finance") {
     ownerCheck(profile);
+    completePlanCheck(profile, "Financeiro");
     return json(res, req, { ok: true, data: await listFinance(tables, profile.oficina.id) });
   }
   if (path === "/finance" && method === "POST") {
@@ -1931,6 +1953,7 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
   if (parts[0] === "finance" && parts.length === 2 && method === "DELETE") {
     officeWriteCheck(profile);
     ownerCheck(profile);
+    completePlanCheck(profile, "Financeiro");
     await getOwned(tables, "financeiro", parts[1], profile.oficina.id);
     await tables.deleteRow({ databaseId: DB, tableId: T.financeiro, rowId: parts[1] });
     return json(res, req, { ok: true });
