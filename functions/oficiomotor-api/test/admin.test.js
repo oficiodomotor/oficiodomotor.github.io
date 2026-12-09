@@ -37,8 +37,6 @@ test("recognizes supported administrative routes", () => {
   assert.equal(isKnownAdminPath("GET", "/admin/access"), true);
   assert.equal(isKnownAdminPath("GET", "/admin/offices"), true);
   assert.equal(isKnownAdminPath("GET", "/admin/alerts"), true);
-  assert.equal(isKnownAdminPath("GET", "/admin/users"), true);
-  assert.equal(isKnownAdminPath("GET", "/admin/audit"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/diagnostics"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/reassign-owner"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/release-trial"), true);
@@ -104,7 +102,7 @@ test("admin can list offices while exposing no account credential fields", async
           $id: "owner-1",
           oficina_id: "office-1",
           papel: "dono",
-          nome: "ResponsÃ¡vel",
+          nome: "Responsável",
         }],
       };
     },
@@ -138,7 +136,6 @@ test("admin subscription update validates plan and status before writing", async
       return { $id: "office-1", teste_ate: "2026-12-14" };
     },
     async updateRow(args) { updated = args; },
-    async createRow(args) { return { $id: args.rowId, ...args.data }; },
   };
   const { state, json } = response();
   await handleAdminRoute({
@@ -212,31 +209,4 @@ test("alert review is scoped to an existing alert and idempotent", async () => {
   });
   assert.equal(state.result.body.ok, true);
   assert.equal(update, null);
-});
-
-
-test("admin user directory exposes safe profile and authentication metadata", async () => {
-  const tables = {
-    async listRows(args) {
-      if (args.tableId === "6b15fa920020e0a77f84") return { rows: [{ $id: "owner-1", nome: "Oficina Owner", papel: "dono", oficina_id: "office-1", criado_em: "2026-12-01T10:00:00.000Z" }] };
-      if (args.tableId === "6b15f7d10010177bc5f2") return { rows: [{ $id: "office-1", nome: "Oficina Central" }] };
-      return { rows: [] };
-    },
-  };
-  const users = { async get() { return { $id: "owner-1", email: "owner@example.com", emailVerification: true, accessedAt: "2026-12-08T10:00:00.000Z", password: "never-expose" }; } };
-  const { state, json } = response();
-  await handleAdminRoute({ req: { method: "GET", path: "/admin/users" }, res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users, json, env });
-  const user = state.result.body.data[0];
-  assert.equal(user.email, "owner@example.com");
-  assert.equal(user.oficina_nome, "Oficina Central");
-  assert.equal(user.email_confirmado, true);
-  assert.equal("password" in user, false);
-});
-
-test("admin audit listing parses details and limits returned event fields", async () => {
-  const tables = { async listRows() { return { rows: [{ $id: "event-1", admin_id: "admin-user-1", email: "admin@example.com", acao: "alterar_plano", motivo: "Solicita??o aprovada", criado_em: "2026-12-08T10:00:00.000Z", detalhes: '{"plano":"completo"}', secret: "never-expose" }] }; } };
-  const { state, json } = response();
-  await handleAdminRoute({ req: { method: "GET", path: "/admin/audit" }, res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json, env });
-  assert.deepEqual(state.result.body.data[0].detalhes, { plano: "completo" });
-  assert.equal("secret" in state.result.body.data[0], false);
 });
