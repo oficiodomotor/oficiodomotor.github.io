@@ -82,6 +82,83 @@ function listMeta(data) {
   return { limite: ADMIN_LIST_LIMIT, retornados: data.length };
 }
 
+// Paginação/busca no servidor (opt-in por query string). Sem os parâmetros
+// pagina/por_pagina/busca, as listas mantêm o comportamento legado: lista
+// completa até o teto explícito de ADMIN_LIST_LIMIT com erro 413 acima dele.
+// Com os parâmetros, a consulta é paginada no banco e não esbarra no teto.
+const ADMIN_PAGE_DEFAULT = 50;
+const ADMIN_PAGE_MAX = 200;
+
+function getQueryParam(req, key) {
+  const value = req.query?.[key];
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+function parseListParams(req) {
+  const rawPage = getQueryParam(req, "pagina");
+  const rawSize = getQueryParam(req, "por_pagina");
+  const rawSearch = getQueryParam(req, "busca");
+  if (rawPage === null && rawSize === null && rawSearch === null) return null;
+  const pagina = rawPage === null ? 1 : Number(rawPage);
+  const porPagina = rawSize === null ? ADMIN_PAGE_DEFAULT : Number(rawSize);
+  const busca = String(rawSearch ?? "").trim();
+  if (
+    !Number.isInteger(pagina) || pagina < 1 ||
+    !Number.isInteger(porPagina) || porPagina < 1 || porPagina > ADMIN_PAGE_MAX ||
+    busca.length > 120
+  ) {
+    fail(
+      422,
+      "invalid_pagination",
+      "Informe pagina >= 1, por_pagina entre 1 e " + ADMIN_PAGE_MAX +
+        " e busca com no máximo 120 caracteres.",
+    );
+  }
+  return { pagina, porPagina, busca };
+}
+
+function searchQueries(fields, term) {
+  if (!term) return [];
+  const clauses = fields.map((field) => Query.contains(field, term));
+  return clauses.length === 1 ? clauses : [Query.or(clauses)];
+}
+
+async function listPage(tables, tableId, queries, params) {
+  const offset = (params.pagina - 1) * params.porPagina;
+  const page = await tables.listRows({
+    databaseId: DATABASE_ID,
+    tableId,
+    // Um registro a mais revela se existe próxima página sem contar o total.
+    queries: [...queries, Query.limit(params.porPagina + 1), Query.offset(offset)],
+    total: false,
+  });
+  const rows = page.rows || [];
+  return { rows: rows.slice(0, params.porPagina), temMais: rows.length > params.porPagina };
+}
+
+function pageMeta(params, retornados, temMais) {
+  return {
+    pagina: params.pagina,
+    por_pagina: params.porPagina,
+    retornados,
+    tem_mais: temMais,
+    busca: params.busca || null,
+  };
+}
+
+async function officeNamesFor(tables, rows) {
+  const ids = [...new Set(rows.map((row) => row.oficina_id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const page = await tables.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.oficinas,
+    queries: [Query.equal("$id", ids), Query.limit(ids.length)],
+    total: false,
+  });
+  return new Map((page.rows || []).map((office) => [office.$id, office.nome]));
+}
+
 async function getRow(tables, tableId, rowId) {
   try {
     return await tables.getRow({ databaseId: DATABASE_ID, tableId, rowId });
@@ -236,11 +313,32 @@ async function getOfficeOwnerProfile(tables, office) {
   return getRow(tables, TABLES.usuarios, office.owner_user_id);
 }
 
-async function listOffices(tables, users) {
-  const [offices, profiles] = await Promise.all([
-    listAll(tables, TABLES.oficinas, [Query.orderDesc("criado_em")]),
-    listAll(tables, TABLES.usuarios),
-  ]);
+async function listOffices(tables, users, params = null) {
+  let offices;
+  let profiles;
+  let temMais = false;
+  if (params) {
+    const page = await listPage(tables, TABLES.oficinas, [
+      Query.orderDesc("criado_em"),
+      ...searchQueries(["nome", "telefone"], params.busca),
+    ], params);
+    offices = page.rows;
+    temMais = page.temMais;
+    const ownerIds = [...new Set(offices.map((office) => office.owner_user_id).filter(Boolean))];
+    profiles = ownerIds.length
+      ? (await tables.listRows({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.usuarios,
+          queries: [Query.equal("$id", ownerIds), Query.limit(ownerIds.length)],
+          total: false,
+        })).rows || []
+      : [];
+  } else {
+    [offices, profiles] = await Promise.all([
+      listAll(tables, TABLES.oficinas, [Query.orderDesc("criado_em")]),
+      listAll(tables, TABLES.usuarios),
+    ]);
+  }
   const owners = new Map(
     profiles.filter((profile) => profile.papel === "dono")
       .map((profile) => [profile.$id, profile]),
@@ -273,15 +371,32 @@ async function listOffices(tables, users) {
       responsavel_id: profile?.$id ?? null,
     });
   }
-  return result;
+  return {
+    data: result,
+    meta: params ? pageMeta(params, result.length, temMais) : listMeta(result),
+  };
 }
 
-async function listAdminUsers(tables, users) {
-  const [profiles, offices] = await Promise.all([
-    listAll(tables, TABLES.usuarios, [Query.orderDesc("criado_em")]),
-    listAll(tables, TABLES.oficinas),
-  ]);
-  const officeNames = new Map(offices.map((office) => [office.$id, office.nome]));
+async function listAdminUsers(tables, users, params = null) {
+  let profiles;
+  let officeNames;
+  let temMais = false;
+  if (params) {
+    const page = await listPage(tables, TABLES.usuarios, [
+      Query.orderDesc("criado_em"),
+      ...searchQueries(["nome", "usuario_login"], params.busca),
+    ], params);
+    profiles = page.rows;
+    temMais = page.temMais;
+    officeNames = await officeNamesFor(tables, profiles);
+  } else {
+    const [allProfiles, offices] = await Promise.all([
+      listAll(tables, TABLES.usuarios, [Query.orderDesc("criado_em")]),
+      listAll(tables, TABLES.oficinas),
+    ]);
+    profiles = allProfiles;
+    officeNames = new Map(offices.map((office) => [office.$id, office.nome]));
+  }
   const result = [];
   for (let offset = 0; offset < profiles.length; offset += 20) {
     const batch = await Promise.all(profiles.slice(offset, offset + 20).map(async (profile) => {
@@ -302,17 +417,32 @@ async function listAdminUsers(tables, users) {
     }));
     result.push(...batch);
   }
-  return result;
+  return {
+    data: result,
+    meta: params ? pageMeta(params, result.length, temMais) : listMeta(result),
+  };
 }
 
-async function listAudit(tables) {
-  const page = await tables.listRows({
-    databaseId: DATABASE_ID,
-    tableId: TABLES.auditoria,
-    queries: [Query.orderDesc("criado_em"), Query.limit(200)],
-    total: false,
-  });
-  return (page.rows || []).map((row) => ({
+async function listAudit(tables, params = null) {
+  let rows;
+  let temMais = false;
+  if (params) {
+    const page = await listPage(tables, TABLES.auditoria, [
+      Query.orderDesc("criado_em"),
+      ...searchQueries(["acao", "email"], params.busca),
+    ], params);
+    rows = page.rows;
+    temMais = page.temMais;
+  } else {
+    const page = await tables.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TABLES.auditoria,
+      queries: [Query.orderDesc("criado_em"), Query.limit(200)],
+      total: false,
+    });
+    rows = page.rows || [];
+  }
+  const data = rows.map((row) => ({
     id: row.$id,
     admin_id: row.admin_id ?? null,
     email: row.email ?? null,
@@ -322,10 +452,28 @@ async function listAudit(tables) {
     criado_em: row.criado_em ?? null,
     detalhes: (() => { try { return JSON.parse(row.detalhes || "{}"); } catch { return {}; } })(),
   }));
+  return {
+    data,
+    meta: params
+      ? pageMeta(params, data.length, temMais)
+      : { limite: 200, retornados: data.length },
+  };
 }
 
-async function listAlerts(tables) {
-  const rows = await listAll(tables, TABLES.alertas, [Query.orderDesc("criado_em")]);
+async function listAlerts(tables, params = null) {
+  let rows;
+  let temMais = false;
+  if (params) {
+    // Contadores de 24h abaixo consideram apenas a página retornada.
+    const page = await listPage(tables, TABLES.alertas, [
+      Query.orderDesc("criado_em"),
+      ...searchQueries(["email", "telefone"], params.busca),
+    ], params);
+    rows = page.rows;
+    temMais = page.temMais;
+  } else {
+    rows = await listAll(tables, TABLES.alertas, [Query.orderDesc("criado_em")]);
+  }
   const since = Date.now() - 24 * 60 * 60 * 1000;
   const emailCounts = new Map();
   const phoneCounts = new Map();
@@ -334,7 +482,7 @@ async function listAlerts(tables) {
     emailCounts.set(row.email, (emailCounts.get(row.email) || 0) + 1);
     phoneCounts.set(row.telefone, (phoneCounts.get(row.telefone) || 0) + 1);
   }
-  return rows.map((row) => ({
+  const data = rows.map((row) => ({
     id: row.$id,
     email: row.email,
     telefone: row.telefone,
@@ -344,6 +492,10 @@ async function listAlerts(tables) {
     tentativas_email_24h: emailCounts.get(row.email) || 0,
     tentativas_telefone_24h: phoneCounts.get(row.telefone) || 0,
   }));
+  return {
+    data,
+    meta: params ? pageMeta(params, data.length, temMais) : listMeta(data),
+  };
 }
 
 async function diagnose(tables, users, email) {
@@ -671,12 +823,12 @@ export async function handleAdminRoute({
   const body = readBody(req);
 
   if (method === "GET" && path === "/admin/offices") {
-    const data = await listOffices(tables, users);
-    return json(res, req, { ok: true, data, meta: listMeta(data) });
+    const { data, meta } = await listOffices(tables, users, parseListParams(req));
+    return json(res, req, { ok: true, data, meta });
   }
   if (method === "GET" && path === "/admin/users") {
-    const data = await listAdminUsers(tables, users);
-    return json(res, req, { ok: true, data, meta: listMeta(data) });
+    const { data, meta } = await listAdminUsers(tables, users, parseListParams(req));
+    return json(res, req, { ok: true, data, meta });
   }
   if (method === "GET" && path === "/admin/metrics") {
     const [offices, payments, plans] = await Promise.all([
@@ -688,12 +840,12 @@ export async function handleAdminRoute({
     return json(res, req, { ok: true, data });
   }
   if (method === "GET" && path === "/admin/audit") {
-    const data = await listAudit(tables);
-    return json(res, req, { ok: true, data, meta: { limite: 200, retornados: data.length } });
+    const { data, meta } = await listAudit(tables, parseListParams(req));
+    return json(res, req, { ok: true, data, meta });
   }
   if (method === "GET" && path === "/admin/alerts") {
-    const data = await listAlerts(tables);
-    return json(res, req, { ok: true, data, meta: listMeta(data) });
+    const { data, meta } = await listAlerts(tables, parseListParams(req));
+    return json(res, req, { ok: true, data, meta });
   }
   if (method === "POST" && path === "/admin/diagnostics") {
     const email = required(body.email, "E-mail", 5, 320).toLowerCase();
@@ -709,15 +861,34 @@ export async function handleAdminRoute({
   }
 
   if (method === "GET" && path === "/admin/payments") {
-    const [payments, offices] = await Promise.all([
-      listAll(tables, TABLES.pagamentos, [Query.orderDesc("criado_em")]),
-      listAll(tables, TABLES.oficinas),
-    ]);
-    const names = new Map(offices.map((office) => [office.$id, office.nome]));
+    const params = parseListParams(req);
+    let payments;
+    let names;
+    let temMais = false;
+    if (params) {
+      const page = await listPage(tables, TABLES.pagamentos, [
+        Query.orderDesc("criado_em"),
+        ...searchQueries(["plano", "status"], params.busca),
+      ], params);
+      payments = page.rows;
+      temMais = page.temMais;
+      names = await officeNamesFor(tables, payments);
+    } else {
+      const [allPayments, offices] = await Promise.all([
+        listAll(tables, TABLES.pagamentos, [Query.orderDesc("criado_em")]),
+        listAll(tables, TABLES.oficinas),
+      ]);
+      payments = allPayments;
+      names = new Map(offices.map((office) => [office.$id, office.nome]));
+    }
     const data = payments.map((payment) =>
       paymentProjection(payment, names.get(payment.oficina_id)),
     );
-    return json(res, req, { ok: true, data, meta: listMeta(data) });
+    return json(res, req, {
+      ok: true,
+      data,
+      meta: params ? pageMeta(params, data.length, temMais) : listMeta(data),
+    });
   }
   if (method === "GET" && path === "/admin/plans") {
     await ensureBillingPlans(tables);
@@ -764,15 +935,34 @@ export async function handleAdminRoute({
     return json(res, req, { ok: true });
   }
   if (method === "GET" && path === "/admin/support/requests") {
-    const [requests, offices] = await Promise.all([
-      listAll(tables, TABLES.solicitacoes, [Query.orderDesc("criado_em")]),
-      listAll(tables, TABLES.oficinas),
-    ]);
-    const names = new Map(offices.map((office) => [office.$id, office.nome]));
+    const params = parseListParams(req);
+    let requests;
+    let names;
+    let temMais = false;
+    if (params) {
+      const page = await listPage(tables, TABLES.solicitacoes, [
+        Query.orderDesc("criado_em"),
+        ...searchQueries(["titulo", "descricao"], params.busca),
+      ], params);
+      requests = page.rows;
+      temMais = page.temMais;
+      names = await officeNamesFor(tables, requests);
+    } else {
+      const [allRequests, offices] = await Promise.all([
+        listAll(tables, TABLES.solicitacoes, [Query.orderDesc("criado_em")]),
+        listAll(tables, TABLES.oficinas),
+      ]);
+      requests = allRequests;
+      names = new Map(offices.map((office) => [office.$id, office.nome]));
+    }
     const data = requests.map((request) =>
       requestProjection(request, names.get(request.oficina_id)),
     );
-    return json(res, req, { ok: true, data, meta: listMeta(data) });
+    return json(res, req, {
+      ok: true,
+      data,
+      meta: params ? pageMeta(params, data.length, temMais) : listMeta(data),
+    });
   }
   const supportMatch = path.match(/^\/admin\/support\/requests\/([^/]+)$/);
   if (method === "PATCH" && supportMatch) {
@@ -832,11 +1022,28 @@ export async function handleAdminRoute({
     return json(res, req, { ok: true });
   }
   if (method === "GET" && path === "/admin/features") {
-    const flags = await listAll(tables, TABLES.funcionalidades);
-    const offices = await listAll(tables, TABLES.oficinas);
-    const names = new Map(offices.map((office) => [office.$id, office.nome]));
+    const params = parseListParams(req);
+    let flags;
+    let names;
+    let temMais = false;
+    if (params) {
+      const page = await listPage(tables, TABLES.funcionalidades, [
+        ...searchQueries(["nome", "chave"], params.busca),
+      ], params);
+      flags = page.rows;
+      temMais = page.temMais;
+      names = await officeNamesFor(tables, flags);
+    } else {
+      flags = await listAll(tables, TABLES.funcionalidades);
+      const offices = await listAll(tables, TABLES.oficinas);
+      names = new Map(offices.map((office) => [office.$id, office.nome]));
+    }
     const data = flags.map((flag) => featureProjection(flag, names.get(flag.oficina_id)));
-    return json(res, req, { ok: true, data, meta: listMeta(data) });
+    return json(res, req, {
+      ok: true,
+      data,
+      meta: params ? pageMeta(params, data.length, temMais) : listMeta(data),
+    });
   }
   if (method === "POST" && path === "/admin/features") {
     const officeId = required(body.oficina_id, "Oficina", 1, 36);

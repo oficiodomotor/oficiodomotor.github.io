@@ -55,13 +55,15 @@ O workflow `Ambiente de testes` roda em pull requests para `main` e executa test
 
 ## Limites administrativos conhecidos
 
-- As listas administrativas têm teto explícito de 5.000 registros por consulta. Acima disso, a API retorna erro `admin_list_limit_exceeded` em vez de truncar silenciosamente; a evolução correta é paginação/busca no servidor.
+- As listas administrativas sem parâmetros mantêm o teto explícito de 5.000 registros por consulta (erro `admin_list_limit_exceeded` acima disso, sem truncar silenciosamente). Com `?pagina=&por_pagina=&busca=` as listas de oficinas, usuários, auditoria, alertas, pagamentos, solicitações e recursos são paginadas e buscadas no servidor, sem esbarrar no teto; a resposta traz `meta` com `pagina`, `por_pagina`, `retornados`, `tem_mais` e `busca`. Métricas e diagnósticos internos continuam agregando a base completa e respeitam o teto.
 - O token público de orçamento ainda é armazenado em texto claro para permitir reabrir/copiar o link ativo na tela da OS. A migração para hash em repouso exige nova coluna de hash, leitura dupla temporária, parada de retorno do token em texto claro e limpeza posterior — ver pendências da Fase 1 no pull request correspondente.
 - O código temporário de funcionário ainda não tem expiração própria porque não há campo de expiração no esquema atual; implementar exige migração de esquema e decisão de prazo/fluxo de primeiro acesso.
 
 ## Documentos relacionados
 
 - `APPWRITE_BACKEND_MAP.md` e `GOOGLE_DRIVE_SETUP.md`: detalhes de integração.
+- `BACKUP_RESTORE_RUNBOOK.md`: procedimento de backup/restauração em modo seguro (ainda não executado) e `scripts/backup-manifest.mjs` para checksums.
+- `FASE3_PENDENCIAS.md`: desenho de migração do hash do token público e da expiração de senha temporária, e checklist de ativação de domínio/e-mail, Termos/Privacidade, telemetria e lembretes.
 - `ANDROID.md` e `DESKTOP.md`: aplicativos nativos/desktop.
 - `PROJETO.md`, `DEPLOY.md` e `CONTINUAR.md`: **históricos**; não seguir como instrução operacional atual.
 

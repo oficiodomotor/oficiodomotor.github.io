@@ -411,3 +411,74 @@ test("admin metrics are aggregated and expose no office or payment identifiers",
   assert.equal(serialized.includes("11999999999"), false);
   assert.equal(serialized.includes("nao-expor"), false);
 });
+
+test("admin offices support server pagination and search without the legacy cap", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "6b15f7d10010177bc5f2") {
+        return {
+          rows: [
+            { $id: "office-3", owner_user_id: "owner-3", nome: "Moto Central", telefone: "11911111111", plano: "basico", status_assinatura: "ativo", criado_em: "2026-12-03T10:00:00.000Z" },
+            { $id: "office-4", owner_user_id: null, nome: "Moto Sul", telefone: "11922222222", plano: "completo", status_assinatura: "teste", criado_em: "2026-12-02T10:00:00.000Z" },
+            { $id: "office-5", owner_user_id: null, nome: "Moto Norte", telefone: "11933333333", plano: "basico", status_assinatura: "ativo", criado_em: "2026-12-01T10:00:00.000Z" },
+          ],
+        };
+      }
+      return { rows: [{ $id: "owner-3", oficina_id: "office-3", papel: "dono", nome: "Responsável" }] };
+    },
+  };
+  const users = { async get() { return { email: "owner3@example.com" }; } };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/offices", query: { pagina: "2", por_pagina: "2", busca: "Moto" } },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users, json, env,
+  });
+  assert.equal(state.result.body.data.length, 2);
+  assert.equal(state.result.body.data[0].id, "office-3");
+  assert.deepEqual(state.result.body.meta, {
+    pagina: 2, por_pagina: 2, retornados: 2, tem_mais: true, busca: "Moto",
+  });
+  const officeQueries = calls[0].queries.map((query) => JSON.parse(query));
+  assert.ok(officeQueries.some((query) => query.method === "limit" && query.values[0] === 3));
+  assert.ok(officeQueries.some((query) => query.method === "offset" && query.values[0] === 2));
+  const search = officeQueries.find((query) => query.method === "or");
+  assert.ok(search, "busca deve virar cláusula or/contains no servidor");
+  assert.ok(search.values.every((clause) => clause.method === "contains" && clause.values[0] === "Moto"));
+});
+
+test("admin pagination parameters are validated", async () => {
+  const tables = { async listRows() { return { rows: [] }; } };
+  for (const query of [{ pagina: "0" }, { por_pagina: "201" }, { pagina: "abc" }, { busca: "x".repeat(121) }]) {
+    await assert.rejects(
+      handleAdminRoute({
+        req: { method: "GET", path: "/admin/offices", query },
+        res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+        users: {}, json: response().json, env,
+      }),
+      (error) => error.status === 422 && error.code === "invalid_pagination",
+    );
+  }
+});
+
+test("admin audit pagination returns page metadata and keeps field projection", async () => {
+  const tables = {
+    async listRows() {
+      return {
+        rows: [
+          { $id: "event-2", admin_id: "admin-user-1", email: "admin@example.com", oficina_id: null, acao: "alterar_preco_plano", motivo: "Ajuste", criado_em: "2026-12-08T10:00:00.000Z", detalhes: "{}", secret: "never-expose" },
+          { $id: "event-3", admin_id: "admin-user-1", email: "admin@example.com", oficina_id: null, acao: "revisar_alerta_seguranca", motivo: "Revisão", criado_em: "2026-12-07T10:00:00.000Z", detalhes: "{}" },
+        ],
+      };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/audit", query: { pagina: "1", por_pagina: "1" } },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json, env,
+  });
+  assert.equal(state.result.body.data.length, 1);
+  assert.equal(state.result.body.meta.tem_mais, true);
+  assert.equal("secret" in state.result.body.data[0], false);
+});
