@@ -137,14 +137,32 @@ async function listPage(tables, tableId, queries, params) {
   return { rows: rows.slice(0, params.porPagina), temMais: rows.length > params.porPagina };
 }
 
-function pageMeta(params, retornados, temMais) {
+function pageMeta(params, retornados, temMais, extra = {}) {
   return {
     pagina: params.pagina,
     por_pagina: params.porPagina,
     retornados,
     tem_mais: temMais,
     busca: params.busca || null,
+    ...extra,
   };
+}
+
+// Filtro opcional por oficina da lista de recursos exclusivos. Sem o
+// parâmetro, a rota mantém o comportamento anterior; com ele, o filtro é
+// aplicado no banco junto da paginação/busca (ou da lista legada filtrada).
+function parseOfficeFilter(req) {
+  const raw = getQueryParam(req, "oficina_id");
+  if (raw === null) return null;
+  const officeId = String(raw).trim();
+  if (!/^[A-Za-z0-9_-]{1,36}$/.test(officeId)) {
+    fail(
+      422,
+      "invalid_office_filter",
+      "Informe oficina_id com 1 a 36 caracteres alfanuméricos, hífen ou sublinhado.",
+    );
+  }
+  return officeId;
 }
 
 async function officeNamesFor(tables, rows) {
@@ -1023,26 +1041,34 @@ export async function handleAdminRoute({
   }
   if (method === "GET" && path === "/admin/features") {
     const params = parseListParams(req);
+    const officeId = parseOfficeFilter(req);
+    const officeQueries = officeId ? [Query.equal("oficina_id", officeId)] : [];
     let flags;
-    let names;
     let temMais = false;
     if (params) {
       const page = await listPage(tables, TABLES.funcionalidades, [
+        ...officeQueries,
         ...searchQueries(["nome", "chave"], params.busca),
+        Query.orderAsc("nome"),
       ], params);
       flags = page.rows;
       temMais = page.temMais;
-      names = await officeNamesFor(tables, flags);
     } else {
-      flags = await listAll(tables, TABLES.funcionalidades);
-      const offices = await listAll(tables, TABLES.oficinas);
-      names = new Map(offices.map((office) => [office.$id, office.nome]));
+      // Sem paginação, preserva a lista legada (agora filtrada quando
+      // oficina_id é informado), ainda sob o teto explícito de listAll.
+      flags = await listAll(tables, TABLES.funcionalidades, [
+        ...officeQueries,
+        Query.orderAsc("nome"),
+      ]);
     }
+    const names = await officeNamesFor(tables, flags);
     const data = flags.map((flag) => featureProjection(flag, names.get(flag.oficina_id)));
     return json(res, req, {
       ok: true,
       data,
-      meta: params ? pageMeta(params, data.length, temMais) : listMeta(data),
+      meta: params
+        ? pageMeta(params, data.length, temMais, officeId ? { oficina_id: officeId } : {})
+        : { ...listMeta(data), ...(officeId ? { oficina_id: officeId } : {}) },
     });
   }
   if (method === "POST" && path === "/admin/features") {

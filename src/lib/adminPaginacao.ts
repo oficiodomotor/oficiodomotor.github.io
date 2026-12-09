@@ -9,6 +9,7 @@ export type MetaPaginacaoAdmin = {
   retornados: number
   tem_mais: boolean
   busca: string | null
+  oficina_id?: string | null
 }
 
 export type EstadoPaginacaoAdmin = {
@@ -83,6 +84,18 @@ export function argumentosPaginacao(estado: EstadoPaginacaoAdmin): {
   }
 }
 
+/** Argumentos dos recursos exclusivos: paginação/busca + oficina selecionada. */
+export function argumentosRecursosAdmin(
+  estado: EstadoPaginacaoAdmin,
+  oficinaId: string,
+): ReturnType<typeof argumentosPaginacao> & { p_oficina_id?: string } {
+  const oficina = oficinaId.trim()
+  return {
+    ...argumentosPaginacao(estado),
+    ...(oficina ? { p_oficina_id: oficina } : {}),
+  }
+}
+
 /**
  * Normaliza o `meta` vindo da API. Sem meta válido (resposta legada),
  * assume página única com os registros retornados.
@@ -108,6 +121,8 @@ export function normalizarMeta(
         : retornados,
     tem_mais: meta.tem_mais === true,
     busca: typeof meta.busca === 'string' && meta.busca ? meta.busca : null,
+    oficina_id:
+      typeof meta.oficina_id === 'string' && meta.oficina_id ? meta.oficina_id : null,
   }
 }
 
