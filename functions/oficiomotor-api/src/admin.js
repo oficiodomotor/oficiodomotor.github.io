@@ -275,6 +275,54 @@ async function listOffices(tables, users) {
   return result;
 }
 
+async function listAdminUsers(tables, users) {
+  const [profiles, offices] = await Promise.all([
+    listAll(tables, TABLES.usuarios, [Query.orderDesc("criado_em")]),
+    listAll(tables, TABLES.oficinas),
+  ]);
+  const officeNames = new Map(offices.map((office) => [office.$id, office.nome]));
+  const result = [];
+  for (let offset = 0; offset < profiles.length; offset += 20) {
+    const batch = await Promise.all(profiles.slice(offset, offset + 20).map(async (profile) => {
+      let auth = null;
+      try { auth = await users.get({ userId: profile.$id }); } catch { /* perfil legado sem conta Auth */ }
+      return {
+        id: profile.$id,
+        nome: profile.nome ?? auth?.name ?? "Usuário sem nome",
+        email: auth?.email ?? null,
+        papel: profile.papel === "mecanico" ? "funcionario" : profile.papel ?? "indefinido",
+        oficina_id: profile.oficina_id ?? null,
+        oficina_nome: officeNames.get(profile.oficina_id) ?? null,
+        email_confirmado: auth?.emailVerification === true,
+        criado_em: profile.criado_em ?? auth?.$createdAt ?? null,
+        ultimo_acesso: auth?.accessedAt ?? null,
+        conta_auth_encontrada: Boolean(auth),
+      };
+    }));
+    result.push(...batch);
+  }
+  return result;
+}
+
+async function listAudit(tables) {
+  const page = await tables.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.auditoria,
+    queries: [Query.orderDesc("criado_em"), Query.limit(200)],
+    total: false,
+  });
+  return (page.rows || []).map((row) => ({
+    id: row.$id,
+    admin_id: row.admin_id ?? null,
+    email: row.email ?? null,
+    oficina_id: row.oficina_id ?? null,
+    acao: row.acao ?? "ação administrativa",
+    motivo: row.motivo ?? null,
+    criado_em: row.criado_em ?? null,
+    detalhes: (() => { try { return JSON.parse(row.detalhes || "{}"); } catch { return {}; } })(),
+  }));
+}
+
 async function listAlerts(tables) {
   const rows = await listAll(tables, TABLES.alertas, [Query.orderDesc("criado_em")]);
   const since = Date.now() - 24 * 60 * 60 * 1000;
@@ -584,6 +632,7 @@ export function isKnownAdminPath(method, path) {
   const normalized = String(path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
   if (method === "GET" && [
     "/admin/access", "/admin/offices", "/admin/alerts", "/admin/payments",
+    "/admin/users", "/admin/audit",
     "/admin/plans", "/admin/support/requests", "/admin/features",
   ].includes(normalized)) return true;
   if (method === "POST" && [
@@ -623,6 +672,14 @@ export async function handleAdminRoute({
   if (method === "GET" && path === "/admin/offices") {
     const data = await listOffices(tables, users);
     return json(res, req, { ok: true, data, meta: listMeta(data) });
+  }
+  if (method === "GET" && path === "/admin/users") {
+    const data = await listAdminUsers(tables, users);
+    return json(res, req, { ok: true, data, meta: listMeta(data) });
+  }
+  if (method === "GET" && path === "/admin/audit") {
+    const data = await listAudit(tables);
+    return json(res, req, { ok: true, data, meta: { limite: 200, retornados: data.length } });
   }
   if (method === "GET" && path === "/admin/alerts") {
     const data = await listAlerts(tables);
