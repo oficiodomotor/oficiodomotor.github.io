@@ -55,6 +55,7 @@ test("recognizes supported administrative routes", () => {
   assert.equal(isKnownAdminPath("GET", "/admin/alerts"), true);
   assert.equal(isKnownAdminPath("GET", "/admin/users"), true);
   assert.equal(isKnownAdminPath("GET", "/admin/audit"), true);
+  assert.equal(isKnownAdminPath("GET", "/admin/metrics"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/diagnostics"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/reassign-owner"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/release-trial"), true);
@@ -382,4 +383,31 @@ test("admin audit listing parses details and limits returned event fields", asyn
   await handleAdminRoute({ req: { method: "GET", path: "/admin/audit" }, res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json, env });
   assert.deepEqual(state.result.body.data[0].detalhes, { plano: "completo" });
   assert.equal("secret" in state.result.body.data[0], false);
+});
+
+test("admin metrics are aggregated and expose no office or payment identifiers", async () => {
+  const rowsByTable = {
+    "6b15f7d10010177bc5f2": [{
+      $id: "office-1", nome: "Oficina Central", telefone: "11999999999",
+      plano: "basico", status_assinatura: "ativo", vencimento_assinatura: "2999-01-01",
+    }],
+    om_pagamentos: [{
+      $id: "payment-1", oficina_id: "office-1", status: "confirmado",
+      valor_centavos: 4990, confirmado_em: new Date().toISOString(),
+      pix_payload: "nao-expor",
+    }],
+    om_planos_cobranca: [{ plano: "basico", preco_centavos: 4990 }],
+  };
+  const tables = { async listRows({ tableId }) { return { rows: rowsByTable[tableId] ?? [] }; } };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/metrics" }, res: {}, tables, account,
+    userTeams: {}, adminTeams: adminTeams(), users: {}, json, env,
+  });
+  assert.equal(state.result.body.data.mrr_estimado.valor, 49.9);
+  assert.equal(state.result.body.data.pagamentos_confirmados.oficinas_com_pagamento, 1);
+  const serialized = JSON.stringify(state.result.body.data);
+  assert.equal(serialized.includes("office-1"), false);
+  assert.equal(serialized.includes("11999999999"), false);
+  assert.equal(serialized.includes("nao-expor"), false);
 });

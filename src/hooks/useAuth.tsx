@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { registrarEvento } from '../lib/telemetria'
 import type { TipoAtendimento } from '../lib/veiculos'
 
 export type Perfil = {
@@ -107,6 +108,7 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
         p_plano: meta.plano,
         p_tipo_atendimento: meta.tipo_atendimento ?? 'moto',
       })
+      if (!r.error) registrarEvento('trial_iniciado', { plano: String(meta.plano ?? '') })
       erroCriacao = r.error ? mensagemAmigavelCadastro(r.error.message) : ''
       if (r.error?.message.toLocaleLowerCase('pt-BR').includes('utilizou o teste')) {
         // A RPC valida novamente no servidor; falha no registro não pode impedir o acesso ao aviso.

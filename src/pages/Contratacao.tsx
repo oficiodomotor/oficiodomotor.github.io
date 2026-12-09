@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { registrarEvento } from '../lib/telemetria'
 import { linkWhatsAppComercial } from '../lib/comercial'
 import './contratacao.css'
 
@@ -13,6 +15,7 @@ export default function Contratacao() {
   const plano: Plano = params.get('plano') === 'completo' ? 'completo' : 'basico'
   const escolhido = planos[plano]
   const contato = linkWhatsAppComercial('Olá! Tenho dúvidas sobre o plano ' + escolhido.nome + ' do Ofício do Motor.')
+  useEffect(() => { registrarEvento('checkout_visualizado', { plano }) }, [plano])
 
   return (
     <main className="sp-contract">
@@ -53,7 +56,7 @@ export default function Contratacao() {
             <Link to="/contratar?plano=basico" aria-current={plano === 'basico' ? 'page' : undefined} className={plano === 'basico' ? 'selected' : ''}>Básico</Link>
             <Link to="/contratar?plano=completo" aria-current={plano === 'completo' ? 'page' : undefined} className={plano === 'completo' ? 'selected' : ''}>Completo</Link>
           </div>
-          <Link className="sp-contract-cta" to={'/cadastro?plano=' + plano}>Criar conta e começar grátis <span>→</span></Link>
+          <Link className="sp-contract-cta" to={'/cadastro?plano=' + plano} onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Criar conta e começar grátis <span>→</span></Link>
           <small className="sp-contract-contact">Sem cartão, sem cobrança antecipada e sem compromisso.</small>
           <div className="sp-contract-payment-note"><b>Como você paga depois do teste</b><span>Se decidir continuar, você gera uma cobrança Pix pelo Asaas. Assim que o Asaas confirmar o pagamento, sua assinatura é ativada automaticamente. Não existe cobrança automática.</span></div>
         </div>
@@ -81,7 +84,7 @@ export default function Contratacao() {
         <aside className="sp-contract-notice"><strong>Sem cobrança surpresa.</strong> O cadastro inicia somente o teste grátis. Nenhum pagamento é solicitado nesta etapa. Se quiser conversar com a equipe antes de começar, <a href={contato} target="_blank" rel="noopener noreferrer">fale com o atendimento</a>.</aside>
         <div className="sp-contract-bottom">
           <Link to="/" className="sp-contract-back">← Voltar ao site</Link>
-          <Link to={'/cadastro?plano=' + plano} className="sp-contract-cta">Começar teste grátis <span>→</span></Link>
+          <Link to={'/cadastro?plano=' + plano} className="sp-contract-cta" onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Começar teste grátis <span>→</span></Link>
         </div>
       </section>
       <footer className="sp-contract-footer"><span>OFÍCIO DO MOTOR</span><span>Gestão para oficinas de motos e carros</span><span>© {new Date().getFullYear()}</span></footer>
