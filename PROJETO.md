@@ -1,3 +1,5 @@
+> **Documento histórico — não é a fonte de verdade atual.** Ele descreve uma fase anterior do projeto (incluindo Supabase e/ou Netlify/Vercel). Para arquitetura, deploy e operação atuais, consulte o `README.md` na raiz do repositório.
+
 # PROJETO.md: Sistema de Gestão para Oficinas de Moto
 
 > Fonte da verdade do projeto. Fica na **raiz do repositório**.
