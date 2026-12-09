@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import AdminExtras from './AdminExtras'
@@ -6,6 +6,13 @@ import AdminCobrancas from './AdminCobrancas'
 import AdminRecuperacaoCadastros from './AdminRecuperacaoCadastros'
 import AdminGestao from './AdminGestao'
 import { calcularAssinatura, dataTeste } from '../lib/assinatura'
+import {
+  argumentosPaginacao,
+  normalizarMeta,
+  type MetaPaginacaoAdmin,
+  type ResultadoListaAdmin,
+} from '../lib/adminPaginacao'
+import AdminPaginacao, { usePaginacaoAdmin } from './AdminPaginacao'
 
 type Oficina = {
   id: string
@@ -23,7 +30,17 @@ type Oficina = {
 
 type Edicao = { plano: string; status: string }
 type MetricasAdmin = {
-  oficinas: { em_tolerancia: number; vencido_bloqueado: number; cancelamento_agendado: number }
+  oficinas: {
+    total: number
+    teste_ativo: number
+    teste_encerrado: number
+    ativo: number
+    em_tolerancia: number
+    vencido_bloqueado: number
+    bloqueado: number
+    cancelamento_agendado: number
+    cancelado_efetivo: number
+  }
   mrr_estimado: { valor: number; oficinas_incluidas: number }
   pagamentos_confirmados: {
     oficinas_com_pagamento: number
@@ -46,13 +63,11 @@ const dataCurta = (valor: string) => {
   return new Date(valor).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-const inicioDoMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
 
 export default function Admin() {
   const { sair, session } = useAuth()
   const [oficinas, setOficinas] = useState<Oficina[]>([])
   const [edicoes, setEdicoes] = useState<Record<string, Edicao>>({})
-  const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState('todas')
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState<string | null>(null)
@@ -64,22 +79,40 @@ export default function Admin() {
   const [salvandoAlerta, setSalvandoAlerta] = useState<string | null>(null)
   const [aba, setAba] = useState<'oficinas' | 'cobrancas' | 'seguranca' | 'recuperacao' | 'solicitacoes' | 'recursos' | 'gestao'>('oficinas')
   const [metricas, setMetricas] = useState<MetricasAdmin | null>(null)
+  const [metaOficinas, setMetaOficinas] = useState<MetaPaginacaoAdmin | null>(null)
+  const [metaAlertas, setMetaAlertas] = useState<MetaPaginacaoAdmin | null>(null)
+  const paginacaoOficinas = usePaginacaoAdmin()
+  const paginacaoAlertas = usePaginacaoAdmin()
+  const estadoOficinas = paginacaoOficinas.estado
+  const estadoAlertas = paginacaoAlertas.estado
+  const sequenciaOficinas = useRef(0)
+  const sequenciaAlertas = useRef(0)
 
   const carregar = useCallback(async () => {
+    const sequencia = ++sequenciaOficinas.current
     setCarregando(true)
-    setErro('')
-    const { data, error } = await supabase.rpc('admin_listar_oficinas')
-    if (error) setErro(error.message)
+    const resultado = (await supabase.rpc(
+      'admin_listar_oficinas',
+      argumentosPaginacao(estadoOficinas),
+    )) as ResultadoListaAdmin<Oficina>
+    if (sequencia !== sequenciaOficinas.current) return
+    if (resultado.error) setErro(resultado.error.message)
     else {
-      const lista = (data ?? []) as Oficina[]
+      const lista = resultado.data ?? []
       setOficinas(lista)
-      setEdicoes(Object.fromEntries(lista.map(o => [o.id, {
-        plano: o.plano === 'completo' ? 'completo' : 'basico',
-        status: o.status_assinatura === 'ativo' || o.status_assinatura === 'teste' ? o.status_assinatura : 'bloqueado',
-      }])))
+      setMetaOficinas(normalizarMeta(resultado.meta, estadoOficinas, lista.length))
+      // Preserva edições não salvas de outras páginas; a página atual
+      // mantém o que o administrador já alterou nos campos.
+      setEdicoes(anteriores => ({
+        ...Object.fromEntries(lista.map(o => [o.id, {
+          plano: o.plano === 'completo' ? 'completo' : 'basico',
+          status: o.status_assinatura === 'ativo' || o.status_assinatura === 'teste' ? o.status_assinatura : 'bloqueado',
+        }])),
+        ...anteriores,
+      }))
     }
     setCarregando(false)
-  }, [])
+  }, [estadoOficinas])
 
   useEffect(() => { void carregar() }, [carregar, session?.user.id])
 
@@ -92,13 +125,21 @@ export default function Admin() {
   }, [session?.user.id])
 
   const carregarAlertas = useCallback(async () => {
+    const sequencia = ++sequenciaAlertas.current
     setCarregandoAlertas(true)
-    setErroAlertas('')
-    const { data, error } = await supabase.rpc('admin_listar_alertas_seguranca')
-    if (error) setErroAlertas(error.message)
-    else setAlertas((data ?? []) as AlertaSeguranca[])
+    const resultado = (await supabase.rpc(
+      'admin_listar_alertas_seguranca',
+      argumentosPaginacao(estadoAlertas),
+    )) as ResultadoListaAdmin<AlertaSeguranca>
+    if (sequencia !== sequenciaAlertas.current) return
+    if (resultado.error) setErroAlertas(resultado.error.message)
+    else {
+      const lista = resultado.data ?? []
+      setAlertas(lista)
+      setMetaAlertas(normalizarMeta(resultado.meta, estadoAlertas, lista.length))
+    }
     setCarregandoAlertas(false)
-  }, [])
+  }, [estadoAlertas])
 
   useEffect(() => { void carregarAlertas() }, [carregarAlertas, session?.user.id])
 
@@ -111,19 +152,22 @@ export default function Admin() {
   }
 
 
-  const filtradas = useMemo(() => {
-    const termo = busca.trim().toLocaleLowerCase('pt-BR')
-    return oficinas
-      .filter(o => !termo || `${o.nome} ${o.telefone ?? ''} ${o.email ?? ''}`.toLocaleLowerCase('pt-BR').includes(termo))
-      .filter(o => filtro === 'todas' || (filtro === 'ativas' ? calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).ativa && o.status_assinatura === 'ativo' : filtro === 'testes' ? calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).status === 'teste' : filtro === 'bloqueadas' ? !calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).ativa : o.plano === filtro))
-      .sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime())
-  }, [oficinas, busca, filtro])
+  // A busca é feita no servidor (nome/telefone). O filtro de status/plano
+  // abaixo vale apenas para a página atual, pois a API ainda não o aceita.
+  const filtradas = useMemo(() => oficinas
+    .filter(o => filtro === 'todas' || (filtro === 'ativas' ? calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).ativa && o.status_assinatura === 'ativo' : filtro === 'testes' ? calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).status === 'teste' : filtro === 'bloqueadas' ? !calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).ativa : o.plano === filtro))
+    .sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime()),
+  [oficinas, filtro])
 
-  const ativas = oficinas.filter(o => calcularAssinatura(o.status_assinatura, o.teste_ate, o.vencimento_assinatura, o.cancelamento_agendado).ativa && o.status_assinatura === 'ativo').length
-  const testes = oficinas.filter(o => calcularAssinatura(o.status_assinatura, o.teste_ate, o.vencimento_assinatura, o.cancelamento_agendado).status === 'teste').length
-  const bloqueadas = oficinas.length - ativas - testes
-  const completas = oficinas.filter(o => o.plano === 'completo').length
-  const novas = oficinas.filter(o => new Date(o.criado_em) >= inicioDoMes).length
+  // Indicadores vêm das métricas agregadas do servidor, não da página atual.
+  const totalOficinas = metricas?.oficinas.total
+  const ativas = metricas ? metricas.oficinas.ativo + metricas.oficinas.em_tolerancia : undefined
+  const testes = metricas?.oficinas.teste_ativo
+  const bloqueadas = metricas
+    ? metricas.oficinas.bloqueado + metricas.oficinas.vencido_bloqueado +
+      metricas.oficinas.teste_encerrado + metricas.oficinas.cancelado_efetivo
+    : undefined
+  const cancelamentos = metricas?.oficinas.cancelamento_agendado
 
   async function atualizar(oficina: Oficina) {
     const edicao = edicoes[oficina.id] ?? { plano: 'basico', status: 'bloqueado' }
@@ -144,6 +188,11 @@ export default function Admin() {
     if (error) setErro(`Não foi possível atualizar ${oficina.nome}: ${error.message}`)
     else {
       setAviso(`As configurações de ${oficina.nome} foram salvas com sucesso.`)
+      setEdicoes(anteriores => {
+        const proximas = { ...anteriores }
+        delete proximas[oficina.id]
+        return proximas
+      })
       await carregar()
     }
     setSalvando(null)
@@ -177,7 +226,7 @@ export default function Admin() {
 
       <main className="mx-auto max-w-7xl space-y-7 px-4 py-7 md:px-8">
         <nav className="flex flex-wrap gap-2 rounded-2xl border border-white/[0.08] bg-[#101925] p-2">
-          {[{id:'oficinas',label:'Oficinas'},{id:'cobrancas',label:'Cobranças Pix'},{id:'seguranca',label:`Segurança${alertas.some(a => !a.revisado_em) ? ` · ${alertas.filter(a => !a.revisado_em).length}` : ''}`},{id:'recuperacao',label:'Recuperar cadastros'},{id:'solicitacoes',label:'Solicitações'},{id:'recursos',label:'Recursos exclusivos'},{id:'gestao',label:'Usuários e auditoria'}].map(item => <button key={item.id} onClick={() => { setAba(item.id as typeof aba); if (item.id === 'seguranca') void carregarAlertas() }} className={"rounded-xl px-4 py-2.5 text-sm font-semibold transition "+(aba===item.id?"bg-orange-500 text-[#17130f]":"text-slate-300 hover:bg-white/5")}>{item.label}</button>)}
+          {[{id:'oficinas',label:'Oficinas'},{id:'cobrancas',label:'Cobranças Pix'},{id:'seguranca',label:'Segurança'},{id:'recuperacao',label:'Recuperar cadastros'},{id:'solicitacoes',label:'Solicitações'},{id:'recursos',label:'Recursos exclusivos'},{id:'gestao',label:'Usuários e auditoria'}].map(item => <button key={item.id} onClick={() => { setAba(item.id as typeof aba); if (item.id === 'seguranca') void carregarAlertas() }} className={"rounded-xl px-4 py-2.5 text-sm font-semibold transition "+(aba===item.id?"bg-orange-500 text-[#17130f]":"text-slate-300 hover:bg-white/5")}>{item.label}</button>)}
         </nav>
         {aba === 'oficinas' ? <>
         <section className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
@@ -190,11 +239,11 @@ export default function Admin() {
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {[
-            { label: 'Total de oficinas', value: oficinas.length, detail: 'Cadastros na plataforma', icon: '▦', tone: 'text-slate-100', accent: 'bg-slate-400/10 text-slate-300' },
-            { label: 'Acessos ativos', value: ativas, detail: 'Podem utilizar o sistema', icon: '✓', tone: 'text-emerald-300', accent: 'bg-emerald-400/10 text-emerald-300' },
-            { label: 'Em teste grátis', value: testes, detail: 'Dentro dos sete dias', icon: '◷', tone: 'text-sky-300', accent: 'bg-sky-400/10 text-sky-300' },
-            { label: 'Acessos bloqueados', value: bloqueadas, detail: 'Sem acesso liberado', icon: '⊘', tone: 'text-amber-300', accent: 'bg-amber-400/10 text-amber-300' },
-            { label: 'Novas neste mês', value: novas, detail: `${completas} no plano Completo`, icon: '↗', tone: 'text-orange-300', accent: 'bg-orange-400/10 text-orange-300' },
+            { label: 'Total de oficinas', value: totalOficinas ?? '—', detail: 'Cadastros na plataforma', icon: '▦', tone: 'text-slate-100', accent: 'bg-slate-400/10 text-slate-300' },
+            { label: 'Acessos ativos', value: ativas ?? '—', detail: 'Podem utilizar o sistema', icon: '✓', tone: 'text-emerald-300', accent: 'bg-emerald-400/10 text-emerald-300' },
+            { label: 'Em teste grátis', value: testes ?? '—', detail: 'Dentro dos sete dias', icon: '◷', tone: 'text-sky-300', accent: 'bg-sky-400/10 text-sky-300' },
+            { label: 'Acessos bloqueados', value: bloqueadas ?? '—', detail: 'Sem acesso liberado', icon: '⊘', tone: 'text-amber-300', accent: 'bg-amber-400/10 text-amber-300' },
+            { label: 'Cancelamento agendado', value: cancelamentos ?? '—', detail: 'Renovação cancelada pelo cliente', icon: '↗', tone: 'text-orange-300', accent: 'bg-orange-400/10 text-orange-300' },
           ].map(item => (
             <article key={item.label} className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#151f2c] to-[#101721] p-5 shadow-xl shadow-black/10">
               <div className="flex items-start justify-between">
@@ -245,23 +294,25 @@ export default function Admin() {
                 <span className={carregando ? 'animate-spin' : ''}>⟳</span> {carregando ? 'Atualizando...' : 'Atualizar dados'}
               </button>
             </div>
-            <div className="grid gap-3 md:grid-cols-[1fr_auto]">
-              <div className="relative">
-                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500">⌕</span>
-                <input className="w-full rounded-xl border border-white/10 bg-[#090f17] py-3 pl-11 pr-4 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-orange-400/70 focus:ring-2 focus:ring-orange-400/10" placeholder="Buscar por oficina, telefone ou e-mail..." value={busca} onChange={e => setBusca(e.target.value)} />
-              </div>
-              <select aria-label="Filtrar oficinas" value={filtro} onChange={e => setFiltro(e.target.value)} className="rounded-xl border border-white/10 bg-[#090f17] px-4 py-3 text-sm text-slate-300 outline-none focus:border-orange-400/70">
-                <option value="todas">Todos os cadastros</option>
-                <option value="ativas">Somente ativos</option>
-                <option value="testes">Somente em teste</option>
-                <option value="bloqueadas">Bloqueados / teste encerrado</option>
-                <option value="basico">Plano Básico</option>
-                <option value="completo">Plano Completo</option>
+            <AdminPaginacao
+              id="admin-oficinas"
+              rotuloBusca="Buscar oficina"
+              placeholder="Nome da oficina ou telefone..."
+              ajuda="A busca no servidor cobre nome e telefone; o e-mail do responsável não é pesquisado. Ordenado pelos cadastros mais recentes."
+              paginacao={paginacaoOficinas}
+              meta={metaOficinas}
+              carregando={carregando}
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <select aria-label="Filtrar oficinas desta página" value={filtro} onChange={e => setFiltro(e.target.value)} className="rounded-xl border border-white/10 bg-[#090f17] px-4 py-3 text-sm text-slate-300 outline-none focus:border-orange-400/70">
+                <option value="todas">Todos os cadastros (nesta página)</option>
+                <option value="ativas">Somente ativos (nesta página)</option>
+                <option value="testes">Somente em teste (nesta página)</option>
+                <option value="bloqueadas">Bloqueados / teste encerrado (nesta página)</option>
+                <option value="basico">Plano Básico (nesta página)</option>
+                <option value="completo">Plano Completo (nesta página)</option>
               </select>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              <span className="rounded-full bg-white/5 px-3 py-1.5">{filtradas.length} resultado(s)</span>
-              <span>•</span><span>Ordenado pelos cadastros mais recentes</span>
+              <span className="rounded-full bg-white/5 px-3 py-1.5 text-xs text-slate-500">{filtradas.length} resultado(s) nesta página</span>
             </div>
           </div>
 
@@ -271,7 +322,7 @@ export default function Admin() {
           {carregando ? (
             <div className="px-5 py-16 text-center"><div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-orange-400 border-t-transparent" /><p className="mt-4 text-sm text-slate-400">Carregando dados das oficinas...</p></div>
           ) : filtradas.length === 0 ? (
-            <div className="px-5 py-16 text-center"><p className="text-3xl">⌕</p><p className="mt-3 font-semibold text-slate-200">Nenhuma oficina encontrada</p><p className="mt-1 text-sm text-slate-500">Tente mudar a busca ou o filtro selecionado.</p></div>
+            <div className="px-5 py-16 text-center"><p className="text-3xl">⌕</p><p className="mt-3 font-semibold text-slate-200">Nenhuma oficina encontrada</p><p className="mt-1 text-sm text-slate-500">Tente mudar a busca, o filtro desta página ou voltar para a página anterior.</p></div>
           ) : (
             <div className="divide-y divide-white/[0.06]">
               {filtradas.map(oficina => {
@@ -332,14 +383,17 @@ export default function Admin() {
             <button onClick={() => void carregarAlertas()} disabled={carregandoAlertas} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">{carregandoAlertas ? 'Atualizando...' : 'Atualizar alertas'}</button>
           </section>
           <section className="grid gap-3 sm:grid-cols-3">
-            <article className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5"><p className="text-sm text-slate-400">Alertas registrados</p><p className="mt-3 text-3xl font-bold">{alertas.length}</p><p className="mt-1 text-xs text-slate-500">Últimos 100 registros</p></article>
-            <article className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5"><p className="text-sm text-slate-400">Aguardando revisão</p><p className="mt-3 text-3xl font-bold text-amber-300">{alertas.filter(a => !a.revisado_em).length}</p><p className="mt-1 text-xs text-slate-500">Alertas ainda não analisados</p></article>
-            <article className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5"><p className="text-sm text-slate-400">Repetições em 24 horas</p><p className="mt-3 text-3xl font-bold text-orange-300">{alertas.filter(a => Math.max(Number(a.tentativas_email_24h), Number(a.tentativas_telefone_24h)) > 1).length}</p><p className="mt-1 text-xs text-slate-500">Alertas associados a identificadores repetidos</p></article>
+            <article className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5"><p className="text-sm text-slate-400">Alertas nesta página</p><p className="mt-3 text-3xl font-bold">{alertas.length}</p><p className="mt-1 text-xs text-slate-500">Registros da página atual</p></article>
+            <article className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5"><p className="text-sm text-slate-400">Aguardando revisão (nesta página)</p><p className="mt-3 text-3xl font-bold text-amber-300">{alertas.filter(a => !a.revisado_em).length}</p><p className="mt-1 text-xs text-slate-500">Alertas ainda não analisados</p></article>
+            <article className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5"><p className="text-sm text-slate-400">Repetições em 24 horas (nesta página)</p><p className="mt-3 text-3xl font-bold text-orange-300">{alertas.filter(a => Math.max(Number(a.tentativas_email_24h), Number(a.tentativas_telefone_24h)) > 1).length}</p><p className="mt-1 text-xs text-slate-500">Alertas associados a identificadores repetidos</p></article>
           </section>
           {erroAlertas && <div role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300">{erroAlertas}</div>}
           <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101925]">
-            <div className="border-b border-white/[0.07] p-5"><h3 className="font-bold">Histórico de tentativas bloqueadas</h3><p className="mt-1 text-xs text-slate-500">E-mail e telefone foram informados no cadastro e ficam visíveis somente para administradores.</p></div>
-            {carregandoAlertas ? <p className="p-8 text-center text-sm text-slate-400">Carregando alertas...</p> : alertas.length === 0 ? <p className="p-8 text-center text-sm text-slate-400">Nenhuma tentativa de reutilização de trial registrada ainda.</p> : <div className="divide-y divide-white/[0.06]">{alertas.map(alerta => <article key={alerta.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between"><div className="min-w-0 space-y-2"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${alerta.revisado_em ? 'bg-slate-500/10 text-slate-400' : 'bg-amber-400/10 text-amber-300'}`}>{alerta.revisado_em ? 'Revisado' : 'Pendente'}</span><span className="text-xs text-slate-500">{new Date(alerta.criado_em).toLocaleString('pt-BR')}</span></div><p className="break-all text-sm font-semibold text-white">{alerta.email}</p><p className="text-sm text-slate-300">Telefone: {alerta.telefone}</p><p className="text-xs text-slate-400">{alerta.motivo === 'email_e_telefone_reutilizados' ? 'E-mail e telefone já utilizados em outro teste' : alerta.motivo === 'email_reutilizado' ? 'E-mail já utilizado em outro teste' : 'Telefone já utilizado em outro teste'}</p><p className="text-xs text-slate-500">Últimas 24h: {alerta.tentativas_email_24h} tentativa(s) com este e-mail · {alerta.tentativas_telefone_24h} com este telefone</p></div>{!alerta.revisado_em && <button onClick={() => void marcarAlertaRevisado(alerta)} disabled={salvandoAlerta === alerta.id} className="shrink-0 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">{salvandoAlerta === alerta.id ? 'Salvando...' : 'Marcar como revisado'}</button>}</article>)}</div>}
+            <div className="border-b border-white/[0.07] p-5"><h3 className="font-bold">Histórico de tentativas bloqueadas</h3><p className="mt-1 text-xs text-slate-500">E-mail e telefone foram informados no cadastro e ficam visíveis somente para administradores. Os contadores de 24 horas consideram apenas a página atual.</p></div>
+            <div className="border-b border-white/[0.07] p-5">
+              <AdminPaginacao id="admin-alertas" rotuloBusca="Buscar alerta" placeholder="E-mail ou telefone..." ajuda="A busca no servidor cobre e-mail e telefone do alerta." paginacao={paginacaoAlertas} meta={metaAlertas} carregando={carregandoAlertas} />
+            </div>
+            {carregandoAlertas ? <p role="status" aria-live="polite" className="p-8 text-center text-sm text-slate-400">Carregando alertas...</p> : alertas.length === 0 ? <p className="p-8 text-center text-sm text-slate-400">{estadoAlertas.busca ? 'Nenhum alerta encontrado para esta busca.' : 'Nenhuma tentativa de reutilização de trial registrada ainda.'}</p> : <div className="divide-y divide-white/[0.06]">{alertas.map(alerta => <article key={alerta.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between"><div className="min-w-0 space-y-2"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${alerta.revisado_em ? 'bg-slate-500/10 text-slate-400' : 'bg-amber-400/10 text-amber-300'}`}>{alerta.revisado_em ? 'Revisado' : 'Pendente'}</span><span className="text-xs text-slate-500">{new Date(alerta.criado_em).toLocaleString('pt-BR')}</span></div><p className="break-all text-sm font-semibold text-white">{alerta.email}</p><p className="text-sm text-slate-300">Telefone: {alerta.telefone}</p><p className="text-xs text-slate-400">{alerta.motivo === 'email_e_telefone_reutilizados' ? 'E-mail e telefone já utilizados em outro teste' : alerta.motivo === 'email_reutilizado' ? 'E-mail já utilizado em outro teste' : 'Telefone já utilizado em outro teste'}</p><p className="text-xs text-slate-500">Últimas 24h: {alerta.tentativas_email_24h} tentativa(s) com este e-mail · {alerta.tentativas_telefone_24h} com este telefone</p></div>{!alerta.revisado_em && <button onClick={() => void marcarAlertaRevisado(alerta)} disabled={salvandoAlerta === alerta.id} className="shrink-0 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">{salvandoAlerta === alerta.id ? 'Salvando...' : 'Marcar como revisado'}</button>}</article>)}</div>}
           </section>
           <p className="text-xs leading-relaxed text-slate-500">Limite desta versão: registra bloqueios do trial depois da confirmação do e-mail. Não registra tentativas de CAPTCHA reprovadas nem IP do visitante. Para acompanhar desafios automatizados, consulte as métricas do Turnstile no Cloudflare.</p>
         </> : aba === 'recuperacao' ? <AdminRecuperacaoCadastros /> : aba === 'gestao' ? <AdminGestao /> : <AdminExtras embedded section={aba} />}

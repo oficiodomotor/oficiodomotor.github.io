@@ -3,7 +3,7 @@ import { account, ID, invokeApi, invokePublicApi, notifyAuthChanged, publicQuote
 import { createSignedUrls as createSignedUrlBatch } from './signedUrls'
 
 type CompatError = { message: string; code?: string; status?: number }
-type CompatResult = { data: any; error: CompatError | null; count?: number }
+type CompatResult = { data: any; error: CompatError | null; count?: number; meta?: any }
 type Filter = {
   column: string
   operator: 'eq' | 'neq' | 'ilike' | 'gte' | 'gt' | 'lte' | 'lt' | 'not' | 'in' | 'is'
@@ -880,11 +880,11 @@ export const supabase = ({
 
       if (name === 'admin_listar_oficinas') {
         const result = await invokeApi<any>('GET', adminListPath('/admin/offices', args))
-        return { data: result.data, error: null }
+        return { data: result.data, error: null, meta: result.meta ?? null }
       }
       if (name === 'admin_listar_usuarios') {
         const result = await invokeApi<any>('GET', adminListPath('/admin/users', args))
-        return { data: result.data, error: null }
+        return { data: result.data, error: null, meta: result.meta ?? null }
       }
       if (name === 'admin_metricas') {
         const result = await invokeApi<any>('GET', '/admin/metrics')
@@ -892,11 +892,23 @@ export const supabase = ({
       }
       if (name === 'admin_listar_auditoria') {
         const result = await invokeApi<any>('GET', adminListPath('/admin/audit', args))
-        return { data: result.data, error: null }
+        return { data: result.data, error: null, meta: result.meta ?? null }
       }
       if (name === 'admin_listar_alertas_seguranca') {
         const result = await invokeApi<any>('GET', adminListPath('/admin/alerts', args))
-        return { data: result.data, error: null }
+        return { data: result.data, error: null, meta: result.meta ?? null }
+      }
+      if (name === 'admin_listar_pagamentos') {
+        const result = await invokeApi<any>('GET', adminListPath('/admin/payments', args))
+        return { data: result.data, error: null, meta: result.meta ?? null }
+      }
+      if (name === 'admin_listar_solicitacoes') {
+        const result = await invokeApi<any>('GET', adminListPath('/admin/support/requests', args))
+        return { data: result.data, error: null, meta: result.meta ?? null }
+      }
+      if (name === 'admin_listar_recursos') {
+        const result = await invokeApi<any>('GET', adminListPath('/admin/features', args))
+        return { data: result.data, error: null, meta: result.meta ?? null }
       }
       if (name === 'admin_marcar_alerta_seguranca_revisado') {
         const result = await invokeApi<any>('PATCH', '/admin/alerts/' + encodeURIComponent(String(args.p_alerta_id)) + '/review', {})
