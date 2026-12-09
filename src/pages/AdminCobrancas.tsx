@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import {
+  argumentosPaginacao,
+  normalizarMeta,
+  type MetaPaginacaoAdmin,
+  type ResultadoListaAdmin,
+} from '../lib/adminPaginacao'
+import AdminPaginacao, { usePaginacaoAdmin } from './AdminPaginacao'
 
 type Pagamento = {
   id: string; oficina_id: string; plano: string; valor: number; status: string; criado_em: string
@@ -18,22 +25,30 @@ export default function AdminCobrancas() {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [meta, setMeta] = useState<MetaPaginacaoAdmin | null>(null)
+  const paginacao = usePaginacaoAdmin()
+  const estadoPaginacao = paginacao.estado
+  const sequencia = useRef(0)
 
   const carregar = useCallback(async () => {
+    const atual = ++sequencia.current
     setCarregando(true); setErro('')
     const [h, p] = await Promise.all([
-      supabase.from('pagamentos_assinatura').select('id,oficina_id,plano,valor,status,criado_em,confirmado_em,novo_vencimento,motivo_rejeicao,provedor,oficinas(nome)').order('criado_em', { ascending: false }),
+      supabase.rpc('admin_listar_pagamentos', argumentosPaginacao(estadoPaginacao)) as Promise<ResultadoListaAdmin<Pagamento>>,
       supabase.from('planos_cobranca').select('plano,preco').order('plano'),
     ])
+    if (atual !== sequencia.current) return
     if (h.error || p.error) setErro('Não foi possível carregar o painel de cobrança. ' + (h.error?.message || p.error?.message))
     else {
-      setPagamentos((h.data ?? []) as unknown as Pagamento[])
+      const lista = h.data ?? []
+      setPagamentos(lista)
+      setMeta(normalizarMeta(h.meta, estadoPaginacao, lista.length))
       const precosCarregados = Object.fromEntries(((p.data ?? []) as Plano[]).map(v => [v.plano, String(v.preco)]))
       setPrecos(precosCarregados)
       setPrecosOriginais(precosCarregados)
     }
     setCarregando(false)
-  }, [])
+  }, [estadoPaginacao])
 
   useEffect(() => { void carregar() }, [carregar])
 
@@ -96,7 +111,10 @@ export default function AdminCobrancas() {
           <div><h2 className="text-lg font-bold">Pagamentos Asaas</h2><p className="mt-1 text-sm text-slate-400">A confirmação é recebida automaticamente pelo webhook do Asaas.</p></div>
           <button onClick={() => void carregar()} disabled={carregando} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300">Atualizar</button>
         </div>
-        {carregando ? <p role="status" aria-live="polite" className="p-8 text-center text-slate-400">Carregando pagamentos...</p> : pagamentos.length === 0 ? <p className="p-8 text-center text-slate-400">Nenhum pagamento registrado.</p> : (
+        <div className="border-b border-white/10 p-5">
+          <AdminPaginacao id="admin-pagamentos" rotuloBusca="Buscar pagamento" placeholder="Plano ou status (ex.: completo, confirmado)..." ajuda="A busca no servidor cobre plano e status do pagamento; não cobre o nome da oficina." paginacao={paginacao} meta={meta} carregando={carregando} />
+        </div>
+        {carregando ? <p role="status" aria-live="polite" className="p-8 text-center text-slate-400">Carregando pagamentos...</p> : pagamentos.length === 0 ? <p className="p-8 text-center text-slate-400">{estadoPaginacao.busca ? 'Nenhum pagamento encontrado para esta busca.' : 'Nenhum pagamento registrado.'}</p> : (
           <div className="divide-y divide-white/10">
             {pagamentos.map(p => <article key={p.id} className="space-y-2 p-5">
               <div className="flex flex-wrap items-start justify-between gap-2">
