@@ -1,3 +1,5 @@
+> **Documento histórico — não é a fonte de verdade atual.** Ele descreve uma fase anterior do projeto (incluindo Supabase e/ou Netlify/Vercel). Para arquitetura, deploy e operação atuais, consulte o `README.md` na raiz do repositório.
+
 # DEPLOY.md: publicar o sistema e gerir assinaturas
 
 > Já publicado em https://oficina-moto-gestao.netlify.app (projeto Netlify `oficina-moto-gestao`). Os passos abaixo servem para refazer em outra conta ou ligar o GitHub para publicar a cada push.

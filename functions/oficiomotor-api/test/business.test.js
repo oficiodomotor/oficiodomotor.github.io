@@ -4,8 +4,13 @@ import { handleBusinessRoute, isKnownBusinessPath } from "../src/business.js";
 
 const ownerProfile = {
   user: { id: "user-1", nome: "Dono", papel: "dono" },
-  oficina: { id: "office-1" },
+  oficina: { id: "office-1", plano: "completo" },
   podeGravar: true,
+};
+
+const basicOwnerProfile = {
+  ...ownerProfile,
+  oficina: { ...ownerProfile.oficina, plano: "basico" },
 };
 
 function makeResponse() {
@@ -218,7 +223,7 @@ test("creating an order atomically increments the workshop counter and stores a 
     },
     res: {},
     tables,
-    profile: ownerProfile,
+    profile: basicOwnerProfile,
     json,
   });
 
@@ -301,7 +306,7 @@ test("a status change to in-progress refuses insufficient stock before opening a
       },
       res: {},
       tables,
-      profile: ownerProfile,
+      profile: basicOwnerProfile,
       json,
     }),
     (error) => error.status === 409 && error.code === "insufficient_stock",
@@ -534,4 +539,111 @@ test("order photo listing exposes the Appwrite photo ID as the signed-content pa
   assert.equal(state.result.body.data[0].id, "photo-qa");
   assert.equal(state.result.body.data[0].path, "photo-qa");
   assert.equal(state.result.body.data[0].status_upload, "pronto");
+});
+
+
+test("basic plan cannot use complete-plan resources through the API", async () => {
+  const attempts = [
+    { method: "GET", path: "/parts" },
+    { method: "POST", path: "/parts", bodyJson: { nome: "Filtro", tipo_veiculo: "moto" } },
+    { method: "PATCH", path: "/parts/part-1", bodyJson: { nome: "Filtro", tipo_veiculo: "moto" } },
+    { method: "DELETE", path: "/parts/part-1" },
+    { method: "GET", path: "/reminders" },
+    { method: "POST", path: "/reminders", bodyJson: { moto_id: "moto-1", tipo: "oleo", data_prevista: "2026-12-20" } },
+    { method: "PATCH", path: "/reminders/reminder-1", bodyJson: { enviado: true } },
+    { method: "DELETE", path: "/reminders/reminder-1" },
+    { method: "GET", path: "/finance" },
+    { method: "POST", path: "/finance", bodyJson: { tipo: "saida", descricao: "Teste", valor: 10 } },
+    { method: "PATCH", path: "/finance/finance-1", bodyJson: { pago: true } },
+    { method: "DELETE", path: "/finance/finance-1" },
+  ];
+  let writes = 0;
+  const tables = {
+    async getRow({ rowId }) {
+      return { $id: rowId, oficina_id: "office-1" };
+    },
+    async listRows() { return { rows: [] }; },
+    async createRow() { writes += 1; },
+    async updateRow() { writes += 1; },
+    async deleteRow() { writes += 1; },
+    async createTransaction() { writes += 1; return { $id: "unexpected" }; },
+  };
+  const { json } = makeResponse();
+
+  for (const attempt of attempts) {
+    await assert.rejects(
+      handleBusinessRoute({
+        req: { ...attempt, headers: {} },
+        res: {},
+        tables,
+        profile: basicOwnerProfile,
+        json,
+      }),
+      (error) => error.status === 403 && error.code === "complete_plan_required",
+      attempt.method + " " + attempt.path,
+    );
+  }
+  assert.equal(writes, 0);
+});
+
+test("complete plan can list parts, reminders and finance", async () => {
+  const tables = {
+    async listRows() { return { rows: [] }; },
+  };
+  for (const path of ["/parts", "/reminders", "/finance"]) {
+    const { state, json } = makeResponse();
+    await handleBusinessRoute({
+      req: { method: "GET", path, headers: {} },
+      res: {},
+      tables,
+      profile: ownerProfile,
+      json,
+    });
+    assert.equal(state.result.status, 200, path);
+    assert.deepEqual(state.result.body.data, [], path);
+  }
+});
+
+test("complete plan can create a reminder and a finance entry", async () => {
+  const created = [];
+  const tables = {
+    async getRow({ rowId }) {
+      return { $id: rowId, oficina_id: "office-1" };
+    },
+    async createRow(args) {
+      created.push(args);
+      return { $id: args.rowId, ...args.data };
+    },
+  };
+
+  const reminder = makeResponse();
+  await handleBusinessRoute({
+    req: {
+      method: "POST",
+      path: "/reminders",
+      bodyJson: { moto_id: "moto-1", tipo: "oleo", data_prevista: "2026-12-20" },
+      headers: {},
+    },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json: reminder.json,
+  });
+  assert.equal(reminder.state.result.status, 201);
+
+  const finance = makeResponse();
+  await handleBusinessRoute({
+    req: {
+      method: "POST",
+      path: "/finance",
+      bodyJson: { tipo: "saida", descricao: "Insumos", valor: 25.5, data: "2026-12-09" },
+      headers: {},
+    },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json: finance.json,
+  });
+  assert.equal(finance.state.result.status, 201);
+  assert.equal(created.length, 2);
 });

@@ -1,4 +1,4 @@
-﻿node_modules
+node_modules
 .env
 .env.local
 dist
@@ -25,3 +25,7 @@ release/
 # Playwright E2E outputs
 playwright-report/
 test-results/
+
+# Arquivos de ambiente: somente o exemplo pode ser versionado
+.env*
+!.env.example

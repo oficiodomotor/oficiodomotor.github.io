@@ -46,7 +46,7 @@
     "typescript": "~5.9.0",
     "vite": "^7.0.0"
   },
-  "description": "Ofício do motor: gestão para oficina de motos",
+  "description": "Ofício do Motor: gestão para oficinas de moto e carro",
   "author": "Ofício do motor",
   "main": "electron/main.cjs",
   "build": {

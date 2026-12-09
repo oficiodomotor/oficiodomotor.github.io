@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /orcamento/
+Disallow: /entrar
+Disallow: /cadastro
+
+Sitemap: https://oficiodomotor.github.io/sitemap.xml
