@@ -40,6 +40,15 @@ const TABLE_ROUTES: Record<string, string> = {
   os_observacoes: '/orders',
 }
 
+function adminListPath(base: string, args: Record<string, unknown>) {
+  const params = new URLSearchParams()
+  if (args.p_pagina != null) params.set('pagina', String(args.p_pagina))
+  if (args.p_por_pagina != null) params.set('por_pagina', String(args.p_por_pagina))
+  if (args.p_busca != null && String(args.p_busca).trim()) params.set('busca', String(args.p_busca).trim())
+  const query = params.toString()
+  return query ? base + '?' + query : base
+}
+
 function errorOf(cause: unknown): CompatError {
   if (cause instanceof ApiError) {
     return { message: cause.message, code: cause.code, status: cause.status }
@@ -868,12 +877,13 @@ export const supabase = ({
         const result = await invokeApi<any>('GET', '/admin/access')
         return { data: result.isAdmin === true, error: null }
       }
+
       if (name === 'admin_listar_oficinas') {
-        const result = await invokeApi<any>('GET', '/admin/offices')
+        const result = await invokeApi<any>('GET', adminListPath('/admin/offices', args))
         return { data: result.data, error: null }
       }
       if (name === 'admin_listar_usuarios') {
-        const result = await invokeApi<any>('GET', '/admin/users')
+        const result = await invokeApi<any>('GET', adminListPath('/admin/users', args))
         return { data: result.data, error: null }
       }
       if (name === 'admin_metricas') {
@@ -881,11 +891,11 @@ export const supabase = ({
         return { data: result.data, error: null }
       }
       if (name === 'admin_listar_auditoria') {
-        const result = await invokeApi<any>('GET', '/admin/audit')
+        const result = await invokeApi<any>('GET', adminListPath('/admin/audit', args))
         return { data: result.data, error: null }
       }
       if (name === 'admin_listar_alertas_seguranca') {
-        const result = await invokeApi<any>('GET', '/admin/alerts')
+        const result = await invokeApi<any>('GET', adminListPath('/admin/alerts', args))
         return { data: result.data, error: null }
       }
       if (name === 'admin_marcar_alerta_seguranca_revisado') {
