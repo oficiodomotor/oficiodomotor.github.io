@@ -400,6 +400,21 @@ test("gates: flag desligada, funcionário e plano básico são barrados", async 
   );
 });
 
+test("consulta recusada nas tabelas fiscais vira schema_pronto false, sem erro genérico", async () => {
+  const tables = new MockTables();
+  seedOrder(tables);
+  const original = tables.listRows.bind(tables);
+  tables.listRows = async (args) => {
+    if (args.tableId.startsWith("om_")) {
+      throw Object.assign(new Error("query invalid"), { code: 400, type: "general_query_invalid" });
+    }
+    return original(args);
+  };
+  const estado = await call(tables, { method: "GET", path: "/orders/os-1/nfse" });
+  assert.equal(estado.payload.data.schema_pronto, false);
+  assert.equal(estado.payload.data.entregue, true);
+});
+
 test("schema ausente é fail-closed com mensagem clara", async () => {
   const tables = new MockTables({ schemaMissing: true });
   seedOrder(tables);

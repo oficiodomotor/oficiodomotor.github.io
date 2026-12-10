@@ -210,7 +210,13 @@ export default function NfseOS({
           para emitir. Peças não entram na nota de serviço.
         </p>
       )}
-      {faltaCadastro && !semMaoDeObra && (
+      {estado && !estado.schema_pronto && !semMaoDeObra && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+          As tabelas fiscais do servidor não estão acessíveis ou estão incompletas.
+          A emissão libera depois que essa configuração for concluída.
+        </p>
+      )}
+      {faltaCadastro && estado?.schema_pronto && !semMaoDeObra && (
         <div className="space-y-2">
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
             Falta preencher o cadastro fiscal da oficina e enviar o certificado A1.

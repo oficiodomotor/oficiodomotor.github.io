@@ -142,7 +142,14 @@ function parseBody(req) {
 function isSchemaMissing(error) {
   return (
     Number(error?.code) === 404 ||
-    ["table_not_found", "collection_not_found", "attribute_not_found"].includes(error?.type)
+    ["table_not_found", "collection_not_found", "attribute_not_found"].includes(error?.type) ||
+    // Consulta recusada nas tabelas fiscais (índice/coluna divergente) ou
+    // chave do servidor sem acesso a elas: é problema de schema/configuração,
+    // não erro genérico para o dono da oficina.
+    ["general_query_invalid", "general_unauthorized_scope", "user_unauthorized"].includes(
+      error?.type,
+    ) ||
+    String(error?.type ?? "").startsWith("database_")
   );
 }
 
@@ -150,7 +157,7 @@ function schemaFail() {
   fail(
     503,
     "nfse_schema_not_configured",
-    "As tabelas fiscais ainda não foram criadas no Appwrite (om_config_fiscal, om_documentos_fiscais e om_eventos_fiscais).",
+    "As tabelas fiscais do Appwrite (om_config_fiscal, om_documentos_fiscais e om_eventos_fiscais) não estão acessíveis ou estão incompletas. Confira a criação das tabelas e índices.",
   );
 }
 
@@ -804,12 +811,15 @@ async function loadOrder(tables, officeId, orderId) {
 }
 
 async function documentsForOrder(tables, officeId, orderId, ambiente) {
+  // Só filtra pelos campos do índice comum (oficina_id + ordem_servico_id);
+  // ambiente e ordenação são resolvidos em memória para não depender de
+  // índices que o schema fiscal não cria.
   const rows = await listFiscal(tables, FISCAL_TABLES.documentos, officeId, [
     Query.equal("ordem_servico_id", orderId),
-    Query.equal("ambiente", ambiente),
-    Query.orderDesc("criado_em"),
   ]);
-  return rows;
+  return rows
+    .filter((row) => row.ambiente === ambiente)
+    .sort((a, b) => String(b.criado_em ?? "").localeCompare(String(a.criado_em ?? "")));
 }
 
 async function updateDocument(tables, docId, data) {
