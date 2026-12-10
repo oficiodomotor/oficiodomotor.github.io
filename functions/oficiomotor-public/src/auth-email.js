@@ -5,7 +5,6 @@ import nodemailer from "nodemailer";
 const DATABASE_ID = "6b15f77b001bcdeef805";
 const TOKEN_TABLE_ID = "om_auth_mail_tokens";
 const SITE_URL = "https://oficiodomotor.pages.dev/";
-const GMAIL_ADDRESS = "oficiodomotor@gmail.com";
 const TOKEN_TTL = Object.freeze({
   verification: 24 * 60 * 60 * 1000,
   recovery: 60 * 60 * 1000,
@@ -128,7 +127,7 @@ async function deliverEmail({ to, subject, text, html }, env, sendEmailImpl) {
 
   const sender = normalizeEmail(env.GMAIL_USER);
   const appPassword = String(env.GMAIL_APP_PASSWORD ?? "").replace(/\s/g, "");
-  if (sender !== GMAIL_ADDRESS || !appPassword) {
+  if (!isValidEmail(sender) || !appPassword) {
     fail(503, "email_not_configured", "O envio de e-mails ainda não está configurado no servidor.");
   }
 
@@ -145,9 +144,9 @@ async function deliverEmail({ to, subject, text, html }, env, sendEmailImpl) {
 
   try {
     await transporter.sendMail({
-      from: `"Ofício do Motor" <${GMAIL_ADDRESS}>`,
+      from: `"Ofício do Motor" <${sender}>`,
       to,
-      replyTo: GMAIL_ADDRESS,
+      replyTo: sender,
       subject,
       text,
       html,

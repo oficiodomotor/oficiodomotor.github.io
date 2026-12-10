@@ -38,7 +38,7 @@ Injected by Appwrite:
 - APPWRITE_FUNCTION_PROJECT_ID
 
 Configured as Function variables:
-- GMAIL_USER=oficiodomotor@gmail.com
+- GMAIL_USER — sender address configured as a Function variable
 - GMAIL_APP_PASSWORD — secret variable; never commit or expose its value
 
 The function sends branded Portuguese confirmation and recovery messages through smtp.gmail.com over TLS. It never exposes user IDs, token hashes, Gmail credentials, or private Appwrite rows in public responses.

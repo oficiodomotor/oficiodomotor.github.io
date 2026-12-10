@@ -69,7 +69,7 @@ export function dataTeste(valor?: string | null): string {
 }
 
 export function linkSuporte(oficina: string): string | null {
-  const n = (import.meta.env.VITE_SUPORTE_WHATSAPP as string | undefined)?.replace(/\D/g, '')
+  const n = ((import.meta.env.VITE_SUPORTE_WHATSAPP as string | undefined) || '5579981412698').replace(/\D/g, '')
   if (!n) return null
   return 'https://wa.me/' + n + '?text=' + encodeURIComponent('Olá! Quero ativar/renovar a assinatura da oficina ' + oficina + '.')
 }

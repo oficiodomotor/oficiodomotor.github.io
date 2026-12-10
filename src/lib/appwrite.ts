@@ -1,10 +1,10 @@
 import { Account, Client, ExecutionMethod, Functions, ID } from 'appwrite'
 
-const endpoint = import.meta.env.VITE_APPWRITE_ENDPOINT as string | undefined
-const projectId = import.meta.env.VITE_APPWRITE_PROJECT_ID as string | undefined
-const functionId = import.meta.env.VITE_APPWRITE_FUNCTION_ID as string | undefined
-const publicFunctionId = import.meta.env.VITE_APPWRITE_PUBLIC_FUNCTION_ID as string | undefined
-const publicFunctionUrl = (import.meta.env.VITE_APPWRITE_PUBLIC_FUNCTION_URL as string | undefined)?.replace(/\/$/, '')
+const endpoint = (import.meta.env.VITE_APPWRITE_ENDPOINT as string | undefined) || 'https://nyc.cloud.appwrite.io/v1'
+const projectId = (import.meta.env.VITE_APPWRITE_PROJECT_ID as string | undefined) || '6b15f1490026afaa0c2c'
+const functionId = (import.meta.env.VITE_APPWRITE_FUNCTION_ID as string | undefined) || 'oficiomotor-api'
+const publicFunctionId = (import.meta.env.VITE_APPWRITE_PUBLIC_FUNCTION_ID as string | undefined) || '6b1606ad001a04e06e14'
+const publicFunctionUrl = ((import.meta.env.VITE_APPWRITE_PUBLIC_FUNCTION_URL as string | undefined) || 'https://oficiomotor-health.nyc.appwrite.run')?.replace(/\/$/, '')
 
 export const appwriteConfigurado = Boolean(endpoint && projectId && functionId)
 
