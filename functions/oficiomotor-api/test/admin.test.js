@@ -694,7 +694,7 @@ test("admin requests filter by status combined with pagination and search, legac
   assert.equal(state.result.body.meta.status, "pendente");
   assert.equal(state.result.body.meta.tem_mais, true);
   assert.equal("campo_interno" in state.result.body.data[0], false);
-  const flat = flattenQueries(calls[0].queries);
+  const flat = flattenQueries(calls.find((call) => call.tableId === "om_solicitacoes").queries);
   assert.ok(flat.some((q) => q.method === "equal" && q.attribute === "status" && q.values[0] === "pendente"));
   assert.ok(flat.some((q) => q.method === "contains" && q.values[0] === "estoque"));
 
@@ -718,6 +718,168 @@ test("admin requests filter by status combined with pagination and search, legac
       (error) => error.status === 422 && error.code === "invalid_request_status_filter",
     );
   }
+});
+
+test("admin offices search also matches the owner email resolved from Auth", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "6b15f7d10010177bc5f2") {
+        return { rows: [{ $id: "office-9", owner_user_id: "owner-9", nome: "Oficina Nove", telefone: "11999999999", plano: "basico", status_assinatura: "ativo", criado_em: "2026-12-03T10:00:00.000Z" }] };
+      }
+      return { rows: [{ $id: "owner-9", oficina_id: "office-9", papel: "dono", nome: "Responsável" }] };
+    },
+  };
+  const listArgs = [];
+  const users = {
+    async list(args) {
+      listArgs.push(args);
+      return { users: [
+        { $id: "owner-9", email: "dono@exemplo.com", name: "Outra Pessoa" },
+        { $id: "owner-x", email: "sem-match@outro.com", name: "exemplo.com no nome" },
+      ] };
+    },
+    async get() { return { email: "dono@exemplo.com" }; },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/offices", query: { pagina: "1", por_pagina: "10", busca: "exemplo.com" } },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users, json, env,
+  });
+  assert.equal(state.result.body.data[0].email, "dono@exemplo.com");
+  assert.equal(listArgs[0].search, "exemplo.com");
+  const flat = flattenQueries(calls[0].queries);
+  assert.ok(flat.some((q) => q.method === "contains" && q.attribute === "nome"));
+  assert.ok(flat.some((q) => q.method === "contains" && q.attribute === "telefone"));
+  const ownerClause = flat.find((q) => q.method === "equal" && q.attribute === "owner_user_id");
+  assert.deepEqual(ownerClause.values, ["owner-9"], "só e-mail que contém o termo entra; nome da conta não");
+});
+
+test("admin users search covers email, office name and role including funcionario alias", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "6b15fa920020e0a77f84") {
+        return { rows: [{ $id: "user-1", nome: "Maria", papel: "mecanico", oficina_id: "office-1", criado_em: "2026-12-01T10:00:00.000Z" }] };
+      }
+      return { rows: [{ $id: "office-1", nome: "Oficina Central" }] };
+    },
+  };
+  const users = {
+    async list({ search }) {
+      return { users: search.includes("@") ? [{ $id: "user-1", email: "maria@exemplo.com", name: "Maria" }] : [] };
+    },
+    async get() { return { email: "maria@exemplo.com", emailVerification: true }; },
+  };
+  const userQueriesFor = async (busca) => {
+    calls.length = 0;
+    const { state, json } = response();
+    await handleAdminRoute({
+      req: { method: "GET", path: "/admin/users", query: { pagina: "1", por_pagina: "10", busca } },
+      res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users, json, env,
+    });
+    assert.equal(state.result.body.data[0].oficina_nome, "Oficina Central");
+    return flattenQueries(calls.find((call) => call.tableId === "6b15fa920020e0a77f84").queries);
+  };
+
+  const byEmail = await userQueriesFor("maria@exemplo.com");
+  assert.deepEqual(byEmail.find((q) => q.method === "equal" && q.attribute === "$id").values, ["user-1"]);
+
+  const byOffice = await userQueriesFor("Central");
+  assert.deepEqual(byOffice.find((q) => q.method === "equal" && q.attribute === "oficina_id").values, ["office-1"]);
+  assert.ok(byOffice.some((q) => q.method === "contains" && q.attribute === "papel"));
+
+  const byRole = await userQueriesFor("funcionário");
+  assert.ok(byRole.some((q) => q.method === "equal" && q.attribute === "papel" && q.values[0] === "mecanico"));
+});
+
+test("admin payments search covers office name and provider", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "om_pagamentos") {
+        return { rows: [{ $id: "payment-1", oficina_id: "office-1", plano: "completo", valor_centavos: 7990, status: "confirmado", provedor: "asaas", criado_em: "2026-12-09T10:00:00.000Z" }] };
+      }
+      return { rows: [{ $id: "office-1", nome: "Oficina Central" }] };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/payments", query: { pagina: "1", por_pagina: "10", busca: "Central" } },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json, env,
+  });
+  assert.equal(state.result.body.data[0].oficinas.nome, "Oficina Central");
+  const flat = flattenQueries(calls.find((call) => call.tableId === "om_pagamentos").queries);
+  for (const attribute of ["plano", "status", "provedor"]) {
+    assert.ok(flat.some((q) => q.method === "contains" && q.attribute === attribute), attribute);
+  }
+  assert.deepEqual(flat.find((q) => q.method === "equal" && q.attribute === "oficina_id").values, ["office-1"]);
+});
+
+test("admin search covers feature description, request fields and audit/alert reasons", async () => {
+  const cases = [
+    ["/admin/features", "om_funcionalidades", ["nome", "chave", "descricao"]],
+    ["/admin/support/requests", "om_solicitacoes", ["titulo", "descricao", "categoria", "escopo", "status", "resposta_admin"]],
+    ["/admin/audit", "om_admin_auditoria", ["acao", "email", "motivo"]],
+    ["/admin/alerts", "om_alertas_seguranca", ["email", "telefone", "motivo"]],
+  ];
+  for (const [path, tableId, attributes] of cases) {
+    const calls = [];
+    const tables = {
+      async listRows(args) {
+        calls.push(args);
+        return { rows: [] };
+      },
+    };
+    await handleAdminRoute({
+      req: { method: "GET", path, query: { pagina: "1", por_pagina: "10", busca: "termo" } },
+      res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+      users: {}, json: response().json, env,
+    });
+    const flat = flattenQueries(calls.find((call) => call.tableId === tableId).queries);
+    for (const attribute of attributes) {
+      assert.ok(
+        flat.some((q) => q.method === "contains" && q.attribute === attribute && q.values[0] === "termo"),
+        path + " " + attribute,
+      );
+    }
+  }
+});
+
+test("admin cross-entity search fails explicitly instead of paginating a partial match set", async () => {
+  const tables = {
+    async listRows(args) {
+      if (args.tableId === "6b15f7d10010177bc5f2") {
+        return { rows: Array.from({ length: 501 }, (_, index) => ({ $id: "office-" + index, nome: "Oficina " + index })) };
+      }
+      return { rows: [] };
+    },
+  };
+  await assert.rejects(
+    handleAdminRoute({
+      req: { method: "GET", path: "/admin/payments", query: { pagina: "1", por_pagina: "10", busca: "Oficina" } },
+      res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+      users: {}, json: response().json, env,
+    }),
+    (error) => error.status === 422 && error.code === "admin_search_too_broad",
+  );
+
+  const users = {
+    async list() {
+      return { users: Array.from({ length: 100 }, (_, index) => ({ $id: "user-" + index, email: "pessoa@exemplo.com" })) };
+    },
+  };
+  await assert.rejects(
+    handleAdminRoute({
+      req: { method: "GET", path: "/admin/offices", query: { pagina: "1", por_pagina: "10", busca: "exemplo.com" } },
+      res: {}, tables: { async listRows() { return { rows: [] }; } }, account,
+      userTeams: {}, adminTeams: adminTeams(), users, json: response().json, env,
+    }),
+    (error) => error.status === 422 && error.code === "admin_search_too_broad",
+  );
 });
 
 test("billing reminder preview lists only eligible offices and sends nothing", async () => {
