@@ -905,6 +905,10 @@ export const supabase = ({
         const result = await invokeApi<any>('GET', adminListPath('/admin/payments', args))
         return { data: result.data, error: null, meta: result.meta ?? null }
       }
+      if (name === 'admin_listar_lembretes_cobranca') {
+        const result = await invokeApi<any>('GET', '/admin/billing-reminders/preview')
+        return { data: result.data, error: null, meta: result.meta ?? null }
+      }
       if (name === 'admin_listar_solicitacoes') {
         const result = await invokeApi<any>('GET', adminListPath('/admin/support/requests', args))
         return { data: result.data, error: null, meta: result.meta ?? null }

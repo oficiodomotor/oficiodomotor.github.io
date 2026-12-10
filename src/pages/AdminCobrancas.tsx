@@ -14,6 +14,12 @@ type Pagamento = {
   provedor: string; oficinas: { nome: string } | null
 }
 type Plano = { plano: string; preco: number }
+type LembreteCobranca = {
+  oficina_id: string; oficina_nome: string; plano: string | null; tipo: string; janela: string
+  dias_para_referencia: number; data_referencia: string; assunto: string; texto: string
+  chave_antiduplicacao: string | null; email: string | null; telefone: string | null
+}
+type MetaLembretes = { hoje: string; envio_habilitado: boolean; oficinas_avaliadas: number; elegiveis: number }
 
 const dinheiro = (n: number) => Number(n).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
@@ -26,6 +32,9 @@ export default function AdminCobrancas() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [meta, setMeta] = useState<MetaPaginacaoAdmin | null>(null)
+  const [lembretes, setLembretes] = useState<LembreteCobranca[]>([])
+  const [metaLembretes, setMetaLembretes] = useState<MetaLembretes | null>(null)
+  const [erroLembretes, setErroLembretes] = useState('')
   const paginacao = usePaginacaoAdmin()
   const estadoPaginacao = paginacao.estado
   const sequencia = useRef(0)
@@ -33,11 +42,14 @@ export default function AdminCobrancas() {
   const carregar = useCallback(async () => {
     const atual = ++sequencia.current
     setCarregando(true); setErro('')
-    const [h, p] = await Promise.all([
+    const [h, p, l] = await Promise.all([
       supabase.rpc('admin_listar_pagamentos', argumentosPaginacao(estadoPaginacao)) as unknown as Promise<ResultadoListaAdmin<Pagamento>>,
       supabase.from('planos_cobranca').select('plano,preco').order('plano'),
+      supabase.rpc('admin_listar_lembretes_cobranca') as unknown as Promise<ResultadoListaAdmin<LembreteCobranca>>,
     ])
     if (atual !== sequencia.current) return
+    if (l.error) { setErroLembretes('Não foi possível carregar a prévia de lembretes. ' + l.error.message); setLembretes([]); setMetaLembretes(null) }
+    else { setErroLembretes(''); setLembretes(l.data ?? []); setMetaLembretes((l.meta as unknown as MetaLembretes) ?? null) }
     if (h.error || p.error) setErro('Não foi possível carregar o painel de cobrança. ' + (h.error?.message || p.error?.message))
     else {
       const lista = h.data ?? []
@@ -85,6 +97,11 @@ export default function AdminCobrancas() {
     await carregar()
   }
 
+  async function copiarTexto(texto: string) {
+    try { await navigator.clipboard.writeText(texto); setAviso('Texto do lembrete copiado. Nenhum envio foi feito.') }
+    catch { setErro('Não foi possível copiar automaticamente; selecione o texto manualmente.') }
+  }
+
   const status = (p: Pagamento) => p.status === 'confirmado' ? 'Confirmado' : p.status === 'aguardando_pagamento' ? 'Aguardando Pix' : p.status === 'expirado' ? 'Expirado' : p.status === 'cancelado' ? 'Cancelado' : p.status
 
   return (
@@ -105,6 +122,34 @@ export default function AdminCobrancas() {
 
       {erro && <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{erro}</p>}
       {aviso && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-300">{aviso}</p>}
+
+      <section className="rounded-2xl border border-white/10 bg-[#101925] p-5">
+        <h2 className="text-lg font-bold">Régua de cobrança — prévia de lembretes</h2>
+        <p className="mt-1 text-sm text-slate-400">
+          Somente leitura: nenhum lembrete é enviado automaticamente
+          {metaLembretes ? ` (envio ${metaLembretes.envio_habilitado ? 'sinalizado, mas ainda sem provedor configurado' : 'desabilitado'}; ${metaLembretes.elegiveis} elegível(is) hoje entre ${metaLembretes.oficinas_avaliadas} oficina(s) avaliada(s))` : ''}.
+          Use o texto sugerido apenas se decidir falar com a oficina manualmente.
+        </p>
+        {erroLembretes && <p role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{erroLembretes}</p>}
+        {!erroLembretes && lembretes.length === 0 && <p className="mt-3 text-sm text-slate-400">Nenhuma oficina está em janela de lembrete hoje.</p>}
+        <div className="mt-4 space-y-4">
+          {lembretes.map(l => <article key={l.chave_antiduplicacao ?? l.oficina_id} className="rounded-xl border border-white/10 bg-[#090f17] p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="font-bold text-white">{l.oficina_nome}</h3>
+                <p className="mt-1 text-sm text-slate-400">
+                  {l.tipo === 'teste' ? 'Fim do teste' : 'Vencimento da assinatura'} · {new Date(l.data_referencia + 'T12:00:00').toLocaleDateString('pt-BR')} · janela {l.janela}
+                  {l.email ? ` · ${l.email}` : ''}{l.telefone ? ` · ${l.telefone}` : ''}
+                </p>
+              </div>
+              <button onClick={() => void copiarTexto(l.texto)} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200">Copiar texto</button>
+            </div>
+            <p className="mt-3 text-sm font-semibold text-slate-200">{l.assunto}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-300">{l.texto}</p>
+            {l.chave_antiduplicacao && <p className="mt-2 break-all text-xs text-slate-500">Antiduplicação: {l.chave_antiduplicacao}</p>}
+          </article>)}
+        </div>
+      </section>
 
       <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#101925]">
         <div className="flex items-center justify-between border-b border-white/10 p-5">

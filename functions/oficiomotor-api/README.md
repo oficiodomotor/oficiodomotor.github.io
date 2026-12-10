@@ -15,6 +15,8 @@ Node.js 22 Appwrite Function for the Ofício do Motor backend.
 - Employee routes for managed account creation, credential reset and first-password change.
 - Billing routes for Asaas PIX QR creation, payment history, plan pricing, and scheduled cancellation. Payment activation is performed only by the separately protected Asaas webhook.
 - Administrative routes require a confirmed membership in the configured APPWRITE_ADMIN_TEAM_ID team.
+- GET /admin/billing-reminders/preview — admin-only, read-only preview of the billing reminder queue (eligible workshops today, suggested text, dedupe key). Sends nothing.
+- POST /admin/billing-reminders/dispatch — always refused in this version (409): BILLING_REMINDERS_SEND_ENABLED is off by default and, even if set to "true", no sending provider or dedupe table is configured in this Function. See BILLING_REMINDERS.md.
 - Support routes for feature flags, billing notifications and improvement requests.
 - Private photo and logo routes use Google Drive; upload is resumable for OS photos, while logo files are stored privately and served through an authenticated proxy. These routes require the additional Appwrite columns and secret Google Drive variables described in GOOGLE_DRIVE_SETUP.md.
 
