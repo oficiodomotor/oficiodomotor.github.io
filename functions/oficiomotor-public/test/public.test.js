@@ -4,7 +4,12 @@ import assert from "node:assert/strict";
 process.env.APPWRITE_FUNCTION_API_ENDPOINT = "https://nyc.cloud.appwrite.io/v1";
 process.env.APPWRITE_FUNCTION_PROJECT_ID = "6b15f1490026afaa0c2c";
 import handler from "../index.js";
+import { createHash } from "node:crypto";
 import { respondQuote } from "../src/public-quote.js";
+
+function storedHash(token) {
+  return "sha256:" + createHash("sha256").update(token, "utf8").digest("base64url");
+}
 
 const future = new Date(Date.now() + 86400000).toISOString();
 const expired = new Date(Date.now() - 86400000).toISOString();
@@ -23,7 +28,8 @@ test("a public approval is one conditional database update", async () => {
   const token = "a".repeat(64);
   const tables = {
     async listRows() {
-      return { rows: [activeOrder(token)] };
+      // Banco guarda só o hash do link novo.
+      return { rows: [activeOrder(storedHash(token))] };
     },
     async updateRows(args) {
       call = args;
@@ -40,7 +46,8 @@ test("a public approval is one conditional database update", async () => {
   const expiryQuery = JSON.parse(call.queries[1]);
   const statusQuery = JSON.parse(call.queries[2]);
   assert.equal(tokenQuery.attribute, "token_publico");
-  assert.equal(tokenQuery.values[0], token);
+  // Leitura dual: hash (link novo) ou token em claro (link antigo).
+  assert.deepEqual(tokenQuery.values, [storedHash(token), token]);
   assert.equal(expiryQuery.attribute, "token_publico_expira_em");
   assert.equal(expiryQuery.method, "greaterThan");
   assert.equal(statusQuery.attribute, "status");
