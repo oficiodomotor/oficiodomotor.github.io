@@ -13,6 +13,7 @@ import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { PainelAtualizacao } from '../components/AtualizadorApp'
 import DadosOficina from '../components/DadosOficina'
 import ConfigFiscal from '../components/ConfigFiscal'
+import ConfigNfe from '../components/ConfigNfe'
 
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
@@ -338,6 +339,8 @@ export default function Configuracoes() {
       <DadosOficina planoCompleto={of.plano === 'completo'} />
 
       {of.plano === 'completo' && <ConfigFiscal />}
+
+      {of.plano === 'completo' && <ConfigNfe />}
 
       <section className={cartao}>
         <div>

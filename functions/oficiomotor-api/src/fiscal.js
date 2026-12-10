@@ -16,7 +16,7 @@ import { ID, Query } from "node-appwrite";
 // O certificado e a senha nunca aparecem em log, resposta ou exportação:
 // ficam cifrados com AES-256-GCM (chave em NFSE_CERT_ENCRYPTION_KEY).
 
-const DB = "6b15f77b001bcdeef805";
+export const FISCAL_DB = "6b15f77b001bcdeef805";
 export const FISCAL_TABLES = Object.freeze({
   config: "om_config_fiscal",
   documentos: "om_documentos_fiscais",
@@ -45,23 +45,23 @@ export function fiscalSettings(env = process.env) {
   };
 }
 
-function fail(status, code, message) {
+export function fail(status, code, message) {
   throw Object.assign(new Error(message), { status, code });
 }
 
-function ownerCheck(profile) {
+export function ownerCheck(profile) {
   if (profile.user.papel !== "dono") {
     fail(403, "owner_required", "Somente o dono da oficina pode acessar a nota fiscal.");
   }
 }
 
-function completePlanCheck(profile) {
+export function completePlanCheck(profile) {
   if (profile.oficina?.plano !== "completo") {
     fail(403, "complete_plan_required", "A NFS-e faz parte do Plano Completo. Faça upgrade para usar este recurso.");
   }
 }
 
-function digits(value) {
+export function digits(value) {
   return String(value ?? "").replace(/\D/g, "");
 }
 
@@ -93,14 +93,14 @@ export function isValidCpf(value) {
   return check(9) && check(10);
 }
 
-function requiredText(value, label, max) {
+export function requiredText(value, label, max) {
   const text = String(value ?? "").trim();
   if (!text) fail(422, "validation_error", label + " é obrigatório.");
   if (text.length > max) fail(422, "validation_error", label + " excede o limite.");
   return text;
 }
 
-function optionalText(value, max) {
+export function optionalText(value, max) {
   const text = String(value ?? "").trim();
   if (!text) return null;
   if (text.length > max) fail(422, "validation_error", "Texto excede o limite permitido.");
@@ -116,7 +116,7 @@ function optionalPercent(value, label) {
   return Math.round(number * 100) / 100;
 }
 
-function parseBody(req) {
+export function parseBody(req) {
   if (
     typeof req.bodyText === "string" &&
     Buffer.byteLength(req.bodyText, "utf8") > 2 * 1024 * 1024
@@ -139,7 +139,7 @@ function parseBody(req) {
   }
 }
 
-function isSchemaMissing(error) {
+export function isSchemaMissing(error) {
   return (
     Number(error?.code) === 404 ||
     ["table_not_found", "collection_not_found", "attribute_not_found"].includes(error?.type) ||
@@ -161,7 +161,7 @@ function schemaFail() {
   );
 }
 
-async function fiscalCall(operation) {
+export async function fiscalCall(operation) {
   try {
     return await operation();
   } catch (error) {
@@ -663,7 +663,7 @@ function govErrorMessage(body) {
 async function listFiscal(tables, tableId, officeId, extra = []) {
   const result = await fiscalCall(() =>
     tables.listRows({
-      databaseId: DB,
+      databaseId: FISCAL_DB,
       tableId,
       queries: [Query.equal("oficina_id", officeId), ...extra, Query.limit(100)],
       total: false,
@@ -672,15 +672,15 @@ async function listFiscal(tables, tableId, officeId, extra = []) {
   return result.rows;
 }
 
-async function getConfig(tables, officeId) {
+export async function getConfig(tables, officeId) {
   const rows = await listFiscal(tables, FISCAL_TABLES.config, officeId);
   return rows[0] ?? null;
 }
 
-async function audit(tables, profile, entry) {
+export async function audit(tables, profile, entry) {
   try {
     await tables.createRow({
-      databaseId: DB,
+      databaseId: FISCAL_DB,
       tableId: FISCAL_TABLES.eventos,
       rowId: ID.unique(),
       data: {
@@ -791,10 +791,10 @@ function normalizeConfig(body, existing) {
   };
 }
 
-async function loadOrder(tables, officeId, orderId) {
+export async function loadOrder(tables, officeId, orderId) {
   let order = null;
   try {
-    order = await tables.getRow({ databaseId: DB, tableId: T_ORDENS, rowId: orderId });
+    order = await tables.getRow({ databaseId: FISCAL_DB, tableId: T_ORDENS, rowId: orderId });
   } catch (error) {
     if (Number(error?.code) !== 404 && error?.type !== "row_not_found") throw error;
   }
@@ -802,7 +802,7 @@ async function loadOrder(tables, officeId, orderId) {
     fail(404, "not_found", "Ordem de serviço não encontrada.");
   }
   const itemsResult = await tables.listRows({
-    databaseId: DB,
+    databaseId: FISCAL_DB,
     tableId: T_ITENS,
     queries: [Query.equal("oficina_id", officeId), Query.equal("os_id", orderId), Query.limit(500)],
     total: false,
@@ -825,7 +825,7 @@ async function documentsForOrder(tables, officeId, orderId, ambiente) {
 async function updateDocument(tables, docId, data) {
   return fiscalCall(() =>
     tables.updateRow({
-      databaseId: DB,
+      databaseId: FISCAL_DB,
       tableId: FISCAL_TABLES.documentos,
       rowId: docId,
       data: { ...data, atualizado_em: new Date().toISOString() },
@@ -962,14 +962,14 @@ async function emitNfse({ tables, profile, orderId, body, settings, transport, e
         operations: [
           {
             action: "update",
-            databaseId: DB,
+            databaseId: FISCAL_DB,
             tableId: FISCAL_TABLES.config,
             rowId: config.$id,
             data: { proximo_numero_dps: numero + 1, atualizado_em: new Date().toISOString() },
           },
           {
             action: "create",
-            databaseId: DB,
+            databaseId: FISCAL_DB,
             tableId: FISCAL_TABLES.documentos,
             rowId: docId,
             data: {
@@ -1009,7 +1009,7 @@ async function emitNfse({ tables, profile, orderId, body, settings, transport, e
       throw error;
     }
     doc = await fiscalCall(() =>
-      tables.getRow({ databaseId: DB, tableId: FISCAL_TABLES.documentos, rowId: docId }),
+      tables.getRow({ databaseId: FISCAL_DB, tableId: FISCAL_TABLES.documentos, rowId: docId }),
     );
     await audit(tables, profile, {
       documento_id: doc.$id,
@@ -1088,7 +1088,7 @@ async function cancelNfse({ tables, profile, documentId, body, settings, transpo
   let doc = null;
   try {
     doc = await fiscalCall(() =>
-      tables.getRow({ databaseId: DB, tableId: FISCAL_TABLES.documentos, rowId: documentId }),
+      tables.getRow({ databaseId: FISCAL_DB, tableId: FISCAL_TABLES.documentos, rowId: documentId }),
     );
   } catch (error) {
     if (error?.code === "nfse_schema_not_configured") throw error;
@@ -1201,7 +1201,7 @@ export async function handleFiscalRoute({
     const saved = existing
       ? await fiscalCall(() =>
           tables.updateRow({
-            databaseId: DB,
+            databaseId: FISCAL_DB,
             tableId: FISCAL_TABLES.config,
             rowId: existing.$id,
             data: { ...data, atualizado_em: new Date().toISOString() },
@@ -1209,7 +1209,7 @@ export async function handleFiscalRoute({
         )
       : await fiscalCall(() =>
           tables.createRow({
-            databaseId: DB,
+            databaseId: FISCAL_DB,
             tableId: FISCAL_TABLES.config,
             rowId: ID.unique(),
             data: {
@@ -1242,7 +1242,7 @@ export async function handleFiscalRoute({
     const encrypted = encryptCertificate({ pfx, senha }, officeId, env);
     const saved = await fiscalCall(() =>
       tables.updateRow({
-        databaseId: DB,
+        databaseId: FISCAL_DB,
         tableId: FISCAL_TABLES.config,
         rowId: config.$id,
         data: {
@@ -1265,7 +1265,7 @@ export async function handleFiscalRoute({
     if (config?.cert_cifrado) {
       await fiscalCall(() =>
         tables.updateRow({
-          databaseId: DB,
+          databaseId: FISCAL_DB,
           tableId: FISCAL_TABLES.config,
           rowId: config.$id,
           data: {
@@ -1331,7 +1331,7 @@ export async function handleFiscalRoute({
     let doc = null;
     try {
       doc = await fiscalCall(() =>
-        tables.getRow({ databaseId: DB, tableId: FISCAL_TABLES.documentos, rowId: parts[2] }),
+        tables.getRow({ databaseId: FISCAL_DB, tableId: FISCAL_TABLES.documentos, rowId: parts[2] }),
       );
     } catch (error) {
       if (error?.code === "nfse_schema_not_configured") throw error;
