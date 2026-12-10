@@ -112,7 +112,7 @@ export default function AdminCobrancas() {
           <button onClick={() => void carregar()} disabled={carregando} className="rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300">Atualizar</button>
         </div>
         <div className="border-b border-white/10 p-5">
-          <AdminPaginacao id="admin-pagamentos" rotuloBusca="Buscar pagamento" placeholder="Plano ou status (ex.: completo, confirmado)..." ajuda="A busca no servidor cobre plano e status do pagamento; não cobre o nome da oficina." paginacao={paginacao} meta={meta} carregando={carregando} />
+          <AdminPaginacao id="admin-pagamentos" rotuloBusca="Buscar pagamento" placeholder="Oficina, plano ou status (ex.: completo, confirmado)..." ajuda="A busca no servidor cobre nome da oficina, plano, status e provedor do pagamento." paginacao={paginacao} meta={meta} carregando={carregando} />
         </div>
         {carregando ? <p role="status" aria-live="polite" className="p-8 text-center text-slate-400">Carregando pagamentos...</p> : pagamentos.length === 0 ? <p className="p-8 text-center text-slate-400">{estadoPaginacao.busca ? 'Nenhum pagamento encontrado para esta busca.' : 'Nenhum pagamento registrado.'}</p> : (
           <div className="divide-y divide-white/10">

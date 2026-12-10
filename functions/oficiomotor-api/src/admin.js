@@ -120,10 +120,93 @@ function parseListParams(req) {
   return { pagina, porPagina, busca };
 }
 
-function searchQueries(fields, term) {
+function searchQueries(fields, term, extraClauses = []) {
   if (!term) return [];
-  const clauses = fields.map((field) => Query.contains(field, term));
+  const clauses = [
+    ...fields.map((field) => Query.contains(field, term)),
+    ...extraClauses,
+  ];
   return clauses.length === 1 ? clauses : [Query.or(clauses)];
+}
+
+// Buscas que atravessam tabelas/Auth (e-mail do dono, nome da oficina de um
+// pagamento/usuário) são resolvidas antes da paginação: os IDs que casam
+// viram cláusulas `equal` dentro do mesmo OR da busca, então a página
+// retornada já vem filtrada e ordenada pelo banco. A resolução é limitada e
+// explícita: acima do teto, a busca falha pedindo um termo mais específico,
+// em vez de paginar sobre um conjunto parcial de IDs.
+const ADMIN_SEARCH_RESOLUTION_LIMIT = 500;
+const ADMIN_SEARCH_ID_CHUNK = 100;
+
+function failSearchTooBroad() {
+  fail(
+    422,
+    "admin_search_too_broad",
+    "A busca encontrou registros demais para relacionar com segurança. " +
+      "Refine o termo (por exemplo, um trecho maior do e-mail ou do nome da oficina).",
+  );
+}
+
+function idSearchClauses(field, ids) {
+  const clauses = [];
+  // Cada query do Appwrite tem limite de tamanho; IDs vão em lotes.
+  for (let offset = 0; offset < ids.length; offset += ADMIN_SEARCH_ID_CHUNK) {
+    clauses.push(Query.equal(field, ids.slice(offset, offset + ADMIN_SEARCH_ID_CHUNK)));
+  }
+  return clauses;
+}
+
+async function officeIdsMatchingName(tables, term) {
+  if (!term) return [];
+  const page = await tables.listRows({
+    databaseId: DATABASE_ID,
+    tableId: TABLES.oficinas,
+    queries: [
+      Query.contains("nome", term),
+      Query.limit(ADMIN_SEARCH_RESOLUTION_LIMIT + 1),
+    ],
+    total: false,
+  });
+  const rows = page.rows || [];
+  if (rows.length > ADMIN_SEARCH_RESOLUTION_LIMIT) failSearchTooBroad();
+  return rows.map((office) => office.$id).filter(Boolean);
+}
+
+// O e-mail exibido no admin vive no Auth, não nas tabelas. A busca do Auth
+// traz candidatos e o filtro local garante que só casam e-mails (e, quando
+// pedido, nomes de conta) que realmente contêm o termo, sem expor nenhum
+// campo além dos que o admin já vê nas projeções.
+async function authUserIdsMatching(users, term, { includeName = false } = {}) {
+  if (!term || typeof users?.list !== "function") return [];
+  const normalized = term.toLowerCase();
+  const ids = [];
+  const scanLimit = ADMIN_SEARCH_RESOLUTION_LIMIT * 2;
+  for (let offset = 0; offset < scanLimit; offset += 100) {
+    const list = await users.list({
+      search: term,
+      queries: [Query.limit(100), Query.offset(offset)],
+      total: false,
+    });
+    const batch = list.users || [];
+    for (const user of batch) {
+      const email = String(user.email ?? "").toLowerCase();
+      const name = includeName ? String(user.name ?? "").toLowerCase() : "";
+      if (email.includes(normalized) || (name && name.includes(normalized))) {
+        ids.push(user.$id);
+      }
+    }
+    if (ids.length > ADMIN_SEARCH_RESOLUTION_LIMIT) failSearchTooBroad();
+    if (batch.length < 100) return ids;
+  }
+  // Ainda havia candidatos além do teto de varredura: não paginar parcial.
+  failSearchTooBroad();
+}
+
+function normalizeSearchTerm(term) {
+  return String(term ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
 
 async function listPage(tables, tableId, queries, params) {
@@ -461,10 +544,15 @@ async function listOffices(tables, users, params = null, filters = {}) {
   let profiles;
   let temMais = false;
   if (params) {
+    const emailOwnerIds = await authUserIdsMatching(users, params.busca);
     const page = await listPage(tables, TABLES.oficinas, [
       Query.orderDesc("criado_em"),
       ...officeFilterQueries(filters),
-      ...searchQueries(["nome", "telefone"], params.busca),
+      ...searchQueries(
+        ["nome", "telefone"],
+        params.busca,
+        idSearchClauses("owner_user_id", emailOwnerIds),
+      ),
     ], params);
     offices = page.rows;
     temMais = page.temMais;
@@ -531,9 +619,28 @@ async function listAdminUsers(tables, users, params = null) {
   let officeNames;
   let temMais = false;
   if (params) {
+    const [authIds, officeIds] = params.busca
+      ? await Promise.all([
+          authUserIdsMatching(users, params.busca, { includeName: true }),
+          officeIdsMatchingName(tables, params.busca),
+        ])
+      : [[], []];
+    // A tela mostra "funcionario" para o papel gravado "mecanico".
+    const roleClauses = params.busca &&
+        "funcionario".includes(normalizeSearchTerm(params.busca))
+      ? [Query.equal("papel", "mecanico")]
+      : [];
     const page = await listPage(tables, TABLES.usuarios, [
       Query.orderDesc("criado_em"),
-      ...searchQueries(["nome", "usuario_login"], params.busca),
+      ...searchQueries(
+        ["nome", "usuario_login", "papel"],
+        params.busca,
+        [
+          ...idSearchClauses("$id", authIds),
+          ...idSearchClauses("oficina_id", officeIds),
+          ...roleClauses,
+        ],
+      ),
     ], params);
     profiles = page.rows;
     temMais = page.temMais;
@@ -578,7 +685,7 @@ async function listAudit(tables, params = null) {
   if (params) {
     const page = await listPage(tables, TABLES.auditoria, [
       Query.orderDesc("criado_em"),
-      ...searchQueries(["acao", "email"], params.busca),
+      ...searchQueries(["acao", "email", "motivo"], params.busca),
     ], params);
     rows = page.rows;
     temMais = page.temMais;
@@ -616,7 +723,7 @@ async function listAlerts(tables, params = null) {
     // Contadores de 24h abaixo consideram apenas a página retornada.
     const page = await listPage(tables, TABLES.alertas, [
       Query.orderDesc("criado_em"),
-      ...searchQueries(["email", "telefone"], params.busca),
+      ...searchQueries(["email", "telefone", "motivo"], params.busca),
     ], params);
     rows = page.rows;
     temMais = page.temMais;
@@ -1017,9 +1124,14 @@ export async function handleAdminRoute({
     let names;
     let temMais = false;
     if (params) {
+      const officeIds = await officeIdsMatchingName(tables, params.busca);
       const page = await listPage(tables, TABLES.pagamentos, [
         Query.orderDesc("criado_em"),
-        ...searchQueries(["plano", "status"], params.busca),
+        ...searchQueries(
+          ["plano", "status", "provedor"],
+          params.busca,
+          idSearchClauses("oficina_id", officeIds),
+        ),
       ], params);
       payments = page.rows;
       temMais = page.temMais;
@@ -1095,10 +1207,15 @@ export async function handleAdminRoute({
     let names;
     let temMais = false;
     if (params) {
+      const officeIds = await officeIdsMatchingName(tables, params.busca);
       const page = await listPage(tables, TABLES.solicitacoes, [
         Query.orderDesc("criado_em"),
         ...statusQueries,
-        ...searchQueries(["titulo", "descricao"], params.busca),
+        ...searchQueries(
+          ["titulo", "descricao", "categoria", "escopo", "status", "resposta_admin"],
+          params.busca,
+          idSearchClauses("oficina_id", officeIds),
+        ),
       ], params);
       requests = page.rows;
       temMais = page.temMais;
@@ -1191,7 +1308,7 @@ export async function handleAdminRoute({
     if (params) {
       const page = await listPage(tables, TABLES.funcionalidades, [
         ...officeQueries,
-        ...searchQueries(["nome", "chave"], params.busca),
+        ...searchQueries(["nome", "chave", "descricao"], params.busca),
         Query.orderAsc("nome"),
       ], params);
       flags = page.rows;

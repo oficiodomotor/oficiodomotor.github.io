@@ -129,6 +129,16 @@ describe('paginação administrativa', () => {
     })
   })
 
+  it('seletor de oficina usa busca e página pequena no servidor, sem lista completa', () => {
+    expect(argumentosPaginacao(estadoPaginacaoInicial(10))).toEqual({
+      p_pagina: 1,
+      p_por_pagina: 10,
+    })
+    expect(
+      argumentosPaginacao(aplicarBusca(estadoPaginacaoInicial(10), 'dono@exemplo.com')),
+    ).toEqual({ p_pagina: 1, p_por_pagina: 10, p_busca: 'dono@exemplo.com' })
+  })
+
   it('monta filtro de status das solicitações para o servidor', () => {
     const estado = { pagina: 1, porPagina: 25, busca: '' }
     expect(argumentosSolicitacoesAdmin(estado, 'pendente')).toEqual({
