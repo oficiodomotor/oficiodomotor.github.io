@@ -46,3 +46,7 @@ npm test --prefix functions/oficiomotor-public
   Functions/ambiente aprovado, nunca no frontend.
 - Mudanças entram por pull request revisado; merge na `main` pode disparar
   publicação.
+
+## Licença
+
+Software proprietário. Todos os direitos reservados; veja [LICENSE](LICENSE).
