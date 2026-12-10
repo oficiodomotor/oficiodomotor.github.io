@@ -5,8 +5,11 @@ const config: CapacitorConfig = {
   appName: 'Ofício do Motor',
   webDir: 'dist',
   server: {
-    // Usa no WebView Android o mesmo hostname autorizado no Turnstile do site.
-    hostname: 'oficiodomotor.github.io',
+    // Origem do WebView Android: precisa ser uma plataforma Web autorizada
+    // no Appwrite. O site atual é oficiodomotor.pages.dev; o hostname antigo
+    // (github.io) deixou de ser plataforma e o login falhava com
+    // general_unknown_origin / Failed to fetch.
+    hostname: 'oficiodomotor.pages.dev',
     // Permite que o desafio do Turnstile carregue dentro do WebView do Android.
     allowNavigation: ['challenges.cloudflare.com'],
   },
