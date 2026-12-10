@@ -74,3 +74,7 @@ Métricas administrativas agregadas (`GET /admin/metrics`), base de telemetria
 de funil/erros desligada por padrão e elegibilidade de lembretes sem envio
 estão documentadas em `FASE2_ATIVACAO.md`, incluindo definições, limites e
 os dados/decisões necessários para ativar cada item.
+
+## Publicação do site
+
+O site é publicado no GitHub Pages pelos workflows do repositório. Em caso de indisponibilidade, verifique a execução mais recente do deploy antes de alterar código.
