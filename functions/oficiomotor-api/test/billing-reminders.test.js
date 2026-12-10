@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { billingReminderEligibility } from "../src/billing-reminders.js";
+import {
+  billingReminderDispatchGuard,
+  billingReminderEligibility,
+  billingRemindersSendEnabled,
+  buildBillingReminderPreview,
+} from "../src/billing-reminders.js";
 
 const today = "2026-12-09";
 
@@ -43,5 +48,55 @@ test("cancelled, blocked and dateless offices are not eligible", () => {
   assert.equal(
     billingReminderEligibility({ status_assinatura: "ativo", vencimento_assinatura: null }, today).motivo,
     "assinatura_sem_vencimento",
+  );
+});
+
+test("preview builds suggested text and a stable dedupe key without sending", () => {
+  const office = {
+    $id: "office-1", nome: "Oficina Exemplo", plano: "basico",
+    status_assinatura: "ativo", vencimento_assinatura: "2026-12-14",
+  };
+  const preview = buildBillingReminderPreview(office, { today, preco_centavos: 4990 });
+  assert.equal(preview.janela, "faltam_5_dias");
+  assert.equal(preview.envio_habilitado, false);
+  assert.match(preview.texto, /Oficina Exemplo/);
+  assert.match(preview.texto, /R\$\s?49,90\/mês/);
+  assert.match(preview.texto, /14\/12\/2026/);
+  assert.equal(
+    preview.chave_antiduplicacao,
+    "lembrete:office-1:assinatura:2026-12-14:faltam_5_dias",
+  );
+  const again = buildBillingReminderPreview(office, { today, preco_centavos: 4990 });
+  assert.equal(again.chave_antiduplicacao, preview.chave_antiduplicacao);
+  const otherWindow = buildBillingReminderPreview(office, { today: "2026-12-12" });
+  assert.notEqual(otherWindow.chave_antiduplicacao, preview.chave_antiduplicacao);
+});
+
+test("preview covers trial end and returns null outside the windows", () => {
+  const trial = buildBillingReminderPreview(
+    { $id: "office-2", nome: "Moto Peças", status_assinatura: "teste", teste_ate: "2026-12-08" },
+    { today },
+  );
+  assert.equal(trial.tipo, "teste");
+  assert.match(trial.texto, /terminou ontem/);
+  assert.equal(
+    buildBillingReminderPreview(
+      { $id: "office-3", status_assinatura: "ativo", vencimento_assinatura: "2026-12-20" },
+      { today },
+    ),
+    null,
+  );
+});
+
+test("dispatch guard is fail-closed with the flag off or on", () => {
+  assert.equal(billingRemindersSendEnabled({}), false);
+  assert.equal(billingRemindersSendEnabled({ BILLING_REMINDERS_SEND_ENABLED: "sim" }), false);
+  assert.equal(billingRemindersSendEnabled({ BILLING_REMINDERS_SEND_ENABLED: "true" }), true);
+  assert.deepEqual(billingReminderDispatchGuard({}), {
+    permitido: false, envio_habilitado: false, motivo: "envio_desabilitado_por_flag",
+  });
+  assert.deepEqual(
+    billingReminderDispatchGuard({ BILLING_REMINDERS_SEND_ENABLED: "true" }),
+    { permitido: false, envio_habilitado: true, motivo: "provedor_de_envio_nao_configurado" },
   );
 });

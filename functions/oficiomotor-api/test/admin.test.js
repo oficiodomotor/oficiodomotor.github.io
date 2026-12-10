@@ -4,6 +4,7 @@ import {
   handleAdminRoute,
   isKnownAdminPath,
 } from "../src/admin.js";
+import { todayInSaoPaulo } from "../src/billing-reminders.js";
 
 const account = { $id: "admin-user-1", email: "admin@example.com" };
 const env = { APPWRITE_ADMIN_TEAM_ID: "admin-team" };
@@ -61,6 +62,8 @@ test("recognizes supported administrative routes", () => {
   assert.equal(isKnownAdminPath("POST", "/admin/release-trial"), true);
   assert.equal(isKnownAdminPath("PATCH", "/admin/offices/office-1"), true);
   assert.equal(isKnownAdminPath("PATCH", "/admin/alerts/alert-1/review"), true);
+  assert.equal(isKnownAdminPath("GET", "/admin/billing-reminders/preview"), true);
+  assert.equal(isKnownAdminPath("POST", "/admin/billing-reminders/dispatch"), true);
   assert.equal(isKnownAdminPath("POST", "/admin/anything"), false);
 });
 
@@ -715,4 +718,62 @@ test("admin requests filter by status combined with pagination and search, legac
       (error) => error.status === 422 && error.code === "invalid_request_status_filter",
     );
   }
+});
+
+test("billing reminder preview lists only eligible offices and sends nothing", async () => {
+  const addDays = (dateOnly, days) =>
+    new Date(Date.parse(dateOnly + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+  const today = todayInSaoPaulo();
+  const offices = [
+    {
+      $id: "office-eligible", owner_user_id: "owner-1", nome: "Oficina Elegível",
+      telefone: "5511999999999", plano: "basico", status_assinatura: "ativo",
+      vencimento_assinatura: addDays(today, 5), cancelamento_agendado: false,
+    },
+    {
+      $id: "office-outside", owner_user_id: "owner-2", nome: "Oficina Fora",
+      plano: "completo", status_assinatura: "ativo",
+      vencimento_assinatura: addDays(today, 20), cancelamento_agendado: false,
+    },
+  ];
+  const tables = {
+    async listRows({ tableId }) {
+      if (tableId === "6b15f7d10010177bc5f2") return { rows: offices };
+      if (tableId === "om_planos_cobranca") {
+        return { rows: [{ $id: "plan-1", plano: "basico", preco_centavos: 4990 }] };
+      }
+      return { rows: [] };
+    },
+  };
+  const users = { async get() { return { email: "dono@example.com" }; } };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/billing-reminders/preview" },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users, json, env,
+  });
+  assert.equal(state.result.body.data.length, 1);
+  const [preview] = state.result.body.data;
+  assert.equal(preview.oficina_id, "office-eligible");
+  assert.equal(preview.email, "dono@example.com");
+  assert.equal(preview.janela, "faltam_5_dias");
+  assert.match(preview.texto, /Oficina Elegível/);
+  assert.equal(state.result.body.meta.envio_habilitado, false);
+  assert.equal(state.result.body.meta.disparo_permitido, false);
+  assert.equal(state.result.body.meta.oficinas_avaliadas, 2);
+});
+
+test("billing reminder dispatch is refused while sending is not configured", async () => {
+  const { json } = response();
+  const base = {
+    req: { method: "POST", path: "/admin/billing-reminders/dispatch" },
+    res: {}, tables: {}, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json,
+  };
+  await assert.rejects(
+    handleAdminRoute({ ...base, env }),
+    (error) => error.status === 409 && error.code === "envio_desabilitado_por_flag",
+  );
+  await assert.rejects(
+    handleAdminRoute({ ...base, env: { ...env, BILLING_REMINDERS_SEND_ENABLED: "true" } }),
+    (error) => error.status === 409 && error.code === "provedor_de_envio_nao_configurado",
+  );
 });
