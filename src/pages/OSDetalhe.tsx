@@ -15,6 +15,7 @@ import { hojeISO, somarDias } from '../lib/lembretes'
 import { urlSite } from '../lib/urlSite'
 import { aplicavelAoVeiculo, nomeVeiculo, type TipoAtendimento, type TipoVeiculo } from '../lib/veiculos'
 import { imprimirReciboOS } from '../lib/reciboOS'
+import ChecklistEntrada from '../components/ChecklistEntrada'
 
 type OS = {
   id: string
@@ -514,6 +515,18 @@ export default function OSDetalhe() {
     if (error) return setErro(mensagemErro(error))
     setNovaObservacao('')
     carregar()
+  }
+
+  // Checklist de entrada: mesmo registro das observações (sem schema novo),
+  // acrescentado ao histórico da OS. Fotos seguem no fluxo existente abaixo.
+  async function salvarChecklistEntrada(texto: string): Promise<string> {
+    if (!os || !session?.user.id) return 'Sessão expirada. Entre novamente para registrar o checklist.'
+    const { error } = await supabase.from('os_observacoes').insert({
+      oficina_id: os.oficina_id, os_id: os.id, autor_id: session.user.id, texto,
+    })
+    if (error) return mensagemErro(error)
+    carregar()
+    return ''
   }
 
   function escolherCatalogo(catId: string) {
@@ -1110,6 +1123,14 @@ export default function OSDetalhe() {
         <p className="text-sm text-gray-600">Gera o documento com os dados deste atendimento. Na janela de impressão, escolha “Salvar como PDF” para guardar ou enviar o arquivo.</p>
         <button className={botao + ' w-full'} onClick={imprimirRecibo}>Imprimir / salvar PDF</button>
       </div>}
+
+      <ChecklistEntrada
+        tipoVeiculo={os.motos?.tipo_veiculo}
+        observacoes={observacoes}
+        fotosNaOS={!funcionario && completo ? fotos.length : null}
+        fotosDisponiveis={!funcionario && completo}
+        onSalvar={salvarChecklistEntrada}
+      />
 
       {!funcionario && (completo ? (
       <div ref={galeriaFotosRef} className="scroll-mt-20 space-y-3 rounded-xl bg-white p-4 shadow">
