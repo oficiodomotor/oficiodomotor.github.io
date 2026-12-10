@@ -18,7 +18,7 @@ export default function TourGuiado() {
 
   return (
     <section id="tour" className="sp-tour">
-      <div className="sp-section-kicker"><span>04</span> CONHEÇA POR DENTRO, SEM FAZER LOGIN</div>
+      <div className="sp-section-kicker"><span>TOUR</span> CONHEÇA POR DENTRO, SEM FAZER LOGIN</div>
       <div className="sp-tour-heading"><div><h2>Um passeio rápido<br /><em>pela sua próxima rotina.</em></h2><p>Explore as principais áreas do Ofício do Motor. A prévia usa dados fictícios e representa o fluxo do sistema — não é necessário entrar nem criar uma conta.</p></div><span className="sp-tour-duration">4 ETAPAS <i>·</i> 2 MINUTOS</span></div>
       <div className="sp-tour-layout">
         <div className="sp-tour-steps" role="tablist" aria-label="Etapas do tour">

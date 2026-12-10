@@ -1,6 +1,8 @@
 import { useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { linkWhatsAppComercial } from '../lib/comercial'
+import { URL_APK_ANDROID } from '../lib/urlSite'
+import TourGuiado from './TourGuiado'
 import './site-publico.css'
 
 const recursos = [
@@ -15,17 +17,18 @@ const recursos = [
 const duvidas = [
   ['O sistema serve para oficina de motos e carros?', 'Sim. No cadastro, você escolhe se atende motos, carros ou os dois. Os veículos e o catálogo se adaptam ao tipo de atendimento da oficina.'],
   ['Meu cliente precisa criar uma conta para ver o orçamento?', 'Não precisa. É só mandar o link pelo WhatsApp. O cliente vê os itens e o total e pode aprovar ou recusar o orçamento sem fazer cadastro.'],
-  ['Posso acessar pelo celular e pelo computador?', 'Sim. Você pode abrir o sistema pelo navegador, no celular ou no computador. Também há aplicativo para Android.'],
+  ['Posso acessar pelo celular e pelo computador?', 'Sim. Você pode abrir o sistema pelo navegador, no celular ou no computador. Também há aplicativo para Android, com download disponível nesta página.'],
   ['Posso cadastrar funcionários para acessar a oficina?', 'Sim. O responsável cadastra cada funcionário com um nome de usuário e fornece um código temporário como primeira senha. No primeiro acesso, a pessoa cria sua própria senha. Se esquecer, o dono gera um novo código. Cada funcionário acompanha somente as ordens atribuídas; o Financeiro e as configurações continuam exclusivos do responsável.'],
   ['Como funciona o teste grátis?', 'Escolha um plano, crie sua conta e confirme seu e-mail. Os sete dias começam no primeiro acesso depois da confirmação. Não pedimos cartão nem pagamento antecipado.'],
   ['O que muda entre os planos?', 'O Básico reúne clientes, veículos, ordens de serviço, orçamentos e catálogo. O Completo inclui também controle de peças e estoque, lembretes e financeiro.'],
-  ['Posso mudar de plano depois?', 'Sim. Você pode solicitar a mudança pelo suporte, dentro do próprio sistema. A equipe orienta sobre os recursos e as condições.'],
-  ['Quais são os preços dos planos?', 'A mensalidade é por oficina: R$ 49,90 no Básico e R$ 79,90 no Completo.'],
+  ['Posso mudar de plano depois?', 'Sim, direto no sistema, sem depender do suporte. Nas configurações, você gera a cobrança Pix do plano desejado e a troca passa a valer após a confirmação do pagamento. A cobrança é mensal via Pix, sem débito automático.'],
+  ['Quais são os preços dos planos?', 'A mensalidade é fixa por oficina: R$ 49,90 no Básico e R$ 79,90 no Completo. Não é cobrada por usuário nem por ordem de serviço.'],
 ]
 
 const navegacao = [
   ['#visao', 'Benefícios'],
   ['#como-funciona', 'Como funciona'],
+  ['#tour', 'Tour guiado'],
   ['#recursos', 'Recursos'],
   ['#planos', 'Planos'],
   ['#acesso-e-contato', 'Acesso e contato'],
@@ -71,16 +74,16 @@ export default function SitePublico() {
           <div className="sp-hero-shade" />
           <div className="sp-hero-grain" aria-hidden="true" />
           <div className="sp-hero-content">
-            <p className="sp-eyebrow"><span /> UM JEITO MAIS FÁCIL DE CUIDAR DA OFICINA</p>
+            <p className="sp-eyebrow"><span /> PARA OFICINAS DE MOTO E CARRO</p>
             <h1>Sua oficina em ordem.<br /><em>Seu dia mais leve.</em></h1>
-            <p className="sp-hero-lead">Clientes, veículos, orçamentos e ordens de serviço ficam no mesmo lugar. <strong>Use por 7 dias grátis</strong> e veja como fica mais fácil acompanhar a rotina da oficina.</p>
+            <p className="sp-hero-lead">Clientes, veículos, orçamentos por link e ordens de serviço no mesmo lugar, com <strong>mensalidade fixa por oficina</strong> — sem cobrança por usuário ou por ordem de serviço. <strong>Use por 7 dias grátis</strong>, sem cartão.</p>
             <div className="sp-hero-actions">
               <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link>
               <a href="#planos" className="sp-button sp-button-ghost">Ver planos</a>
             </div>
-            <div className="sp-hero-trial-proof"><span>7 DIAS GRÁTIS</span><i /> <span>SEM CARTÃO</span><i /> <span>SEM PAGAMENTO ANTECIPADO</span></div>
+            <div className="sp-hero-trial-proof"><span>7 DIAS GRÁTIS</span><i /> <span>SEM CARTÃO</span><i /> <span>PREÇO FIXO POR OFICINA</span></div>
           </div>
-          <div className="sp-hero-side-note"><span className="sp-side-line" /> FEITO PARA QUEM CUIDA DE VEÍCULOS</div>
+          <div className="sp-hero-side-note"><span className="sp-side-line" /> MOTO E CARRO, NO MESMO SISTEMA</div>
         </section>
 
         <section className="sp-video-section" aria-labelledby="sp-video-title">
@@ -110,6 +113,8 @@ export default function SitePublico() {
             <div className="sp-intro-copy"><p>Na correria, é fácil perder uma anotação ou esquecer onde ficou uma conversa. Aqui, os dados dos clientes, dos veículos e dos serviços ficam juntos, fáceis de encontrar.</p><p>Quando precisar, é só abrir o cadastro para conferir o histórico, ver o que já foi combinado e saber o que ainda falta.</p><a className="sp-text-link" href="#como-funciona">Entenda o passo a passo <Seta /></a></div>
           </div>
         </section>
+
+        <TourGuiado />
 
         <section id="como-funciona" className="sp-flow">
           <div className="sp-section-kicker"><span>02</span> DO PRIMEIRO CONTATO À ENTREGA</div>
@@ -151,7 +156,7 @@ export default function SitePublico() {
 
         <section id="planos" className="sp-pricing">
           <div className="sp-section-kicker"><span>05</span> PLANOS SIMPLES, SEM SURPRESA</div>
-          <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. Os planos têm mensalidade fixa por oficina.</p></div>
+          <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. A mensalidade é fixa por oficina: não cobramos por usuário cadastrado nem por ordem de serviço criada.</p></div>
           <div className="sp-plan-grid">
             <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e ordens de serviço.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
             <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes e do financeiro.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
@@ -173,7 +178,7 @@ export default function SitePublico() {
           </div>
           <div className="sp-contact-panel">
             <div><span>FALAR COM A EQUIPE</span><h3>Ficou com alguma dúvida?</h3><p>Converse com a equipe pelo WhatsApp. Você pode perguntar sobre os recursos, os planos ou o início do teste gratuito.</p></div>
-            <a className="sp-button sp-button-primary" href={linkWhatsAppComercial('Olá! Estou conhecendo o Ofício do Motor e gostaria de tirar algumas dúvidas sobre o sistema.')} target="_blank" rel="noopener noreferrer">Conversar pelo WhatsApp <Seta /></a>
+            <div style={{display:'flex',gap:12,flexWrap:'wrap'}}><a className="sp-button sp-button-primary" href={linkWhatsAppComercial('Olá! Estou conhecendo o Ofício do Motor e gostaria de tirar algumas dúvidas sobre o sistema.')} target="_blank" rel="noopener noreferrer">Conversar pelo WhatsApp <Seta /></a><a className="sp-button sp-button-outline" href={URL_APK_ANDROID}>Baixar o app Android <Seta /></a></div>
           </div>
         </section>
 
@@ -190,7 +195,7 @@ export default function SitePublico() {
         </section>
       </main>
 
-      <footer className="sp-footer"><a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início"><img className="sp-brand-mark" src="/marca-oficio.svg" alt="" /><span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span></a><p>© {new Date().getFullYear()} Ofício do Motor. Para deixar clientes, veículos e serviços mais fáceis de acompanhar.</p><nav aria-label="Documentos legais" style={{display:'flex',gap:16,flexWrap:'wrap'}}><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link></nav><a href="#inicio">VOLTAR AO TOPO ↑</a></footer>
+      <footer className="sp-footer"><a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início"><img className="sp-brand-mark" src="/marca-oficio.svg" alt="" /><span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span></a><p>© {new Date().getFullYear()} Ofício do Motor — Carlos Luan da Conceição Santos, CNPJ 64.279.710/0001-85, Aracaju/SE. Suporte: <a href="mailto:oficiodomotor@gmail.com">oficiodomotor@gmail.com</a></p><nav aria-label="Documentos legais" style={{display:'flex',gap:16,flexWrap:'wrap'}}><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link></nav><a href="#inicio">VOLTAR AO TOPO ↑</a></footer>
     </div>
   )
 }
