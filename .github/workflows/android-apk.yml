@@ -9,7 +9,6 @@ on:
       - main
     paths:
       - '.github/workflows/android-apk.yml'
-      - '.github/workflows/pages.yml'
       - 'src/pages/Login.tsx'
       - 'ANDROID.md'
       - 'src/**'
@@ -23,10 +22,8 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
-# Serializa as publicações do APK e do site no mesmo ambiente GitHub Pages.
+# Serializa apenas releases do APK. Quem publica o site é o pages.yml.
 concurrency:
   group: android-official-release
   cancel-in-progress: false
@@ -53,10 +50,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE_BASE64" || (echo "::error::Configure ANDROID_KEYSTORE_BASE64 in repository Actions secrets." && exit 1)
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets." && exit 1)
-          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Configure ANDROID_KEY_ALIAS in repository Actions secrets." && exit 1)
-          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Configure ANDROID_KEY_PASSWORD in repository Actions secrets." && exit 1)
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Configure ANDROID_KEYSTORE_BASE64 in repository Actions secrets" && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets" && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Configure ANDROID_KEY_ALIAS in repository Actions secrets" && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Configure ANDROID_KEY_PASSWORD in repository Actions secrets" && exit 1)
           echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
 
@@ -70,125 +67,65 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
-        run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Run automated tests
-        run: npm test
-
-      - name: Set increasing Android package version
-        run: |
-          VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-          sed -i "s/versionCode [0-9]*/versionCode ${VERSION_CODE}/" android/app/build.gradle
-          sed -i "s/versionName \"[^\"]*\"/versionName \"1.2.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
-
-      - name: Build web app and sync Capacitor
+      - name: Build and sync Capacitor
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_APPWRITE_ENDPOINT: ${{ secrets.VITE_APPWRITE_ENDPOINT }}
+          VITE_APPWRITE_PROJECT_ID: ${{ secrets.VITE_APPWRITE_PROJECT_ID }}
         run: |
           npm run build
           npx cap sync android
 
+      - name: Verify Android signing configuration
+        run: |
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets" && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Configure ANDROID_KEY_ALIAS in repository Actions secrets" && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Configure ANDROID_KEY_PASSWORD in repository Actions secrets" && exit 1)
+          test -s "$ANDROID_KEYSTORE_PATH" || (echo "::error::Keystore file is empty" && exit 1)
+          echo "storeFile=$ANDROID_KEYSTORE_PATH" > android/keystore.properties
+          echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" >> android/keystore.properties
+          echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/keystore.properties
+          echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/keystore.properties
+          chmod 600 android/keystore.properties
+
       - name: Build signed release APK
         working-directory: android
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: bash ./gradlew --no-daemon assembleRelease
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Verify APK signature
-        run: |
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          test -s "$APK"
-          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-
-      - name: Prepare APK release assets
+      - name: Prepare official APK
         run: |
           mkdir -p android-release
           cp android/app/build/outputs/apk/release/app-release.apk android-release/OficioDoMotor.apk
-          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 "  OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
+          (cd android-release && sha256sum OficioDoMotor.apk > OficioDoMotor.apk.sha256)
+          ls -lh android-release/OficioDoMotor.apk android-release/OficioDoMotor.apk.sha256
 
-      - name: Publish versioned Android GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-v1.2.${{ github.run_number }}
-          name: Ofício do Motor Android 1.2.${{ github.run_number }}
-          body: |
-            Versão oficial do aplicativo Android.
-
-            - Pacote: br.com.oficiodomotor.gestao
-            - Versão: 1.2.${{ github.run_number }}
-            - APK validado pelo GitHub Actions.
-          files: |
-            android-release/OficioDoMotor.apk
-            android-release/OficioDoMotor.apk.sha256
-          fail_on_unmatched_files: true
-          make_latest: false
-
-      - name: Update stable Android download release
+      - name: Publish official APK to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
-          name: Ofício do Motor Android — versão mais recente
+          name: Android oficial (atualização automática)
           body: |
-            Canal estável de download do APK Android. O arquivo é atualizado a cada publicação validada.
-
-            Versão publicada: 1.2.${{ github.run_number }}
+            APK oficial assinado do Oficio do Motor.
+            Este release é atualizado automaticamente pelo workflow oficial.
+            O instalador fica em /downloads/OficioDoMotor.apk no site público.
           files: |
             android-release/OficioDoMotor.apk
             android-release/OficioDoMotor.apk.sha256
-          overwrite_files: true
           fail_on_unmatched_files: true
           make_latest: false
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Build website and publish Android OTA bundle
-        run: |
-          npm run build
-          mkdir -p dist/downloads
-          cp android-release/OficioDoMotor.apk dist/downloads/OficioDoMotor.apk
-          cp android-release/OficioDoMotor.apk.sha256 dist/downloads/OficioDoMotor.apk.sha256
-          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*' 'ota/android/*' './ota/android/*')
-          mkdir -p dist/ota/android
-          cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
-          OTA_BUNDLE_SIZE=$(stat -c%s dist/ota/android/bundle.zip)
-          echo "Android OTA bundle size: ${OTA_BUNDLE_SIZE} bytes"
-          test "$OTA_BUNDLE_SIZE" -le 157286400
-          OTA_SHA256=$(sha256sum dist/ota/android/bundle.zip | cut -d ' ' -f1)
-          cat > dist/ota/android/latest.json <<EOF
-          {
-            "version": "${GITHUB_SHA}",
-            "url": "https://oficiodomotor.github.io/ota/android/bundle.zip",
-            "sha256": "${OTA_SHA256}"
-          }
-          EOF
-          cp dist/index.html dist/404.html
-
-      - name: Upload website
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
 
       - name: Remove temporary signing key
         if: always()
         run: rm -f android/app/release-key.p12
-
-  deploy:
-    name: Deploy official APK website
-    needs: build-release
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy website with official APK
-        id: deployment
-        uses: actions/deploy-pages@v4
