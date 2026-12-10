@@ -34,7 +34,7 @@ export default function AdminCobrancas() {
     const atual = ++sequencia.current
     setCarregando(true); setErro('')
     const [h, p] = await Promise.all([
-      supabase.rpc('admin_listar_pagamentos', argumentosPaginacao(estadoPaginacao)) as Promise<ResultadoListaAdmin<Pagamento>>,
+      supabase.rpc('admin_listar_pagamentos', argumentosPaginacao(estadoPaginacao)) as unknown as Promise<ResultadoListaAdmin<Pagamento>>,
       supabase.from('planos_cobranca').select('plano,preco').order('plano'),
     ])
     if (atual !== sequencia.current) return
