@@ -16,6 +16,7 @@ import { urlSite } from '../lib/urlSite'
 import { aplicavelAoVeiculo, nomeVeiculo, type TipoAtendimento, type TipoVeiculo } from '../lib/veiculos'
 import { imprimirReciboOS } from '../lib/reciboOS'
 import NfseOS from '../components/NfseOS'
+import NfeOS from '../components/NfeOS'
 import ChecklistEntrada from '../components/ChecklistEntrada'
 
 type OS = {
@@ -1151,6 +1152,8 @@ export default function OSDetalhe() {
       </div>}
 
       <NfseOS ordemId={os.id} clienteNome={os.clientes?.nome ?? ''} entregue={entregue} dono={!funcionario} planoCompleto={completo} />
+
+      <NfeOS ordemId={os.id} clienteNome={os.clientes?.nome ?? ''} entregue={entregue} dono={!funcionario} planoCompleto={completo} />
 
       <ChecklistEntrada
         tipoVeiculo={os.motos?.tipo_veiculo}
