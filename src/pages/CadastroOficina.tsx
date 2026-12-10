@@ -147,7 +147,7 @@ export default function CadastroOficina() {
               <button disabled={enviando || !tipoAtendimento} className="w-full rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-gray-950 transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60">
                 {enviando ? 'Enviando...' : 'Criar conta e começar 7 dias grátis'}
               </button>
-              <p className="text-center text-xs leading-relaxed text-gray-500">Ao continuar, você confirma que os dados informados são verdadeiros. O teste é limitado a um por e-mail e telefone.</p>
+              <p className="text-center text-xs leading-relaxed text-gray-500">Ao continuar, você confirma que os dados informados são verdadeiros e concorda com os <Link to="/termos" className="underline">Termos de Uso</Link> e a <Link to="/privacidade" className="underline">Política de Privacidade</Link>. O teste é limitado a um por e-mail e telefone.</p>
             </>
           )}
         </form>

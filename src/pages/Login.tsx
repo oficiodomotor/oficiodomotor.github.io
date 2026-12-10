@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
 import { emailInternoFuncionario, normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { Emblema } from '../components/Cenario'
@@ -171,6 +172,7 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               Voltar para entrar
             </button>
           )}
+          <p className="pt-2 text-center text-xs text-gray-500"><Link to="/termos" className="underline">Termos de Uso</Link>{' · '}<Link to="/privacidade" className="underline">Política de Privacidade</Link></p>
           {noSite && !ehDesktop && (
             <div className="downloads-entrada mt-5 border-t border-gray-700 pt-4 text-center">
               <p className="mb-3 text-sm text-gray-400">Acesse pelo navegador ou use o aplicativo</p>

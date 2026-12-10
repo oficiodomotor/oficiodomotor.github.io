@@ -87,7 +87,7 @@ export default function Contratacao() {
           <Link to={'/cadastro?plano=' + plano} className="sp-contract-cta" onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Começar teste grátis <span>→</span></Link>
         </div>
       </section>
-      <footer className="sp-contract-footer"><span>OFÍCIO DO MOTOR</span><span>Gestão para oficinas de motos e carros</span><span>© {new Date().getFullYear()}</span></footer>
+      <footer className="sp-contract-footer"><span>OFÍCIO DO MOTOR</span><span>Gestão para oficinas de motos e carros</span><nav aria-label="Documentos legais" style={{display:'flex',gap:16}}><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link></nav><span>© {new Date().getFullYear()}</span></footer>
     </main>
   )
 }
