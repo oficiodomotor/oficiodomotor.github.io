@@ -29,6 +29,10 @@ jobs:
         run: |
           npm ci --prefix functions/oficiomotor-public
           npm test --prefix functions/oficiomotor-public
+      - name: Testar Function API (Appwrite)
+        run: |
+          npm ci --prefix functions/oficiomotor-api
+          npm test --prefix functions/oficiomotor-api
       - name: Instalar Chromium para testes E2E
         run: npx playwright install --with-deps chromium
       - name: Executar testes E2E isolados
