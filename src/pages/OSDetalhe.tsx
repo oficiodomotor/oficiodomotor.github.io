@@ -14,6 +14,7 @@ import { useAuth } from '../hooks/useAuth'
 import { hojeISO, somarDias } from '../lib/lembretes'
 import { urlSite } from '../lib/urlSite'
 import { aplicavelAoVeiculo, nomeVeiculo, type TipoAtendimento, type TipoVeiculo } from '../lib/veiculos'
+import { imprimirReciboOS } from '../lib/reciboOS'
 
 type OS = {
   id: string
@@ -876,6 +877,38 @@ export default function OSDetalhe() {
     setFotos((atuais) => atuais.filter((foto) => foto.id !== fo.id))
   }
 
+  // Recibo/OS em PDF: só o dono (o funcionário não vê valores) e só com os
+  // dados já carregados nesta tela. Sem servidor, sem schema novo.
+  function imprimirRecibo() {
+    if (!os || funcionario || !perfil) return
+    const ok = imprimirReciboOS({
+      oficina: {
+        nome: perfil.oficina.nome,
+        telefone: perfil.oficina.telefone,
+        endereco: perfil.oficina.endereco,
+        logoUrl: perfil.oficina.logo_url,
+      },
+      numero: os.numero,
+      status: os.status,
+      criadoEm: os.criado_em,
+      cliente: { nome: os.clientes?.nome ?? '', telefone: os.clientes?.telefone },
+      veiculo: os.motos
+        ? { placa: os.motos.placa, marca: os.motos.marca, modelo: os.motos.modelo, tipoVeiculo: os.motos.tipo_veiculo }
+        : null,
+      kmEntrada: os.km_entrada,
+      defeitoRelatado: os.defeito_relatado,
+      responsavel: os.mecanico_id ? funcionarios.find((f) => f.id === os.mecanico_id)?.nome ?? null : null,
+      itens: itens.map((i) => ({
+        tipo: i.tipo,
+        descricao: i.descricao,
+        quantidade: i.quantidade,
+        valorUnitario: Number(i.valor_unitario ?? 0),
+      })),
+      valorTotal: os.valor_total != null ? Number(os.valor_total) : null,
+    })
+    if (!ok) setErro('Não foi possível abrir a impressão neste aparelho. Abra o atendimento no navegador do computador ou do celular e tente novamente.')
+  }
+
   async function copiarLink() {
     if (!os) return
     if (os.token_publico_expira_em && new Date(os.token_publico_expira_em).getTime() <= Date.now()) {
@@ -1070,6 +1103,12 @@ export default function OSDetalhe() {
       {!funcionario && <div className="ofm-os-total flex items-center justify-between p-4 text-white">
         <span>Total</span>
         <span className="text-2xl font-bold text-orange-400">{formatarMoeda(Number(os.valor_total))}</span>
+      </div>}
+
+      {!funcionario && <div className="ofm-os-summary space-y-2">
+        <h2 className="text-lg font-bold text-gray-800">{entregue ? 'Recibo para o cliente' : 'Ordem de serviço para imprimir'}</h2>
+        <p className="text-sm text-gray-600">Gera o documento com os dados deste atendimento. Na janela de impressão, escolha “Salvar como PDF” para guardar ou enviar o arquivo.</p>
+        <button className={botao + ' w-full'} onClick={imprimirRecibo}>Imprimir / salvar PDF</button>
       </div>}
 
       {!funcionario && (completo ? (
