@@ -10,6 +10,8 @@ export type MetaPaginacaoAdmin = {
   tem_mais: boolean
   busca: string | null
   oficina_id?: string | null
+  status?: string | null
+  plano?: string | null
 }
 
 export type EstadoPaginacaoAdmin = {
@@ -84,6 +86,46 @@ export function argumentosPaginacao(estado: EstadoPaginacaoAdmin): {
   }
 }
 
+/** Filtros de status derivados aceitos pela lista de oficinas no servidor. */
+export const FILTROS_STATUS_OFICINAS = ['ativas', 'testes', 'bloqueadas'] as const
+export const FILTROS_PLANO = ['basico', 'completo'] as const
+
+/**
+ * Argumentos da lista de oficinas: paginação/busca + filtro único da tela,
+ * que pode ser de status derivado (ativas/testes/bloqueadas) ou de plano
+ * (basico/completo). "todas" não envia filtro.
+ */
+export function argumentosOficinasAdmin(
+  estado: EstadoPaginacaoAdmin,
+  filtro: string,
+): ReturnType<typeof argumentosPaginacao> & { p_status?: string; p_plano?: string } {
+  const valor = filtro.trim()
+  return {
+    ...argumentosPaginacao(estado),
+    ...((FILTROS_STATUS_OFICINAS as readonly string[]).includes(valor)
+      ? { p_status: valor }
+      : {}),
+    ...((FILTROS_PLANO as readonly string[]).includes(valor)
+      ? { p_plano: valor }
+      : {}),
+  }
+}
+
+/**
+ * Argumentos da lista de solicitações: paginação/busca + status.
+ * "todas" não envia filtro.
+ */
+export function argumentosSolicitacoesAdmin(
+  estado: EstadoPaginacaoAdmin,
+  filtro: string,
+): ReturnType<typeof argumentosPaginacao> & { p_status?: string } {
+  const valor = filtro.trim()
+  return {
+    ...argumentosPaginacao(estado),
+    ...(valor && valor !== 'todas' ? { p_status: valor } : {}),
+  }
+}
+
 /** Argumentos dos recursos exclusivos: paginação/busca + oficina selecionada. */
 export function argumentosRecursosAdmin(
   estado: EstadoPaginacaoAdmin,
@@ -123,6 +165,8 @@ export function normalizarMeta(
     busca: typeof meta.busca === 'string' && meta.busca ? meta.busca : null,
     oficina_id:
       typeof meta.oficina_id === 'string' && meta.oficina_id ? meta.oficina_id : null,
+    status: typeof meta.status === 'string' && meta.status ? meta.status : null,
+    plano: typeof meta.plano === 'string' && meta.plano ? meta.plano : null,
   }
 }
 

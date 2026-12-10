@@ -2,6 +2,8 @@ import { ID, Query } from "node-appwrite";
 import { ensureBillingPlans } from "./billing.js";
 import { computeAdminMetrics } from "./admin-metrics.js";
 import {
+  addIsoDays,
+  brazilToday,
   canonicalEmail,
   normalizePhone,
   sha256,
@@ -163,6 +165,129 @@ function parseOfficeFilter(req) {
     );
   }
   return officeId;
+}
+
+// Filtros validados de status/plano das listas de oficinas e solicitações.
+// Sem os parâmetros, as rotas mantêm o comportamento legado; com eles, o
+// filtro é aplicado no banco junto da paginação/busca (ou da lista legada
+// filtrada), antes de paginar.
+function parseEnumFilter(req, key, allowed, code, label) {
+  const raw = getQueryParam(req, key);
+  if (raw === null) return null;
+  const value = String(raw).trim();
+  if (!allowed.includes(value)) {
+    fail(422, code, label + " inválido. Valores aceitos: " + allowed.join(", ") + ".");
+  }
+  return value;
+}
+
+const OFFICE_STATUS_FILTERS = ["ativas", "testes", "bloqueadas"];
+const PLAN_FILTERS = ["basico", "completo"];
+const REQUEST_STATUS_FILTERS = [
+  "pendente", "em_analise", "aprovada",
+  "em_desenvolvimento", "concluida", "recusada",
+];
+
+function parseOfficeFilters(req) {
+  return {
+    status: parseEnumFilter(
+      req, "status", OFFICE_STATUS_FILTERS,
+      "invalid_office_status_filter", "Filtro de status de oficinas",
+    ),
+    plano: parseEnumFilter(
+      req, "plano", PLAN_FILTERS,
+      "invalid_plan_filter", "Filtro de plano",
+    ),
+  };
+}
+
+function parseRequestFilters(req) {
+  return {
+    status: parseEnumFilter(
+      req, "status", REQUEST_STATUS_FILTERS,
+      "invalid_request_status_filter", "Filtro de status de solicitações",
+    ),
+  };
+}
+
+// Mesma semântica derivada da interface (calcularAssinatura): "ativas" é
+// status ativo dentro do vencimento/tolerância de 5 dias (sem tolerância
+// quando o cancelamento está agendado, e legado sem vencimento conta como
+// ativa); "testes" é teste ainda vigente; "bloqueadas" é o complemento.
+function officeStatusQueries(status) {
+  if (!status) return [];
+  const hoje = brazilToday();
+  const limiteTolerancia = addIsoDays(hoje, -5);
+  const semCancelamento = Query.or([
+    Query.equal("cancelamento_agendado", false),
+    Query.isNull("cancelamento_agendado"),
+  ]);
+  if (status === "ativas") {
+    return [Query.and([
+      Query.equal("status_assinatura", "ativo"),
+      Query.or([
+        Query.isNull("vencimento_assinatura"),
+        Query.and([
+          semCancelamento,
+          Query.greaterThanEqual("vencimento_assinatura", limiteTolerancia),
+        ]),
+        Query.and([
+          Query.equal("cancelamento_agendado", true),
+          Query.greaterThanEqual("vencimento_assinatura", hoje),
+        ]),
+      ]),
+    ])];
+  }
+  if (status === "testes") {
+    return [Query.and([
+      Query.equal("status_assinatura", "teste"),
+      Query.greaterThanEqual("teste_ate", hoje),
+    ])];
+  }
+  return [Query.or([
+    Query.and([
+      Query.equal("status_assinatura", "teste"),
+      Query.or([
+        Query.isNull("teste_ate"),
+        Query.lessThan("teste_ate", hoje),
+      ]),
+    ]),
+    Query.and([
+      Query.equal("status_assinatura", "ativo"),
+      Query.isNotNull("vencimento_assinatura"),
+      Query.or([
+        Query.and([
+          semCancelamento,
+          Query.lessThan("vencimento_assinatura", limiteTolerancia),
+        ]),
+        Query.and([
+          Query.equal("cancelamento_agendado", true),
+          Query.lessThan("vencimento_assinatura", hoje),
+        ]),
+      ]),
+    ]),
+    Query.or([
+      Query.isNull("status_assinatura"),
+      Query.and([
+        Query.notEqual("status_assinatura", "teste"),
+        Query.notEqual("status_assinatura", "ativo"),
+      ]),
+    ]),
+  ])];
+}
+
+function officeFilterQueries(filters) {
+  return [
+    ...officeStatusQueries(filters?.status),
+    ...(filters?.plano ? [Query.equal("plano", filters.plano)] : []),
+  ];
+}
+
+function filterMeta(filters) {
+  return {
+    ...(filters?.status ? { status: filters.status } : {}),
+    ...(filters?.plano ? { plano: filters.plano } : {}),
+  };
 }
 
 async function officeNamesFor(tables, rows) {
@@ -331,13 +456,14 @@ async function getOfficeOwnerProfile(tables, office) {
   return getRow(tables, TABLES.usuarios, office.owner_user_id);
 }
 
-async function listOffices(tables, users, params = null) {
+async function listOffices(tables, users, params = null, filters = {}) {
   let offices;
   let profiles;
   let temMais = false;
   if (params) {
     const page = await listPage(tables, TABLES.oficinas, [
       Query.orderDesc("criado_em"),
+      ...officeFilterQueries(filters),
       ...searchQueries(["nome", "telefone"], params.busca),
     ], params);
     offices = page.rows;
@@ -353,7 +479,10 @@ async function listOffices(tables, users, params = null) {
       : [];
   } else {
     [offices, profiles] = await Promise.all([
-      listAll(tables, TABLES.oficinas, [Query.orderDesc("criado_em")]),
+      listAll(tables, TABLES.oficinas, [
+        Query.orderDesc("criado_em"),
+        ...officeFilterQueries(filters),
+      ]),
       listAll(tables, TABLES.usuarios),
     ]);
   }
@@ -391,7 +520,9 @@ async function listOffices(tables, users, params = null) {
   }
   return {
     data: result,
-    meta: params ? pageMeta(params, result.length, temMais) : listMeta(result),
+    meta: params
+      ? pageMeta(params, result.length, temMais, filterMeta(filters))
+      : { ...listMeta(result), ...filterMeta(filters) },
   };
 }
 
@@ -841,7 +972,9 @@ export async function handleAdminRoute({
   const body = readBody(req);
 
   if (method === "GET" && path === "/admin/offices") {
-    const { data, meta } = await listOffices(tables, users, parseListParams(req));
+    const { data, meta } = await listOffices(
+      tables, users, parseListParams(req), parseOfficeFilters(req),
+    );
     return json(res, req, { ok: true, data, meta });
   }
   if (method === "GET" && path === "/admin/users") {
@@ -954,12 +1087,17 @@ export async function handleAdminRoute({
   }
   if (method === "GET" && path === "/admin/support/requests") {
     const params = parseListParams(req);
+    const filters = parseRequestFilters(req);
+    const statusQueries = filters.status
+      ? [Query.equal("status", filters.status)]
+      : [];
     let requests;
     let names;
     let temMais = false;
     if (params) {
       const page = await listPage(tables, TABLES.solicitacoes, [
         Query.orderDesc("criado_em"),
+        ...statusQueries,
         ...searchQueries(["titulo", "descricao"], params.busca),
       ], params);
       requests = page.rows;
@@ -967,7 +1105,10 @@ export async function handleAdminRoute({
       names = await officeNamesFor(tables, requests);
     } else {
       const [allRequests, offices] = await Promise.all([
-        listAll(tables, TABLES.solicitacoes, [Query.orderDesc("criado_em")]),
+        listAll(tables, TABLES.solicitacoes, [
+          Query.orderDesc("criado_em"),
+          ...statusQueries,
+        ]),
         listAll(tables, TABLES.oficinas),
       ]);
       requests = allRequests;
@@ -979,7 +1120,9 @@ export async function handleAdminRoute({
     return json(res, req, {
       ok: true,
       data,
-      meta: params ? pageMeta(params, data.length, temMais) : listMeta(data),
+      meta: params
+        ? pageMeta(params, data.length, temMais, filterMeta(filters))
+        : { ...listMeta(data), ...filterMeta(filters) },
     });
   }
   const supportMatch = path.match(/^\/admin\/support\/requests\/([^/]+)$/);

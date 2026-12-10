@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import AdminExtras from './AdminExtras'
@@ -7,6 +7,7 @@ import AdminRecuperacaoCadastros from './AdminRecuperacaoCadastros'
 import AdminGestao from './AdminGestao'
 import { calcularAssinatura, dataTeste } from '../lib/assinatura'
 import {
+  argumentosOficinasAdmin,
   argumentosPaginacao,
   normalizarMeta,
   type MetaPaginacaoAdmin,
@@ -93,7 +94,7 @@ export default function Admin() {
     setCarregando(true)
     const resultado = (await supabase.rpc(
       'admin_listar_oficinas',
-      argumentosPaginacao(estadoOficinas),
+      argumentosOficinasAdmin(estadoOficinas, filtro),
     )) as ResultadoListaAdmin<Oficina>
     if (sequencia !== sequenciaOficinas.current) return
     if (resultado.error) setErro(resultado.error.message)
@@ -112,7 +113,7 @@ export default function Admin() {
       }))
     }
     setCarregando(false)
-  }, [estadoOficinas])
+  }, [estadoOficinas, filtro])
 
   useEffect(() => { void carregar() }, [carregar, session?.user.id])
 
@@ -152,12 +153,9 @@ export default function Admin() {
   }
 
 
-  // A busca é feita no servidor (nome/telefone). O filtro de status/plano
-  // abaixo vale apenas para a página atual, pois a API ainda não o aceita.
-  const filtradas = useMemo(() => oficinas
-    .filter(o => filtro === 'todas' || (filtro === 'ativas' ? calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).ativa && o.status_assinatura === 'ativo' : filtro === 'testes' ? calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).status === 'teste' : filtro === 'bloqueadas' ? !calcularAssinatura(o.status_assinatura,o.teste_ate,o.vencimento_assinatura,o.cancelamento_agendado).ativa : o.plano === filtro))
-    .sort((a, b) => new Date(b.criado_em).getTime() - new Date(a.criado_em).getTime()),
-  [oficinas, filtro])
+  // Busca e filtro de status/plano são feitos no servidor, antes da
+  // paginação; a página recebida já vem filtrada e ordenada.
+  const filtradas = oficinas
 
   // Indicadores vêm das métricas agregadas do servidor, não da página atual.
   const totalOficinas = metricas?.oficinas.total
@@ -304,13 +302,13 @@ export default function Admin() {
               carregando={carregando}
             />
             <div className="flex flex-wrap items-center gap-3">
-              <select aria-label="Filtrar oficinas desta página" value={filtro} onChange={e => setFiltro(e.target.value)} className="rounded-xl border border-white/10 bg-[#090f17] px-4 py-3 text-sm text-slate-300 outline-none focus:border-orange-400/70">
-                <option value="todas">Todos os cadastros (nesta página)</option>
-                <option value="ativas">Somente ativos (nesta página)</option>
-                <option value="testes">Somente em teste (nesta página)</option>
-                <option value="bloqueadas">Bloqueados / teste encerrado (nesta página)</option>
-                <option value="basico">Plano Básico (nesta página)</option>
-                <option value="completo">Plano Completo (nesta página)</option>
+              <select aria-label="Filtrar oficinas por status ou plano" value={filtro} onChange={e => { setFiltro(e.target.value); paginacaoOficinas.primeiraPagina() }} className="rounded-xl border border-white/10 bg-[#090f17] px-4 py-3 text-sm text-slate-300 outline-none focus:border-orange-400/70">
+                <option value="todas">Todos os cadastros</option>
+                <option value="ativas">Somente ativos</option>
+                <option value="testes">Somente em teste</option>
+                <option value="bloqueadas">Bloqueados / teste encerrado</option>
+                <option value="basico">Plano Básico</option>
+                <option value="completo">Plano Completo</option>
               </select>
               <span className="rounded-full bg-white/5 px-3 py-1.5 text-xs text-slate-500">{filtradas.length} resultado(s) nesta página</span>
             </div>
@@ -322,7 +320,7 @@ export default function Admin() {
           {carregando ? (
             <div className="px-5 py-16 text-center"><div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-orange-400 border-t-transparent" /><p className="mt-4 text-sm text-slate-400">Carregando dados das oficinas...</p></div>
           ) : filtradas.length === 0 ? (
-            <div className="px-5 py-16 text-center"><p className="text-3xl">⌕</p><p className="mt-3 font-semibold text-slate-200">Nenhuma oficina encontrada</p><p className="mt-1 text-sm text-slate-500">Tente mudar a busca, o filtro desta página ou voltar para a página anterior.</p></div>
+            <div className="px-5 py-16 text-center"><p className="text-3xl">⌕</p><p className="mt-3 font-semibold text-slate-200">Nenhuma oficina encontrada</p><p className="mt-1 text-sm text-slate-500">Tente mudar a busca ou o filtro, ou voltar para a página anterior.</p></div>
           ) : (
             <div className="divide-y divide-white/[0.06]">
               {filtradas.map(oficina => {

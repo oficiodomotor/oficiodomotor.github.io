@@ -46,6 +46,8 @@ function adminListPath(base: string, args: Record<string, unknown>) {
   if (args.p_por_pagina != null) params.set('por_pagina', String(args.p_por_pagina))
   if (args.p_busca != null && String(args.p_busca).trim()) params.set('busca', String(args.p_busca).trim())
   if (args.p_oficina_id != null && String(args.p_oficina_id).trim()) params.set('oficina_id', String(args.p_oficina_id).trim())
+  if (args.p_status != null && String(args.p_status).trim()) params.set('status', String(args.p_status).trim())
+  if (args.p_plano != null && String(args.p_plano).trim()) params.set('plano', String(args.p_plano).trim())
   const query = params.toString()
   return query ? base + '?' + query : base
 }

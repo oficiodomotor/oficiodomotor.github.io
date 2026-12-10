@@ -561,3 +561,158 @@ test("admin features office filter also applies to the legacy list and is valida
     );
   }
 });
+
+function flattenQueries(queries) {
+  const flat = [];
+  for (const query of queries) {
+    const parsed = typeof query === "string" ? JSON.parse(query) : query;
+    flat.push(parsed);
+    if (Array.isArray(parsed.values)) {
+      for (const value of parsed.values) {
+        if (value && typeof value === "object" && value.method) {
+          flat.push(...flattenQueries([value]));
+        }
+      }
+    }
+  }
+  return flat;
+}
+
+test("admin offices filter by derived status and plan combined with pagination and search", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "6b15f7d10010177bc5f2") {
+        return {
+          rows: [
+            { $id: "office-1", owner_user_id: null, nome: "Moto Central", telefone: "11911111111", plano: "completo", status_assinatura: "ativo", criado_em: "2026-12-03T10:00:00.000Z" },
+            { $id: "office-2", owner_user_id: null, nome: "Moto Sul", telefone: "11922222222", plano: "completo", status_assinatura: "ativo", criado_em: "2026-12-02T10:00:00.000Z" },
+          ],
+        };
+      }
+      return { rows: [] };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: {
+      method: "GET", path: "/admin/offices",
+      query: { pagina: "1", por_pagina: "1", busca: "Moto", status: "ativas", plano: "completo" },
+    },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+    users: {}, json, env,
+  });
+  assert.equal(state.result.body.data.length, 1);
+  assert.equal(state.result.body.meta.status, "ativas");
+  assert.equal(state.result.body.meta.plano, "completo");
+  assert.equal(state.result.body.meta.tem_mais, true);
+  const flat = flattenQueries(calls[0].queries);
+  assert.ok(flat.some((q) => q.method === "equal" && q.attribute === "status_assinatura" && q.values[0] === "ativo"));
+  assert.ok(flat.some((q) => q.method === "equal" && q.attribute === "plano" && q.values[0] === "completo"));
+  assert.ok(flat.some((q) => q.method === "greaterThanEqual" && q.attribute === "vencimento_assinatura"));
+  assert.ok(flat.some((q) => q.method === "contains" && q.values[0] === "Moto"));
+  assert.ok(flat.some((q) => q.method === "limit" && q.values[0] === 2));
+});
+
+test("admin offices status filters cover testes and bloqueadas and apply to the legacy list", async () => {
+  for (const [status, attribute, method] of [
+    ["testes", "teste_ate", "greaterThanEqual"],
+    ["bloqueadas", "teste_ate", "lessThan"],
+  ]) {
+    const calls = [];
+    const tables = {
+      async listRows(args) {
+        calls.push(args);
+        if (args.tableId === "6b15f7d10010177bc5f2") {
+          return { rows: [{ $id: "office-1", owner_user_id: null, nome: "Moto", plano: "basico", status_assinatura: "teste", criado_em: "2026-12-01T10:00:00.000Z" }] };
+        }
+        return { rows: [] };
+      },
+    };
+    const { state, json } = response();
+    await handleAdminRoute({
+      req: { method: "GET", path: "/admin/offices", query: { status } },
+      res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+      users: {}, json, env,
+    });
+    assert.equal(state.result.body.meta.status, status);
+    assert.equal(state.result.body.meta.limite, 5000);
+    const flat = flattenQueries(calls[0].queries);
+    assert.ok(flat.some((q) => q.method === method && q.attribute === attribute), status);
+  }
+});
+
+test("admin offices status and plan filters are validated", async () => {
+  const tables = { async listRows() { return { rows: [] }; } };
+  for (const [query, code] of [
+    [{ status: "ativo" }, "invalid_office_status_filter"],
+    [{ status: "" }, "invalid_office_status_filter"],
+    [{ plano: "premium" }, "invalid_plan_filter"],
+    [{ plano: "" }, "invalid_plan_filter"],
+  ]) {
+    await assert.rejects(
+      handleAdminRoute({
+        req: { method: "GET", path: "/admin/offices", query },
+        res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+        users: {}, json: response().json, env,
+      }),
+      (error) => error.status === 422 && error.code === code,
+    );
+  }
+});
+
+test("admin requests filter by status combined with pagination and search, legacy and validation", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "om_solicitacoes") {
+        return {
+          rows: [
+            { $id: "request-1", oficina_id: "office-1", categoria: "melhoria", escopo: "geral", titulo: "Estoque", descricao: "Melhorar estoque", status: "pendente", criado_em: "2026-12-03T10:00:00.000Z", campo_interno: "nao-expor" },
+            { $id: "request-2", oficina_id: "office-1", categoria: "melhoria", escopo: "geral", titulo: "Estoque 2", descricao: "Outra", status: "pendente", criado_em: "2026-12-02T10:00:00.000Z" },
+          ],
+        };
+      }
+      return { rows: [{ $id: "office-1", nome: "Oficina Um" }] };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: {
+      method: "GET", path: "/admin/support/requests",
+      query: { pagina: "1", por_pagina: "1", busca: "estoque", status: "pendente" },
+    },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+    users: {}, json, env,
+  });
+  assert.equal(state.result.body.data.length, 1);
+  assert.equal(state.result.body.meta.status, "pendente");
+  assert.equal(state.result.body.meta.tem_mais, true);
+  assert.equal("campo_interno" in state.result.body.data[0], false);
+  const flat = flattenQueries(calls[0].queries);
+  assert.ok(flat.some((q) => q.method === "equal" && q.attribute === "status" && q.values[0] === "pendente"));
+  assert.ok(flat.some((q) => q.method === "contains" && q.values[0] === "estoque"));
+
+  // Legado filtrado (sem paginação) mantém meta com limite e status.
+  const legacy = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/support/requests", query: { status: "concluida" } },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+    users: {}, json: legacy.json, env,
+  });
+  assert.equal(legacy.state.result.body.meta.status, "concluida");
+  assert.equal(legacy.state.result.body.meta.limite, 5000);
+
+  for (const status of ["", "aberta", "PENDENTE"]) {
+    await assert.rejects(
+      handleAdminRoute({
+        req: { method: "GET", path: "/admin/support/requests", query: { status } },
+        res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+        users: {}, json: response().json, env,
+      }),
+      (error) => error.status === 422 && error.code === "invalid_request_status_filter",
+    );
+  }
+});
