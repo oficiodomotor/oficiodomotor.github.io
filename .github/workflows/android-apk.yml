@@ -109,7 +109,7 @@ jobs:
         run: |
           mkdir -p android-release
           cp android/app/build/outputs/apk/release/app-release.apk android-release/OficioDoMotor.apk
-          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 "OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
+          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 " OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
 
       - name: Publish versioned Android GitHub Release
         uses: softprops/action-gh-release@v2
