@@ -23,8 +23,8 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "OtaUpdater")
 public class OtaUpdaterPlugin extends Plugin {
-    private static final String MANIFEST_URL = "https://oficiodomotor.github.io/ota/android/latest.json";
-    private static final String TRUSTED_HOST = "oficiodomotor.github.io";
+    private static final String MANIFEST_URL = "https://oficiodomotor.pages.dev/ota/android/latest.json";
+    private static final String TRUSTED_HOST = "oficiodomotor.pages.dev";
     private static final String PREFS = "OficioMotorOta";
     private static final String VERSION_KEY = "installedVersion";
     private static final long MAX_DOWNLOAD = 150L * 1024L * 1024L;
