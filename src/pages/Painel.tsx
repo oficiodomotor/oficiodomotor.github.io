@@ -6,6 +6,7 @@ import { formatarMoeda } from '../lib/formatos'
 import { hojeISO } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
+import ChecklistOnboarding from '../components/ChecklistOnboarding'
 
 type Resumo = {
   porStatus: Partial<Record<StatusOS, number>>
@@ -89,6 +90,8 @@ export default function Painel() {
         </div>
         <div className="listra-perigo" />
       </section>
+
+      <ChecklistOnboarding />
 
       {!r ? (
         <p className={erro ? "rounded-lg bg-red-100 p-3 text-red-700" : "text-gray-600"} role={erro ? "alert" : undefined}>{erro || 'Carregando...'}</p>
