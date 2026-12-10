@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 
 const DATABASE_ID = "6b15f77b001bcdeef805";
 const TOKEN_TABLE_ID = "om_auth_mail_tokens";
-const SITE_URL = "https://oficiodomotor.github.io/";
+const SITE_URL = "https://oficiodomotor.pages.dev/";
 const GMAIL_ADDRESS = "oficiodomotor@gmail.com";
 const TOKEN_TTL = Object.freeze({
   verification: 24 * 60 * 60 * 1000,
@@ -12,6 +12,7 @@ const TOKEN_TTL = Object.freeze({
 });
 const RESEND_COOLDOWN_MS = 5 * 60 * 1000;
 const ALLOWED_REDIRECT_ORIGINS = new Set([
+  "https://oficiodomotor.pages.dev",
   "https://oficiodomotor.github.io",
   "http://localhost:5173",
   "http://127.0.0.1:5173",

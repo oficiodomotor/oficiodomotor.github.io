@@ -52,6 +52,7 @@ const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const allowedOrigins = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
+  "https://oficiodomotor.pages.dev",
   "https://oficiodomotor.github.io",
 ]);
 
