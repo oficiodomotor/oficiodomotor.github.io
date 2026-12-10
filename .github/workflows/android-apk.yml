@@ -50,10 +50,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE_BASE64" || (echo "::error::Configure ANDROID_KEYSTORE_BASE64 in repository Actions secrets" && exit 1)
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets" && exit 1)
-          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Configure ANDROID_KEY_ALIAS in repository Actions secrets" && exit 1)
-          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Configure ANDROID_KEY_PASSWORD in repository Actions secrets" && exit 1)
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Configure ANDROID_KEYSTORE_BASE64 in repository Actions secrets." && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets." && exit 1)
+          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Configure ANDROID_KEY_ALIAS in repository Actions secrets." && exit 1)
+          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Configure ANDROID_KEY_PASSWORD in repository Actions secrets." && exit 1)
           echo "$KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           test -s "$ANDROID_KEYSTORE_PATH"
 
@@ -109,7 +109,7 @@ jobs:
         run: |
           mkdir -p android-release
           cp android/app/build/outputs/apk/release/app-release.apk android-release/OficioDoMotor.apk
-          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 " OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
+          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 "OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
 
       - name: Publish versioned Android GitHub Release
         uses: softprops/action-gh-release@v2
