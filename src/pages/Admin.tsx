@@ -14,6 +14,7 @@ import {
   type ResultadoListaAdmin,
 } from '../lib/adminPaginacao'
 import AdminPaginacao, { usePaginacaoAdmin } from './AdminPaginacao'
+import { urlSite } from '../lib/urlSite'
 
 type Oficina = {
   id: string
@@ -278,7 +279,7 @@ export default function Admin() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5 md:p-6">
           <h2 className="text-lg font-bold">Novos clientes</h2>
           <p className="mt-1 text-sm leading-relaxed text-slate-400">O cadastro é feito pelo próprio cliente na página pública. Após confirmar o e-mail e entrar pela primeira vez, a oficina é criada automaticamente com 7 dias de teste grátis. Você acompanha o cadastro aqui e confirma a assinatura somente depois de conferir o pagamento na aba Cobranças Pix.</p>
-          <a href="https://oficiodomotor.github.io/cadastro" target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-[#17130f] transition hover:bg-orange-400">Abrir cadastro público</a>
+          <a href={`${urlSite()}cadastro`} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-[#17130f] transition hover:bg-orange-400">Abrir cadastro público</a>
         </section>
 
         <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101925] shadow-2xl shadow-black/20">

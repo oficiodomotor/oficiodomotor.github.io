@@ -34,5 +34,10 @@ export async function urlInstalador(sufixo: string): Promise<string | null> {
   }
 }
 
-// Public static download served by GitHub Pages (not the private-release API path).
-export const URL_APK_ANDROID = `${SITE_PUBLICO.replace(/\/$/, '')}/downloads/OficioDoMotor.apk`
+// Download público do APK. Por padrão fica em /downloads do site publicado;
+// VITE_URL_APK_ANDROID permite apontar para outro hospedeiro público quando o
+// site mudar de domínio (o APK passa do limite de arquivo do Cloudflare Pages
+// e a release do repositório privado não é baixável anonimamente).
+export const URL_APK_ANDROID =
+  (import.meta.env.VITE_URL_APK_ANDROID as string | undefined) ??
+  `${SITE_PUBLICO.replace(/\/$/, '')}/downloads/OficioDoMotor.apk`
