@@ -9,6 +9,8 @@ export type Perfil = {
   papel: 'dono' | 'funcionario'
   usuario_login: string | null
   precisa_trocar_senha: boolean
+  senha_temporaria_expira_em: string | null
+  senha_temporaria_expirada: boolean
   oficina: {
     id: string
     nome: string
@@ -87,7 +89,7 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
   const ler = () =>
     supabase
       .from('usuarios')
-      .select('nome, papel, usuario_login, precisa_trocar_senha, oficinas(id, nome, telefone, endereco, logo_url, asaas_customer_id, msg_orcamento, msg_pronta, msg_lembrete, plano, status_assinatura, teste_ate, vencimento_assinatura, dia_ciclo, cancelamento_agendado, tipo_atendimento)')
+      .select('nome, papel, usuario_login, precisa_trocar_senha, senha_temporaria_expira_em, senha_temporaria_expirada, oficinas(id, nome, telefone, endereco, logo_url, asaas_customer_id, msg_orcamento, msg_pronta, msg_lembrete, plano, status_assinatura, teste_ate, vencimento_assinatura, dia_ciclo, cancelamento_agendado, tipo_atendimento)')
       .eq('id', session.user.id)
       .maybeSingle()
 
@@ -129,6 +131,8 @@ async function buscarPerfilUnico(session: Session): Promise<Perfil | null> {
     papel: data.papel as Perfil['papel'],
     usuario_login: data.usuario_login ?? null,
     precisa_trocar_senha: data.precisa_trocar_senha === true,
+    senha_temporaria_expira_em: data.senha_temporaria_expira_em ?? null,
+    senha_temporaria_expirada: data.senha_temporaria_expirada === true,
     oficina: of as Perfil['oficina'],
   }
 }

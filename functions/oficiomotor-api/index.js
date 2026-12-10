@@ -29,6 +29,10 @@ import { handleBillingRoute, isKnownBillingPath } from "./src/billing.js";
 import { handleEmployeeRoute, isKnownEmployeePath } from "./src/employees.js";
 import { handleAdminRoute, isKnownAdminPath } from "./src/admin.js";
 import { handlePublicQuote } from "./src/public-quote.js";
+import {
+  TEMP_PASSWORD_EXPIRED_MESSAGE,
+  tempPasswordState,
+} from "./src/temp-password.js";
 
 const TABLES = Object.freeze({
   oficinas: "6b15f7d10010177bc5f2",
@@ -257,6 +261,7 @@ async function loadVerifiedProfile(account, userTeams, tables) {
     });
   }
 
+  const temporaria = tempPasswordState(userRow);
   const today = brazilToday();
   const canWrite = isSubscriptionWritable(
     office.status_assinatura,
@@ -273,6 +278,8 @@ async function loadVerifiedProfile(account, userTeams, tables) {
       papel: role,
       usuario_login: userRow.usuario_login ?? null,
       precisa_trocar_senha: userRow.precisa_trocar_senha === true,
+      senha_temporaria_expira_em: temporaria.expira_em,
+      senha_temporaria_expirada: temporaria.expirada,
     },
     oficina: {
       id: office.$id,
@@ -942,6 +949,16 @@ export default async function ({ req, res, log, error }) {
         error: "onboarding_required",
         message: "Sua conta ainda não está vinculada a uma oficina.",
       }, 409);
+    }
+    if (
+      profile.user.papel === "mecanico" &&
+      profile.user.senha_temporaria_expirada === true
+    ) {
+      return json(res, req, {
+        ok: false,
+        error: "temporary_password_expired",
+        message: TEMP_PASSWORD_EXPIRED_MESSAGE,
+      }, 423);
     }
     if (
       profile.user.papel === "mecanico" &&

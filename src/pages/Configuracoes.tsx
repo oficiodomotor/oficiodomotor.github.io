@@ -23,12 +23,15 @@ type Funcionario = {
   nome: string
   usuario_login: string | null
   precisa_trocar_senha: boolean
+  senha_temporaria_expira_em?: string | null
+  senha_temporaria_expirada?: boolean
 }
 
 type CodigoAcesso = {
   nome: string
   usuario_login: string
   codigo: string
+  expira_em: string | null
 }
 
 export default function Configuracoes() {
@@ -78,7 +81,7 @@ export default function Configuracoes() {
   async function carregarFuncionarios() {
     const { data, error } = await supabase
       .from('usuarios')
-      .select('id,nome,usuario_login,precisa_trocar_senha')
+      .select('id,nome,usuario_login,precisa_trocar_senha,senha_temporaria_expira_em,senha_temporaria_expirada')
       .eq('oficina_id', of.id)
       .eq('papel', 'funcionario')
       .order('nome')
@@ -121,7 +124,7 @@ export default function Configuracoes() {
         setErroEquipe(data?.error ?? 'Não foi possível criar o acesso do funcionário.')
         return
       }
-      setCodigoAcesso({ nome: data.nome, usuario_login: data.usuario_login, codigo: data.codigo_temporario })
+      setCodigoAcesso({ nome: data.nome, usuario_login: data.usuario_login, codigo: data.codigo_temporario, expira_em: data.senha_temporaria_expira_em ?? null })
       setNomeFuncionario('')
       setUsuarioFuncionario('')
       setMsgEquipe('Funcionário cadastrado. Copie e entregue o código temporário a ele.')
@@ -153,7 +156,7 @@ export default function Configuracoes() {
         setErroEquipe(data?.error ?? 'Não foi possível redefinir o acesso deste funcionário.')
         return
       }
-      setCodigoAcesso({ nome: data.nome, usuario_login: data.usuario_login, codigo: data.codigo_temporario })
+      setCodigoAcesso({ nome: data.nome, usuario_login: data.usuario_login, codigo: data.codigo_temporario, expira_em: data.senha_temporaria_expira_em ?? null })
       setMsgEquipe('Novo código gerado. O funcionário deverá criar outra senha no próximo acesso.')
       await carregarFuncionarios()
     } catch {
@@ -377,7 +380,7 @@ export default function Configuracoes() {
             <div className="rounded-lg border border-amber-300 bg-white px-3 py-3 font-mono text-lg font-bold tracking-widest select-all" style={{ color: '#111827' }}>
               {codigoAcesso.codigo}
             </div>
-            <p className="text-xs leading-relaxed text-gray-700">Esse código é exibido apenas agora. Copie e entregue por um canal seguro. Depois do primeiro login, ele precisará criar uma senha pessoal.</p>
+            <p className="text-xs leading-relaxed text-gray-700">Esse código é exibido apenas agora. Copie e entregue por um canal seguro.{codigoAcesso.expira_em ? <> Ele vale por 7 dias, até {new Date(codigoAcesso.expira_em).toLocaleString('pt-BR')}.</> : null} Depois do primeiro login, ele precisará criar uma senha pessoal.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => void copiarCodigoAcesso()} className={botao}>Copiar código</button>
               <button type="button" onClick={() => setCodigoAcesso(null)} className="rounded-lg bg-gray-200 px-4 py-3 text-sm font-semibold text-gray-800">Fechar</button>
@@ -398,7 +401,11 @@ export default function Configuracoes() {
                   {f.usuario_login ? 'Usuário: ' + f.usuario_login : 'Acesso antigo por e-mail — configure um usuário para migrar.'}
                 </p>
                 <p className="mt-1 text-xs font-semibold text-gray-500">
-                  {f.precisa_trocar_senha ? 'Troca de senha pendente' : f.usuario_login ? 'Acesso ativo' : 'Acesso atual preservado'}
+                  {f.senha_temporaria_expirada
+                    ? 'Senha temporária expirada — gere um novo código para liberar o acesso'
+                    : f.precisa_trocar_senha
+                      ? 'Troca de senha pendente' + (f.senha_temporaria_expira_em ? ' · senha temporária válida até ' + new Date(f.senha_temporaria_expira_em).toLocaleString('pt-BR') : '')
+                      : f.usuario_login ? 'Acesso ativo' : 'Acesso atual preservado'}
                 </p>
               </div>
               <label className="block text-sm font-medium text-gray-700">

@@ -287,7 +287,9 @@ class QueryBuilder implements PromiseLike<CompatResult> {
       } else if (this.table === 'usuarios' && this.filters.some((filter) => filter.column === 'id' && filter.operator === 'eq')) {
         const result = await invokeApi<any>('GET', '/session')
         const profile = result.profile
-        const logo = profile ? await invokeApi<any>('GET', '/workshop/logo') : null
+        // O logo é opcional: com troca de senha pendente/expirada a API
+        // bloqueia a rota, e isso não pode impedir carregar o perfil.
+        const logo = profile ? await invokeApi<any>('GET', '/workshop/logo').catch(() => null) : null
         response = profile ? {
           ...profile.user,
           id: profile.user.id,

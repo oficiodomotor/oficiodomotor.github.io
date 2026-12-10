@@ -30,7 +30,7 @@ export default function PrimeiroAcessoFuncionario() {
         body: { acao: 'trocar_senha', senha_nova: senha },
       })
       if (error || data?.error || !data?.ok) {
-        setErro(data?.error ?? 'Não foi possível alterar a senha. Confira a conexão e tente novamente.')
+        setErro(data?.message ?? data?.error ?? 'Não foi possível alterar a senha. Confira a conexão e tente novamente.')
         return
       }
       setSenha('')
@@ -54,11 +54,14 @@ export default function PrimeiroAcessoFuncionario() {
             <span className="text-[10px] tracking-[.2em] text-slate-400">ACESSO DA EQUIPE</span>
           </div>
         </div>
-        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-300">PRIMEIRO ACESSO</span>
-        <h1 className="mt-4 text-3xl font-extrabold">Crie sua senha pessoal</h1>
+        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-300">{perfil?.senha_temporaria_expirada ? 'SENHA TEMPORÁRIA EXPIRADA' : 'PRIMEIRO ACESSO'}</span>
+        <h1 className="mt-4 text-3xl font-extrabold">{perfil?.senha_temporaria_expirada ? 'Sua senha temporária expirou' : 'Crie sua senha pessoal'}</h1>
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
-          Olá, {perfil?.nome}. O código fornecido pelo responsável é temporário. Para proteger seu acesso, escolha agora uma senha que só você conheça.
+          {perfil?.senha_temporaria_expirada
+            ? <>Olá, {perfil?.nome}. A senha temporária fornecida pelo responsável tinha validade de 7 dias e expirou, então este acesso está bloqueado. Peça ao dono da oficina para gerar uma nova senha temporária para você.</>
+            : <>Olá, {perfil?.nome}. O código fornecido pelo responsável é temporário{perfil?.senha_temporaria_expira_em ? <> e vale até {new Date(perfil.senha_temporaria_expira_em).toLocaleString('pt-BR')}</> : null}. Para proteger seu acesso, escolha agora uma senha que só você conheça.</>}
         </p>
+        {!perfil?.senha_temporaria_expirada && (
         <form onSubmit={salvar} className="mt-6 space-y-4">
           <label className="block text-sm font-semibold text-slate-300">
             Nova senha
@@ -93,9 +96,12 @@ export default function PrimeiroAcessoFuncionario() {
             {salvando ? 'Salvando senha...' : 'Salvar senha e ir para login'}
           </button>
         </form>
-        <p className="mt-5 text-xs leading-relaxed text-slate-500">
-          Depois de salvar, você será direcionado ao login para entrar novamente com sua senha pessoal. Você terá acesso somente às ordens de serviço atribuídas; o Financeiro e as configurações continuam exclusivos do responsável.
-        </p>
+        )}
+        {!perfil?.senha_temporaria_expirada && (
+          <p className="mt-5 text-xs leading-relaxed text-slate-500">
+            Depois de salvar, você será direcionado ao login para entrar novamente com sua senha pessoal. Você terá acesso somente às ordens de serviço atribuídas; o Financeiro e as configurações continuam exclusivos do responsável.
+          </p>
+        )}
         <button type="button" onClick={() => void sair()} className="mt-5 text-sm font-semibold text-slate-400 underline decoration-slate-600 underline-offset-4">
           Sair da conta
         </button>
