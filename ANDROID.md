@@ -60,7 +60,9 @@ pacote se ele vier do mesmo host (`oficiodomotor.pages.dev`), com o
 SHA-256 conferindo. O `bundle.zip` e o `latest.json` são gerados a cada
 `npm run build` por `scripts/gerar-ota-android.mjs` a partir do `dist/`,
 então o Cloudflare Pages os publica junto com o site, sem depender do
-workflow do GitHub Pages.
+workflow do GitHub Pages. Os vídeos promocionais da landing
+(`*.mp4`) ficam fora do pacote: somam ~25 MB e estourariam o limite de
+25 MiB por arquivo do Cloudflare Pages.
 
 Aplicativos instalados de versões anteriores buscam o manifesto no
 endereço antigo (`oficiodomotor.github.io`), que saiu do ar: para esses,
