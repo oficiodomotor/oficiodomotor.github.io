@@ -3,6 +3,7 @@ import {
   aplicarBusca,
   aplicarPorPagina,
   argumentosPaginacao,
+  argumentosRecursosAdmin,
   estadoPaginacaoInicial,
   limparBusca,
   normalizarMeta,
@@ -69,8 +70,31 @@ describe('paginação administrativa', () => {
       retornados: 7,
       tem_mais: false,
       busca: null,
+      oficina_id: null,
     })
     expect(normalizarMeta({ pagina: 'x', tem_mais: 'sim' }, estado, 0).tem_mais).toBe(false)
+  })
+
+  it('inclui a oficina selecionada nos argumentos dos recursos', () => {
+    const estado = { pagina: 2, porPagina: 10, busca: 'estoque' }
+    expect(argumentosRecursosAdmin(estado, ' office-1 ')).toEqual({
+      p_pagina: 2,
+      p_por_pagina: 10,
+      p_busca: 'estoque',
+      p_oficina_id: 'office-1',
+    })
+    expect(argumentosRecursosAdmin(estado, '  ')).toEqual({
+      p_pagina: 2,
+      p_por_pagina: 10,
+      p_busca: 'estoque',
+    })
+    expect(
+      normalizarMeta(
+        { pagina: 2, por_pagina: 10, retornados: 1, tem_mais: false, busca: 'estoque', oficina_id: 'office-1' },
+        estado,
+        1,
+      ).oficina_id,
+    ).toBe('office-1')
   })
 
   it('monta rótulo acessível da página atual', () => {

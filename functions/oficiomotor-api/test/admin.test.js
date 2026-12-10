@@ -482,3 +482,82 @@ test("admin audit pagination returns page metadata and keeps field projection", 
   assert.equal(state.result.body.meta.tem_mais, true);
   assert.equal("secret" in state.result.body.data[0], false);
 });
+
+test("admin features filter by office combined with pagination and search", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "om_funcionalidades") {
+        return {
+          rows: [
+            { $id: "feature-2", oficina_id: "office-1", chave: "estoque_avancado", nome: "Estoque avançado", descricao: null, habilitado: true, campo_interno: "nao-expor" },
+            { $id: "feature-3", oficina_id: "office-1", chave: "estoque_relatorios", nome: "Estoque relatórios", descricao: null, habilitado: false },
+            { $id: "feature-4", oficina_id: "office-1", chave: "estoque_alertas", nome: "Estoque alertas", descricao: null, habilitado: false },
+          ],
+        };
+      }
+      return { rows: [{ $id: "office-1", nome: "Oficina Um" }] };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: {
+      method: "GET",
+      path: "/admin/features",
+      query: { oficina_id: "office-1", pagina: "2", por_pagina: "2", busca: "estoque" },
+    },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json, env,
+  });
+  assert.equal(state.result.body.data.length, 2);
+  assert.equal(state.result.body.data[0].oficinas.nome, "Oficina Um");
+  assert.equal("campo_interno" in state.result.body.data[0], false);
+  assert.deepEqual(state.result.body.meta, {
+    pagina: 2, por_pagina: 2, retornados: 2, tem_mais: true,
+    busca: "estoque", oficina_id: "office-1",
+  });
+  const featureQueries = calls[0].queries.map((query) => JSON.parse(query));
+  assert.ok(featureQueries.some((query) =>
+    query.method === "equal" && query.attribute === "oficina_id" &&
+    query.values[0] === "office-1"));
+  assert.ok(featureQueries.some((query) => query.method === "limit" && query.values[0] === 3));
+  assert.ok(featureQueries.some((query) => query.method === "offset" && query.values[0] === 2));
+  const search = featureQueries.find((query) => query.method === "or");
+  assert.ok(search, "busca deve virar cláusula or/contains no servidor");
+  assert.ok(search.values.every((clause) => clause.method === "contains" && clause.values[0] === "estoque"));
+});
+
+test("admin features office filter also applies to the legacy list and is validated", async () => {
+  const calls = [];
+  const tables = {
+    async listRows(args) {
+      calls.push(args);
+      if (args.tableId === "om_funcionalidades") {
+        return { rows: [{ $id: "feature-1", oficina_id: "office-1", chave: "recurso_x", nome: "Recurso X", habilitado: false }] };
+      }
+      return { rows: [{ $id: "office-1", nome: "Oficina Um" }] };
+    },
+  };
+  const { state, json } = response();
+  await handleAdminRoute({
+    req: { method: "GET", path: "/admin/features", query: { oficina_id: "office-1" } },
+    res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(), users: {}, json, env,
+  });
+  assert.equal(state.result.body.data.length, 1);
+  assert.equal(state.result.body.meta.oficina_id, "office-1");
+  const featureQueries = calls[0].queries.map((query) => JSON.parse(query));
+  assert.ok(featureQueries.some((query) =>
+    query.method === "equal" && query.attribute === "oficina_id" &&
+    query.values[0] === "office-1"));
+
+  for (const oficina_id of ["", "office 1", "office/1", "x".repeat(37)]) {
+    await assert.rejects(
+      handleAdminRoute({
+        req: { method: "GET", path: "/admin/features", query: { oficina_id } },
+        res: {}, tables, account, userTeams: {}, adminTeams: adminTeams(),
+        users: {}, json: response().json, env,
+      }),
+      (error) => error.status === 422 && error.code === "invalid_office_filter",
+    );
+  }
+});
