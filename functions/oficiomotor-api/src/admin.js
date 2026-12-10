@@ -2,6 +2,12 @@ import { ID, Query } from "node-appwrite";
 import { ensureBillingPlans } from "./billing.js";
 import { computeAdminMetrics } from "./admin-metrics.js";
 import {
+  billingReminderDispatchGuard,
+  billingRemindersSendEnabled,
+  buildBillingReminderPreview,
+  todayInSaoPaulo,
+} from "./billing-reminders.js";
+import {
   addIsoDays,
   brazilToday,
   canonicalEmail,
@@ -614,6 +620,50 @@ async function listOffices(tables, users, params = null, filters = {}) {
   };
 }
 
+// Prévia somente leitura da régua de cobrança: oficinas elegíveis hoje, com
+// texto sugerido e chave de antiduplicação. Não envia nada, não grava nada e
+// não chama ensureBillingPlans (que poderia escrever); preço ausente vira null.
+async function listBillingReminderPreviews(tables, users, env) {
+  const [offices, plans] = await Promise.all([
+    listAll(tables, TABLES.oficinas),
+    listAll(tables, TABLES.planos),
+  ]);
+  const priceByPlan = new Map(plans.map((plan) => [plan.plano, plan.preco_centavos]));
+  const today = todayInSaoPaulo();
+  const previews = [];
+  for (const office of offices) {
+    const preview = buildBillingReminderPreview(office, {
+      today,
+      preco_centavos: priceByPlan.get(office.plano) ?? null,
+    });
+    if (!preview) continue;
+    let email = null;
+    if (office.owner_user_id) {
+      try {
+        const user = await users.get({ userId: office.owner_user_id });
+        email = user.email ?? null;
+      } catch {
+        email = null;
+      }
+    }
+    previews.push({ ...preview, email, telefone: office.telefone ?? null });
+  }
+  previews.sort((a, b) =>
+    a.dias_para_referencia - b.dias_para_referencia ||
+    a.oficina_nome.localeCompare(b.oficina_nome, "pt-BR"));
+  return {
+    data: previews,
+    meta: {
+      hoje: today,
+      envio_habilitado: billingRemindersSendEnabled(env),
+      disparo_permitido: false,
+      oficinas_avaliadas: offices.length,
+      elegiveis: previews.length,
+      limite: ADMIN_LIST_LIMIT,
+    },
+  };
+}
+
 async function listAdminUsers(tables, users, params = null) {
   let profiles;
   let officeNames;
@@ -1041,11 +1091,12 @@ export function isKnownAdminPath(method, path) {
   const normalized = String(path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
   if (method === "GET" && [
     "/admin/access", "/admin/offices", "/admin/alerts", "/admin/payments",
-    "/admin/users", "/admin/audit", "/admin/metrics",
+    "/admin/users", "/admin/audit", "/admin/metrics", "/admin/billing-reminders/preview",
     "/admin/plans", "/admin/support/requests", "/admin/features",
   ].includes(normalized)) return true;
   if (method === "POST" && [
     "/admin/diagnostics", "/admin/reassign-owner", "/admin/release-trial",
+    "/admin/billing-reminders/dispatch",
     "/admin/features",
   ].includes(normalized)) return true;
   if (method === "PATCH" && [
@@ -1096,6 +1147,22 @@ export async function handleAdminRoute({
     ]);
     const data = computeAdminMetrics({ offices, payments, plans });
     return json(res, req, { ok: true, data });
+  }
+  if (method === "GET" && path === "/admin/billing-reminders/preview") {
+    const { data, meta } = await listBillingReminderPreviews(tables, users, env);
+    return json(res, req, { ok: true, data, meta });
+  }
+  if (method === "POST" && path === "/admin/billing-reminders/dispatch") {
+    // Fail-closed: nesta versão nenhum disparo é permitido (flag desligada
+    // por padrão e, mesmo ligada, sem provedor/antiduplicação configurados).
+    const guard = billingReminderDispatchGuard(env);
+    fail(
+      409,
+      guard.motivo,
+      guard.envio_habilitado
+        ? "Envio de lembretes ainda não configurado: falta provedor e antiduplicação aprovados."
+        : "Envio de lembretes desabilitado. A prévia é somente leitura.",
+    );
   }
   if (method === "GET" && path === "/admin/audit") {
     const { data, meta } = await listAudit(tables, parseListParams(req));
