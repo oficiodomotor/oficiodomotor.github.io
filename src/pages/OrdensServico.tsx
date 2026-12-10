@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import CabecalhoPagina from '../components/CabecalhoPagina'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { formatarMoeda, formatarPlaca } from '../lib/formatos'
+import { formatarMoeda, formatarPlaca, mensagemErro } from '../lib/formatos'
 import { dataBR } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
+import { agruparPorColuna, COLUNAS_PATIO, podeMoverNoPatio, proximoStatusPatio, statusAnteriorPatio } from '../lib/patio'
 import { botao } from './Clientes'
 import { nomeVeiculo } from '../lib/veiculos'
 import { useAuth } from '../hooks/useAuth'
@@ -35,6 +36,8 @@ export default function OrdensServico() {
   const [dataInicio, setDataInicio] = useState('')
   const [dataFim, setDataFim] = useState('')
   const [ordenacao, setOrdenacao] = useState<'recentes' | 'antigos' | 'maior_valor' | 'menor_valor'>('recentes')
+  const [visao, setVisao] = useState<'lista' | 'patio'>('lista')
+  const [movendoId, setMovendoId] = useState('')
 
   useEffect(() => {
     let ativo = true
@@ -53,15 +56,15 @@ export default function OrdensServico() {
     return () => { ativo = false }
   }, [funcionario])
 
-  const visiveis = useMemo(() => {
+  // Busca/tipo/período/ordenação valem para lista e pátio; o filtro de
+  // situação só vale para a lista (no pátio, cada coluna é uma situação).
+  const filtradas = useMemo(() => {
     const termo = busca.trim().toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     return lista.filter((o) => {
-      const statusOk = filtro === 'todas' ? true : filtro === 'abertas' ? o.status !== 'entregue' && o.status !== 'cancelado' : o.status === filtro
       const data = o.criado_em.slice(0, 10)
       const texto = [o.clientes?.nome ?? '', o.motos?.placa ?? '', o.motos?.modelo ?? '', String(o.numero), '#' + o.numero]
         .join(' ').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      return statusOk
-        && (!termo || texto.includes(termo))
+      return (!termo || texto.includes(termo))
         && (tipoVeiculo === 'todos' || o.motos?.tipo_veiculo === tipoVeiculo)
         && (!dataInicio || data >= dataInicio)
         && (!dataFim || data <= dataFim)
@@ -71,7 +74,28 @@ export default function OrdensServico() {
       const diferenca = new Date(a.criado_em).getTime() - new Date(b.criado_em).getTime()
       return ordenacao === 'antigos' ? diferenca : -diferenca
     })
-  }, [lista, filtro, busca, tipoVeiculo, dataInicio, dataFim, ordenacao])
+  }, [lista, busca, tipoVeiculo, dataInicio, dataFim, ordenacao])
+
+  const visiveis = useMemo(() => filtradas.filter((o) =>
+    filtro === 'todas' ? true : filtro === 'abertas' ? o.status !== 'entregue' && o.status !== 'cancelado' : o.status === filtro,
+  ), [filtradas, filtro])
+
+  const colunasPatio = useMemo(() => agruparPorColuna(filtradas), [filtradas])
+  const totalPatio = COLUNAS_PATIO.reduce((total, s) => total + colunasPatio[s].length, 0)
+
+  // Mover no pátio usa a mesma transição de status da tela da OS, já
+  // validada no servidor (inclusive o limite do funcionário).
+  async function moverNoPatio(os: OS, para: StatusOS) {
+    if (!podeMoverNoPatio(funcionario, os.status, para) || movendoId) return
+    setErro('')
+    setMovendoId(os.id)
+    const resultado = funcionario
+      ? await supabase.rpc('funcionario_atualizar_status_os', { p_os: os.id, p_status: para })
+      : await supabase.from('ordens_servico').update({ status: para }).eq('id', os.id)
+    setMovendoId('')
+    if (resultado.error) return setErro(mensagemErro(resultado.error))
+    setLista((atuais) => atuais.map((o) => o.id === os.id ? { ...o, status: para } : o))
+  }
 
   const abertas = lista.filter((o) => o.status !== 'entregue' && o.status !== 'cancelado').length
   const contarStatus = (status: StatusOS) => lista.filter((o) => o.status === status).length
@@ -99,7 +123,12 @@ export default function OrdensServico() {
         acao={!funcionario ? <Link to="/os/nova" className={botao}>+ Novo serviço</Link> : undefined}
       />
 
-      <section className="ofm-status-section" aria-label="Filtrar atendimentos por situação">
+      <div className="flex gap-2" role="group" aria-label="Visão dos atendimentos">
+        <button type="button" aria-pressed={visao === 'lista'} onClick={() => setVisao('lista')} className={'flex-1 rounded-lg px-4 py-2 font-semibold ' + (visao === 'lista' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700')}>Lista</button>
+        <button type="button" aria-pressed={visao === 'patio'} onClick={() => setVisao('patio')} className={'flex-1 rounded-lg px-4 py-2 font-semibold ' + (visao === 'patio' ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-700')}>Pátio</button>
+      </div>
+
+      {visao === 'lista' && <section className="ofm-status-section" aria-label="Filtrar atendimentos por situação">
         <div className="ofm-section-overline">VISÃO RÁPIDA</div>
         <div className="ofm-status-scroll">
           <button type="button" className={chip(filtro === 'abertas')} onClick={() => setFiltro('abertas')}>
@@ -114,7 +143,7 @@ export default function OrdensServico() {
             <span>Todas</span><span className="ofm-status-count">{lista.length}</span>
           </button>
         </div>
-      </section>
+      </section>}
 
       <section className="ofm-filter-panel">
         <div className="ofm-search-row">
@@ -187,10 +216,52 @@ export default function OrdensServico() {
             <div className="ofm-section-overline">RESULTADOS</div>
             <h2>Atendimentos</h2>
           </div>
-          <span className="ofm-results-total">{carregando ? '...' : visiveis.length} <small>{visiveis.length === 1 ? 'encontrado' : 'encontrados'}</small></span>
+          <span className="ofm-results-total">{carregando ? '...' : visao === 'patio' ? totalPatio : visiveis.length} <small>{visao === 'patio' ? 'no pátio' : visiveis.length === 1 ? 'encontrado' : 'encontrados'}</small></span>
         </div>
 
-        {carregando ? (
+        {visao === 'patio' && !carregando ? (
+          totalPatio === 0 ? (
+            <div className="ofm-empty-state">
+              <div className="ofm-empty-icon">⌕</div>
+              <strong>Nenhum veículo no pátio.</strong>
+              <p>Atendimentos entregues ou cancelados não aparecem aqui. Ajuste a busca ou os filtros se esperava ver algum atendimento.</p>
+            </div>
+          ) : (
+            <div className="flex gap-3 overflow-x-auto pb-2" aria-label="Pátio por etapa do atendimento">
+              {COLUNAS_PATIO.map((status) => (
+                <section key={status} className="w-64 shrink-0 space-y-2" aria-label={ROTULO[status]}>
+                  <h3 className="flex items-center justify-between rounded-lg bg-gray-100 px-3 py-2 text-sm font-bold text-gray-700">
+                    {ROTULO[status]}<span>{colunasPatio[status].length}</span>
+                  </h3>
+                  {colunasPatio[status].length === 0 && <p className="rounded-lg bg-gray-50 p-3 text-sm text-gray-400">Nenhum atendimento nesta etapa.</p>}
+                  {colunasPatio[status].map((o) => {
+                    const anterior = statusAnteriorPatio(o.status)
+                    const proximo = proximoStatusPatio(o.status)
+                    return (
+                      <article key={o.id} className="space-y-1 rounded-xl bg-white p-3 shadow">
+                        <Link to={'/os/' + o.id} className="block">
+                          <span className="text-xs font-semibold text-gray-500">OS #{o.numero} · {dataBR(o.criado_em.slice(0, 10))}</span>
+                          <span className="block font-semibold text-gray-800">{o.clientes?.nome || 'Cliente não informado'}</span>
+                          <span className="block text-sm text-gray-600">{o.motos ? `${nomeVeiculo(o.motos.tipo_veiculo)} · ${formatarPlaca(o.motos.placa)}${o.motos.modelo ? ' · ' + o.motos.modelo : ''}` : 'Veículo não informado'}</span>
+                          {!funcionario && <span className="block text-sm font-semibold text-gray-700">{formatarMoeda(Number(o.valor_total ?? 0))}</span>}
+                        </Link>
+                        <div className="flex gap-1 pt-1">
+                          {anterior && podeMoverNoPatio(funcionario, o.status, anterior) && (
+                            <button type="button" disabled={movendoId === o.id} onClick={() => void moverNoPatio(o, anterior)} className="flex-1 rounded-lg bg-gray-100 px-2 py-1.5 text-xs font-semibold text-gray-700 disabled:opacity-50">← {ROTULO[anterior]}</button>
+                          )}
+                          {proximo && podeMoverNoPatio(funcionario, o.status, proximo) && (
+                            <button type="button" disabled={movendoId === o.id} onClick={() => void moverNoPatio(o, proximo)} className="flex-1 rounded-lg bg-orange-500 px-2 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{movendoId === o.id ? 'Movendo...' : ROTULO[proximo] + ' →'}</button>
+                          )}
+                        </div>
+                        {o.status === 'pronto' && <p className="text-xs text-gray-500">Abra o atendimento para confirmar a entrega.</p>}
+                      </article>
+                    )
+                  })}
+                </section>
+              ))}
+            </div>
+          )
+        ) : carregando ? (
           <div className="ofm-loading-card"><span className="ofm-loading-dot" /> Carregando atendimentos...</div>
         ) : visiveis.length === 0 ? (
           <div className="ofm-empty-state">
