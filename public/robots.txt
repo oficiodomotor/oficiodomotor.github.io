@@ -5,4 +5,4 @@ Disallow: /orcamento/
 Disallow: /entrar
 Disallow: /cadastro
 
-Sitemap: https://oficiodomotor.github.io/sitemap.xml
+Sitemap: https://oficiodomotor.pages.dev/sitemap.xml

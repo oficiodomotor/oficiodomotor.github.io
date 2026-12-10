@@ -6,7 +6,7 @@ Este `README.md` é a **fonte de verdade operacional** do repositório. Document
 
 ## Produto e cobrança
 
-- Site atual: <https://oficiodomotor.github.io>
+- Site atual: <https://oficiodomotor.pages.dev>
 - Teste grátis de **7 dias**, sem cartão.
 - Plano Básico: **R$ 49,90/mês**.
 - Plano Completo: **R$ 79,90/mês** (inclui peças/estoque, financeiro e lembretes; o gate é aplicado também no servidor).
@@ -18,7 +18,7 @@ Os preços vigentes são lidos da tabela de planos no servidor; os valores acima
 ## Arquitetura atual
 
 - **Frontend:** React + Vite + TypeScript, com PWA, Android/Capacitor e desktop/Electron.
-- **Deploy web:** GitHub Pages, a partir da branch `main` pelos workflows em `.github/workflows/`.
+- **Deploy web:** Cloudflare Pages (projeto `oficiodomotor`), a partir da branch `main` do repositório.
 - **Backend/banco:** Appwrite (Auth, tabelas e Functions). As regras de negócio ficam principalmente em `functions/oficiomotor-api/`; fluxos públicos em `functions/oficiomotor-public/`.
 - **Fotos/arquivos:** Google Drive da conta do projeto, acessado somente pelas Functions no servidor.
 - **Painel administrativo:** rota `/admin`, protegida no servidor por membership administrativa confirmada. Ações administrativas relevantes geram trilha em `om_admin_auditoria` com autor, ação, motivo e antes/depois.
@@ -77,4 +77,4 @@ os dados/decisões necessários para ativar cada item.
 
 ## Publicação do site
 
-O site é publicado no GitHub Pages pelos workflows do repositório. Em caso de indisponibilidade, verifique a execução mais recente do deploy antes de alterar código.
+O site é publicado no Cloudflare Pages (projeto `oficiodomotor`, https://oficiodomotor.pages.dev) a partir da branch `main`. Em caso de indisponibilidade, verifique a execução mais recente do deploy no Cloudflare Pages antes de alterar código.
