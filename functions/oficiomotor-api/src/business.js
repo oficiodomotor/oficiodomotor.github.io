@@ -1611,6 +1611,385 @@ async function deletePhoto(tables, profile, photoId, driveFactory = configuredDr
   });
 }
 
+// --- Portabilidade de dados da própria oficina (exportação/importação) ---
+// Somente o dono; peças/financeiro seguem o gate do Plano Completo já
+// existente. Nenhum campo interno (token público, IDs de Drive, centavos)
+// sai na exportação: cada conjunto tem lista explícita de colunas.
+
+const EXPORT_DATASETS = Object.freeze({
+  clientes: {
+    tableKey: "clientes",
+    order: () => Query.orderAsc("nome"),
+    columns: ["id", "nome", "telefone", "observacoes", "criado_em"],
+  },
+  veiculos: {
+    tableKey: "motos",
+    order: () => Query.orderAsc("placa"),
+    columns: ["id", "cliente_id", "placa", "tipo_veiculo", "marca", "modelo", "ano", "cor", "km_atual", "criado_em"],
+  },
+  ordens_servico: {
+    tableKey: "ordens_servico",
+    order: () => Query.orderDesc("numero"),
+    columns: ["id", "numero", "cliente_id", "moto_id", "status", "defeito_relatado", "km_entrada", "valor_total", "criado_em", "aprovado_em", "entregue_em"],
+    money: [["valor_total", "valor_total_centavos"]],
+  },
+  servicos: {
+    tableKey: "servicos_catalogo",
+    order: () => Query.orderAsc("nome"),
+    columns: ["id", "nome", "valor_padrao", "criado_em"],
+    money: [["valor_padrao", "valor_padrao_centavos"]],
+  },
+  pecas: {
+    tableKey: "pecas",
+    order: () => Query.orderAsc("nome"),
+    columns: ["id", "nome", "codigo", "tipo_veiculo", "preco_venda", "quantidade_estoque", "estoque_minimo", "criado_em"],
+    money: [["preco_venda", "preco_venda_centavos"]],
+    completePlan: "Peças e estoque",
+  },
+  financeiro: {
+    tableKey: "financeiro",
+    order: () => Query.orderDesc("data"),
+    columns: ["id", "tipo", "descricao", "valor", "data", "pago", "os_id", "criado_em"],
+    money: [["valor", "valor_centavos"]],
+    completePlan: "Financeiro",
+  },
+});
+
+const EXPORT_MAX_PAGE = 1000;
+const IMPORT_MAX_ROWS = 500;
+
+function exportRow(row, dataset) {
+  const normalized = dataset.money ? normalizeMoneyRow(row, dataset.money) : row;
+  const result = {};
+  for (const column of dataset.columns) {
+    result[column] = column === "id" ? row.$id : (normalized[column] ?? null);
+  }
+  return result;
+}
+
+async function exportWorkshopData(tables, profile, req) {
+  ownerCheck(profile);
+  const conjunto = String(getRouteQuery(req, "conjunto") ?? "");
+  const dataset = EXPORT_DATASETS[conjunto];
+  if (!dataset) {
+    fail(422, "invalid_export_dataset", "Conjunto de exportação inválido.");
+  }
+  if (dataset.completePlan) completePlanCheck(profile, dataset.completePlan);
+  const limiteBruto = Number(getRouteQuery(req, "limite") ?? EXPORT_MAX_PAGE);
+  const deslocamentoBruto = Number(getRouteQuery(req, "deslocamento") ?? 0);
+  const limite = Number.isInteger(limiteBruto)
+    ? Math.min(Math.max(limiteBruto, 1), EXPORT_MAX_PAGE)
+    : EXPORT_MAX_PAGE;
+  const deslocamento = Number.isInteger(deslocamentoBruto) && deslocamentoBruto >= 0
+    ? Math.min(deslocamentoBruto, 100000)
+    : 0;
+  const page = await tables.listRows({
+    databaseId: DB,
+    tableId: T[dataset.tableKey],
+    queries: [
+      Query.equal("oficina_id", profile.oficina.id),
+      dataset.order(),
+      Query.limit(limite + 1),
+      Query.offset(deslocamento),
+    ],
+    total: false,
+  });
+  const rows = page.rows ?? [];
+  const temMais = rows.length > limite;
+  const linhas = rows.slice(0, limite).map((row) => exportRow(row, dataset));
+  return {
+    conjunto,
+    colunas: dataset.columns,
+    linhas,
+    total_retornado: linhas.length,
+    deslocamento,
+    tem_mais: temMais,
+    gerado_em: new Date().toISOString(),
+  };
+}
+
+function importText(value, max) {
+  const result = String(value ?? "").trim();
+  return result ? result.slice(0, max) : null;
+}
+
+function importInteger(value, label, min, max) {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  const number = Number(String(value).trim().replace(/\./g, ""));
+  if (!Number.isInteger(number) || number < min || number > max) {
+    fail(422, "validation_error", label + " inválido.");
+  }
+  return number;
+}
+
+function importMoneyCents(value, label) {
+  if (value === null || value === undefined || String(value).trim() === "") return 0;
+  let text = String(value).trim().replace(/[R$\s]/g, "");
+  if (text.includes(",")) text = text.replace(/\./g, "").replace(",", ".");
+  const number = Number(text);
+  if (!Number.isFinite(number) || number < 0 || number > 99999999.99) {
+    fail(422, "validation_error", label + " inválido.");
+  }
+  return Math.round(number * 100);
+}
+
+function clientImportKey(nome, telefone) {
+  const phone = normalizePhone(telefone);
+  if (phone) return "tel:" + phone;
+  return "nome:" + String(nome ?? "").trim().toLowerCase();
+}
+
+async function importClientsVehicles(tables, profile, linhas, confirmar) {
+  const officeId = profile.oficina.id;
+  const [existingClients, existingVehicles] = await Promise.all([
+    listRows(tables, T.clientes, officeId),
+    listRows(tables, T.motos, officeId),
+  ]);
+  const clientByKey = new Map();
+  for (const client of existingClients) {
+    const key = clientImportKey(client.nome, client.telefone);
+    if (!clientByKey.has(key)) clientByKey.set(key, client.$id);
+  }
+  const vehiclePlates = new Set(existingVehicles.map((v) => normalizePlate(v.placa)));
+  const seenPlates = new Set();
+  const serviceType = profile.oficina.tipo_atendimento ?? "moto";
+  const detalhes = [];
+  let validas = 0;
+  let duplicadas = 0;
+  let erros = 0;
+  let clientesCriados = 0;
+  let veiculosCriados = 0;
+  let importadas = 0;
+
+  for (let index = 0; index < linhas.length; index++) {
+    const numeroLinha = index + 2; // linha 1 é o cabeçalho do CSV
+    const raw = linhas[index] && typeof linhas[index] === "object" ? linhas[index] : {};
+    try {
+      const nome = importText(raw.nome_cliente ?? raw.nome, 160);
+      if (!nome) fail(422, "validation_error", "Nome do cliente é obrigatório.");
+      const telefone = normalizePhone(raw.telefone) || null;
+      if (telefone && (telefone.length < 10 || telefone.length > 13)) {
+        fail(422, "validation_error", "Telefone inválido (use DDD + número).");
+      }
+      const observacoes = importText(raw.observacoes, 4000);
+      const placaBruta = importText(raw.placa, 20);
+      let veiculo = null;
+      if (placaBruta) {
+        const placa = normalizePlate(placaBruta);
+        if (!/^[A-Z0-9]{5,8}$/.test(placa)) fail(422, "invalid_plate", "Placa inválida.");
+        const tipoVeiculo = String(raw.tipo_veiculo ?? "").trim().toLowerCase()
+          || (serviceType === "carro" ? "carro" : "moto");
+        if (!["moto", "carro"].includes(tipoVeiculo)) {
+          fail(422, "invalid_vehicle_type", "Tipo de veículo deve ser moto ou carro.");
+        }
+        if (serviceType !== "ambos" && serviceType !== tipoVeiculo) {
+          fail(422, "vehicle_type_not_supported", "O tipo de veículo não é atendido por esta oficina.");
+        }
+        veiculo = {
+          placa,
+          tipo_veiculo: tipoVeiculo,
+          marca: importText(raw.marca, 80),
+          modelo: importText(raw.modelo, 120),
+          ano: importInteger(raw.ano, "Ano", 1885, 2100),
+          cor: importText(raw.cor, 60),
+          km_atual: importInteger(raw.km_atual, "Quilometragem", 0, 2147483647),
+        };
+        if (vehiclePlates.has(placa) || seenPlates.has(placa)) {
+          duplicadas += 1;
+          detalhes.push({ linha: numeroLinha, status: "duplicada", mensagem: "Já existe veículo com a placa " + placa + "; linha pulada, nada foi sobrescrito." });
+          continue;
+        }
+        seenPlates.add(placa);
+      }
+      const key = clientImportKey(nome, telefone);
+      const clienteExistenteId = clientByKey.get(key) ?? null;
+      if (clienteExistenteId && !veiculo) {
+        duplicadas += 1;
+        detalhes.push({ linha: numeroLinha, status: "duplicada", mensagem: "Cliente já cadastrado (mesmo telefone ou nome); linha pulada." });
+        continue;
+      }
+      validas += 1;
+      if (!confirmar) {
+        // Reserva a chave para a prévia enxergar duplicados dentro do arquivo.
+        if (!clienteExistenteId) clientByKey.set(key, "previa");
+        detalhes.push({ linha: numeroLinha, status: "valida", mensagem: clienteExistenteId ? "Veículo novo para cliente já cadastrado." : "Pronta para importar." });
+        continue;
+      }
+      let clienteId = clienteExistenteId;
+      if (!clienteId) {
+        clienteId = ID.unique();
+        await tables.createRow({
+          databaseId: DB,
+          tableId: T.clientes,
+          rowId: clienteId,
+          data: {
+            oficina_id: officeId,
+            nome,
+            telefone,
+            observacoes,
+            criado_em: new Date().toISOString(),
+          },
+        });
+        clientByKey.set(key, clienteId);
+        clientesCriados += 1;
+      }
+      if (veiculo) {
+        await tables.createRow({
+          databaseId: DB,
+          tableId: T.motos,
+          rowId: ID.unique(),
+          data: {
+            oficina_id: officeId,
+            cliente_id: clienteId,
+            ...veiculo,
+            criado_em: new Date().toISOString(),
+          },
+        });
+        vehiclePlates.add(veiculo.placa);
+        veiculosCriados += 1;
+      }
+      importadas += 1;
+      detalhes.push({ linha: numeroLinha, status: "importada", mensagem: "Importada." });
+    } catch (error) {
+      erros += 1;
+      detalhes.push({
+        linha: numeroLinha,
+        status: "erro",
+        mensagem: error?.status === 422 ? error.message : "Não foi possível importar esta linha.",
+      });
+    }
+  }
+  return {
+    resumo: {
+      total: linhas.length,
+      validas: confirmar ? importadas : validas,
+      importadas,
+      duplicadas,
+      erros,
+      clientes_criados: clientesCriados,
+      veiculos_criados: veiculosCriados,
+    },
+    detalhes,
+  };
+}
+
+async function importParts(tables, profile, linhas, confirmar) {
+  completePlanCheck(profile, "Peças e estoque");
+  const officeId = profile.oficina.id;
+  const existing = await listRows(tables, T.pecas, officeId);
+  const partKey = (nome, codigo, tipo) => {
+    const code = normalizePartCode(codigo);
+    return code ? "codigo:" + code : "nome:" + String(nome ?? "").trim().toLowerCase() + "|" + tipo;
+  };
+  const known = new Set(existing.map((p) => partKey(p.nome, p.codigo, p.tipo_veiculo)));
+  const detalhes = [];
+  let validas = 0;
+  let duplicadas = 0;
+  let erros = 0;
+  let pecasCriadas = 0;
+  let importadas = 0;
+
+  for (let index = 0; index < linhas.length; index++) {
+    const numeroLinha = index + 2;
+    const raw = linhas[index] && typeof linhas[index] === "object" ? linhas[index] : {};
+    try {
+      const nome = importText(raw.nome, 160);
+      if (!nome) fail(422, "validation_error", "Nome da peça é obrigatório.");
+      const tipoVeiculo = String(raw.tipo_veiculo ?? "ambos").trim().toLowerCase() || "ambos";
+      if (!["moto", "carro", "ambos"].includes(tipoVeiculo)) {
+        fail(422, "invalid_vehicle_type", "Tipo de veículo deve ser moto, carro ou ambos.");
+      }
+      const codigo = normalizePartCode(raw.codigo);
+      const cents = importMoneyCents(raw.preco_venda ?? raw.preco, "Preço da peça");
+      const quantidade = importInteger(raw.quantidade_estoque ?? raw.qtd, "Estoque", 0, 2147483647) ?? 0;
+      const minimo = importInteger(raw.estoque_minimo ?? raw.min, "Estoque mínimo", 0, 2147483647) ?? 0;
+      const key = partKey(nome, codigo, tipoVeiculo);
+      if (known.has(key)) {
+        duplicadas += 1;
+        detalhes.push({ linha: numeroLinha, status: "duplicada", mensagem: "Peça já cadastrada (mesmo código ou nome); linha pulada, nada foi sobrescrito." });
+        continue;
+      }
+      known.add(key);
+      validas += 1;
+      if (!confirmar) {
+        detalhes.push({ linha: numeroLinha, status: "valida", mensagem: "Pronta para importar." });
+        continue;
+      }
+      const rowId = ID.unique();
+      const now = new Date().toISOString();
+      const operations = [createOperation("pecas", rowId, {
+        nome,
+        codigo,
+        tipo_veiculo: tipoVeiculo,
+        preco_venda: centsToMoney(cents),
+        preco_venda_centavos: cents,
+        quantidade_estoque: quantidade,
+        estoque_minimo: minimo,
+        oficina_id: officeId,
+        criado_em: now,
+      })];
+      if (quantidade > 0) {
+        operations.push(createOperation("movimentacoes_estoque", ID.unique(), {
+          oficina_id: officeId,
+          peca_id: rowId,
+          os_id: null,
+          responsavel_id: profile.user.id,
+          origem: "cadastro_inicial",
+          quantidade_delta: quantidade,
+          saldo_anterior: 0,
+          saldo_posterior: quantidade,
+          motivo: "Saldo inicial na importação CSV",
+          criado_em: now,
+        }));
+      }
+      await startTransaction(tables, operations);
+      pecasCriadas += 1;
+      importadas += 1;
+      detalhes.push({ linha: numeroLinha, status: "importada", mensagem: "Importada." });
+    } catch (error) {
+      erros += 1;
+      detalhes.push({
+        linha: numeroLinha,
+        status: "erro",
+        mensagem: error?.status === 422 ? error.message : "Não foi possível importar esta linha.",
+      });
+    }
+  }
+  return {
+    resumo: {
+      total: linhas.length,
+      validas: confirmar ? importadas : validas,
+      importadas,
+      duplicadas,
+      erros,
+      pecas_criadas: pecasCriadas,
+    },
+    detalhes,
+  };
+}
+
+async function importWorkshopData(tables, profile, body) {
+  ownerCheck(profile);
+  const confirmar = body.confirmar === true;
+  if (confirmar) officeWriteCheck(profile);
+  const linhas = body.linhas;
+  if (!Array.isArray(linhas) || linhas.length === 0) {
+    fail(422, "import_rows_required", "Envie as linhas do CSV para importar.");
+  }
+  if (linhas.length > IMPORT_MAX_ROWS) {
+    fail(422, "import_too_many_rows", "Importe no máximo " + IMPORT_MAX_ROWS + " linhas por arquivo.");
+  }
+  let resultado;
+  if (body.tipo === "clientes_veiculos") {
+    resultado = await importClientsVehicles(tables, profile, linhas, confirmar);
+  } else if (body.tipo === "pecas") {
+    resultado = await importParts(tables, profile, linhas, confirmar);
+  } else {
+    fail(422, "invalid_import_type", "Tipo de importação inválido.");
+  }
+  return { confirmado: confirmar, ...resultado };
+}
+
 export function isKnownBusinessPath(method, path) {
   const parts = String(path ?? "/")
     .split("?")[0]
@@ -1619,7 +1998,7 @@ export function isKnownBusinessPath(method, path) {
     .filter(Boolean)
     .map((part) => decodeURIComponent(part));
 
-  if (["/clients", "/motorcycles", "/services", "/parts", "/orders", "/reminders", "/finance", "/workshop/settings", "/workshop/team", "/workshop/logo"].includes(path)) return true;
+  if (["/clients", "/motorcycles", "/services", "/parts", "/orders", "/reminders", "/finance", "/workshop/settings", "/workshop/team", "/workshop/logo", "/workshop/export", "/workshop/import"].includes(path)) return true;
   if (parts[0] === "clients" && parts.length === 2) return true;
   if (parts[0] === "motorcycles" && parts.length === 2) return true;
   if (parts[0] === "services" && parts.length === 2) return true;
@@ -1957,6 +2336,13 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
     await getOwned(tables, "financeiro", parts[1], profile.oficina.id);
     await tables.deleteRow({ databaseId: DB, tableId: T.financeiro, rowId: parts[1] });
     return json(res, req, { ok: true });
+  }
+
+  if (method === "GET" && path === "/workshop/export") {
+    return json(res, req, { ok: true, ...await exportWorkshopData(tables, profile, req) });
+  }
+  if (method === "POST" && path === "/workshop/import") {
+    return json(res, req, { ok: true, ...await importWorkshopData(tables, profile, body) });
   }
 
   if (method === "GET" && path === "/workshop/logo") {

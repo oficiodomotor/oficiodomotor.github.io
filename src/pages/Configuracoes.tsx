@@ -11,6 +11,7 @@ import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsap
 import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
 import { PainelAtualizacao } from '../components/AtualizadorApp'
+import DadosOficina from '../components/DadosOficina'
 
 const campo =
   'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base focus:border-orange-500 focus:outline-none'
@@ -329,6 +330,8 @@ export default function Configuracoes() {
         {msgAssinatura && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{msgAssinatura}</p>}
         {erroAssinatura && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erroAssinatura}</p>}
       </section>
+
+      <DadosOficina planoCompleto={of.plano === 'completo'} />
 
       <section className={cartao}>
         <div>
