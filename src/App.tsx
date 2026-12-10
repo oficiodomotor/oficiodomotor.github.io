@@ -28,6 +28,7 @@ const RecursoPlano = lazy(() => import('./components/RecursoPlano'))
 const SitePublico = lazy(() => import('./pages/SitePublico'))
 const Contratacao = lazy(() => import('./pages/Contratacao'))
 const CadastroOficina = lazy(() => import('./pages/CadastroOficina'))
+const PaginaLegal = lazy(() => import('./pages/PaginaLegal'))
 const PrimeiroAcessoFuncionario = lazy(() => import('./pages/PrimeiroAcessoFuncionario'))
 
 function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
@@ -225,6 +226,8 @@ export default function App() {
       <Suspense fallback={<Carregando texto="Carregando módulo..." />}>
         <Routes>
           <Route path="/contratar" element={<Contratacao />} />
+          <Route path="/termos" element={<PaginaLegal tipo="termos" />} />
+          <Route path="/privacidade" element={<PaginaLegal tipo="privacidade" />} />
           <Route path="/orcamento/:token" element={<OrcamentoPublico />} />
           <Route
             path="*"

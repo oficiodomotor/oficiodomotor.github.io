@@ -190,7 +190,7 @@ export default function SitePublico() {
         </section>
       </main>
 
-      <footer className="sp-footer"><a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início"><img className="sp-brand-mark" src="/marca-oficio.svg" alt="" /><span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span></a><p>© {new Date().getFullYear()} Ofício do Motor. Para deixar clientes, veículos e serviços mais fáceis de acompanhar.</p><a href="#inicio">VOLTAR AO TOPO ↑</a></footer>
+      <footer className="sp-footer"><a href="#inicio" className="sp-brand" aria-label="Ofício do Motor — início"><img className="sp-brand-mark" src="/marca-oficio.svg" alt="" /><span className="sp-brand-copy"><strong>OFÍCIO DO MOTOR</strong><small>GESTÃO PARA OFICINAS</small></span></a><p>© {new Date().getFullYear()} Ofício do Motor. Para deixar clientes, veículos e serviços mais fáceis de acompanhar.</p><nav aria-label="Documentos legais" style={{display:'flex',gap:16,flexWrap:'wrap'}}><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link></nav><a href="#inicio">VOLTAR AO TOPO ↑</a></footer>
     </div>
   )
 }
