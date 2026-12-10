@@ -91,7 +91,7 @@ export default function NfseOS({
 
   if (!entregue) return null
   const documento = estado?.documento ?? null
-  const semMaoDeObra = Boolean(estado && estado.valor_mao_de_obra_centavos <= 0)
+  const semMaoDeObra = Boolean(estado && estado.schema_pronto && estado.valor_mao_de_obra_centavos <= 0)
   const faltaCadastro = Boolean(estado && estado.cadastro_fiscal_pronto === false)
   const faltaCertificado = Boolean(
     estado && estado.cadastro_fiscal_pronto && estado.certificado_presente === false,
@@ -210,7 +210,7 @@ export default function NfseOS({
           para emitir. Peças não entram na nota de serviço.
         </p>
       )}
-      {estado && !estado.schema_pronto && !semMaoDeObra && (
+      {estado && !estado.schema_pronto && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
           As tabelas fiscais do servidor não estão acessíveis ou estão incompletas.
           A emissão libera depois que essa configuração for concluída.

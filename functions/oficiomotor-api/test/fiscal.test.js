@@ -50,6 +50,7 @@ class MockTables {
     this.rows = new Map();
     this.schemaMissing = schemaMissing;
     this.pendingOps = [];
+    this.listQueries = [];
   }
   table(id) {
     if (this.schemaMissing && id.startsWith("om_")) {
@@ -59,6 +60,7 @@ class MockTables {
     return this.rows.get(id);
   }
   async listRows({ tableId, queries = [] }) {
+    this.listQueries.push({ tableId, queries: queries.map((q) => JSON.parse(q)) });
     let rows = [...this.table(tableId).values()];
     for (const raw of queries) {
       const query = JSON.parse(raw);
@@ -103,6 +105,7 @@ class MockTables {
       if (op.action === "update") await this.updateRow(op);
     }
     this.pendingOps = [];
+    this.listQueries = [];
   }
 }
 
@@ -139,8 +142,8 @@ function seedOrder(tables) {
     ["os-1", { $id: "os-1", oficina_id: "office-1", status: "entregue", numero: 42 }],
   ]));
   tables.rows.set("6b15fd1f0031a6cb60b8", new Map([
-    ["i-1", { $id: "i-1", oficina_id: "office-1", ordem_servico_id: "os-1", tipo: "servico", descricao: "Revisão completa", quantidade: 1, valor_unitario_centavos: 15000 }],
-    ["i-2", { $id: "i-2", oficina_id: "office-1", ordem_servico_id: "os-1", tipo: "peca", descricao: "Kit relação", quantidade: 1, valor_unitario_centavos: 50000 }],
+    ["i-1", { $id: "i-1", oficina_id: "office-1", os_id: "os-1", tipo: "servico", descricao: "Revisão completa", quantidade: 1, valor_unitario_centavos: 15000 }],
+    ["i-2", { $id: "i-2", oficina_id: "office-1", os_id: "os-1", tipo: "peca", descricao: "Kit relação", quantidade: 1, valor_unitario_centavos: 50000 }],
   ]));
 }
 
@@ -427,4 +430,36 @@ test("schema ausente é fail-closed com mensagem clara", async () => {
     }),
     (error) => error.code === "nfse_schema_not_configured",
   );
+});
+
+test("GET da OS consulta itens por os_id (schema real) e documentos por ordem_servico_id", async () => {
+  const tables = new MockTables();
+  seedOrder(tables);
+  const estado = await call(tables, { method: "GET", path: "/orders/os-1/nfse" });
+  assert.equal(estado.payload.data.schema_pronto, true);
+  assert.equal(estado.payload.data.valor_mao_de_obra_centavos, 15000);
+  const itens = tables.listQueries.find((q) => q.tableId === "6b15fd1f0031a6cb60b8");
+  assert.deepEqual(
+    itens.queries.filter((q) => q.method === "equal").map((q) => q.attribute),
+    ["oficina_id", "os_id"],
+  );
+  const docs = tables.listQueries.find((q) => q.tableId === "om_documentos_fiscais");
+  assert.deepEqual(
+    docs.queries.filter((q) => q.method === "equal").map((q) => q.attribute),
+    ["oficina_id", "ordem_servico_id"],
+  );
+});
+
+test("general_query_invalid em qualquer consulta do GET vira schema_pronto false", async () => {
+  const tables = new MockTables();
+  seedOrder(tables);
+  const original = tables.listRows.bind(tables);
+  tables.listRows = async (args) => {
+    if (args.tableId === "6b15fd1f0031a6cb60b8") {
+      throw Object.assign(new Error("query invalid"), { code: 400, type: "general_query_invalid" });
+    }
+    return original(args);
+  };
+  const estado = await call(tables, { method: "GET", path: "/orders/os-1/nfse" });
+  assert.equal(estado.payload.data.schema_pronto, false);
 });
