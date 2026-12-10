@@ -1,22 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://oficiodomotor.github.io/</loc>
+    <loc>https://oficiodomotor.pages.dev/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://oficiodomotor.github.io/contratar</loc>
+    <loc>https://oficiodomotor.pages.dev/contratar</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://oficiodomotor.github.io/termos</loc>
+    <loc>https://oficiodomotor.pages.dev/termos</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://oficiodomotor.github.io/privacidade</loc>
+    <loc>https://oficiodomotor.pages.dev/privacidade</loc>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>

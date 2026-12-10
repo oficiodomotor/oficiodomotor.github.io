@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core'
 
 // Endereço público do sistema, usado nos links de orçamento enviados ao cliente.
 // No site (http/https) usa o próprio endereço. No app instalado (app://) usa o site publicado.
-const SITE_PUBLICO = (import.meta.env.VITE_URL_PUBLICA as string | undefined) ?? 'https://oficiodomotor.github.io'
+const SITE_PUBLICO = (import.meta.env.VITE_URL_PUBLICA as string | undefined) ?? 'https://oficiodomotor.pages.dev'
 
 export function urlRedirecionamentoAuth(): string {
   return SITE_PUBLICO.replace(/\/$/, '') + '/'
