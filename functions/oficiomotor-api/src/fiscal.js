@@ -804,7 +804,7 @@ async function loadOrder(tables, officeId, orderId) {
   const itemsResult = await tables.listRows({
     databaseId: DB,
     tableId: T_ITENS,
-    queries: [Query.equal("oficina_id", officeId), Query.equal("ordem_servico_id", orderId), Query.limit(500)],
+    queries: [Query.equal("oficina_id", officeId), Query.equal("os_id", orderId), Query.limit(500)],
     total: false,
   });
   return { order, items: itemsResult.rows };
@@ -1282,15 +1282,19 @@ export async function handleFiscalRoute({
   }
 
   if (parts[0] === "orders" && parts[2] === "nfse" && method === "GET") {
-    const { order, items } = await loadOrder(tables, officeId, parts[1]);
+    let order = null;
+    let items = [];
     let docs = [];
     let config = null;
     let schemaPronto = true;
     try {
+      ({ order, items } = await loadOrder(tables, officeId, parts[1]));
       docs = await documentsForOrder(tables, officeId, parts[1], settings.ambiente);
       config = await getConfig(tables, officeId);
     } catch (error) {
-      if (error?.code !== "nfse_schema_not_configured") throw error;
+      // Qualquer consulta recusada neste caminho vira aviso claro de schema,
+      // nunca 500 genérico na tela da OS.
+      if (error?.code !== "nfse_schema_not_configured" && !isSchemaMissing(error)) throw error;
       schemaPronto = false;
     }
     return json(res, req, {
@@ -1299,7 +1303,7 @@ export async function handleFiscalRoute({
         ativa: settings.ativa,
         ambiente: settings.ambiente,
         schema_pronto: schemaPronto,
-        entregue: order.status === "entregue",
+        entregue: order?.status === "entregue",
         valor_mao_de_obra_centavos: laborCents(items),
         cadastro_fiscal_pronto: Boolean(config),
         certificado_presente: Boolean(config?.cert_cifrado),
