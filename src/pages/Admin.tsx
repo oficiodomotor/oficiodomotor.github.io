@@ -297,8 +297,8 @@ export default function Admin() {
             <AdminPaginacao
               id="admin-oficinas"
               rotuloBusca="Buscar oficina"
-              placeholder="Nome da oficina ou telefone..."
-              ajuda="A busca no servidor cobre nome e telefone; o e-mail do responsável não é pesquisado. Ordenado pelos cadastros mais recentes."
+              placeholder="Nome, telefone ou e-mail do responsável..."
+              ajuda="A busca no servidor cobre nome, telefone e e-mail do responsável. Ordenado pelos cadastros mais recentes."
               paginacao={paginacaoOficinas}
               meta={metaOficinas}
               carregando={carregando}
@@ -391,7 +391,7 @@ export default function Admin() {
           <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101925]">
             <div className="border-b border-white/[0.07] p-5"><h3 className="font-bold">Histórico de tentativas bloqueadas</h3><p className="mt-1 text-xs text-slate-500">E-mail e telefone foram informados no cadastro e ficam visíveis somente para administradores. Os contadores de 24 horas consideram apenas a página atual.</p></div>
             <div className="border-b border-white/[0.07] p-5">
-              <AdminPaginacao id="admin-alertas" rotuloBusca="Buscar alerta" placeholder="E-mail ou telefone..." ajuda="A busca no servidor cobre e-mail e telefone do alerta." paginacao={paginacaoAlertas} meta={metaAlertas} carregando={carregandoAlertas} />
+              <AdminPaginacao id="admin-alertas" rotuloBusca="Buscar alerta" placeholder="E-mail, telefone ou motivo..." ajuda="A busca no servidor cobre e-mail, telefone e motivo do alerta." paginacao={paginacaoAlertas} meta={metaAlertas} carregando={carregandoAlertas} />
             </div>
             {carregandoAlertas ? <p role="status" aria-live="polite" className="p-8 text-center text-sm text-slate-400">Carregando alertas...</p> : alertas.length === 0 ? <p className="p-8 text-center text-sm text-slate-400">{estadoAlertas.busca ? 'Nenhum alerta encontrado para esta busca.' : 'Nenhuma tentativa de reutilização de trial registrada ainda.'}</p> : <div className="divide-y divide-white/[0.06]">{alertas.map(alerta => <article key={alerta.id} className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between"><div className="min-w-0 space-y-2"><div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${alerta.revisado_em ? 'bg-slate-500/10 text-slate-400' : 'bg-amber-400/10 text-amber-300'}`}>{alerta.revisado_em ? 'Revisado' : 'Pendente'}</span><span className="text-xs text-slate-500">{new Date(alerta.criado_em).toLocaleString('pt-BR')}</span></div><p className="break-all text-sm font-semibold text-white">{alerta.email}</p><p className="text-sm text-slate-300">Telefone: {alerta.telefone}</p><p className="text-xs text-slate-400">{alerta.motivo === 'email_e_telefone_reutilizados' ? 'E-mail e telefone já utilizados em outro teste' : alerta.motivo === 'email_reutilizado' ? 'E-mail já utilizado em outro teste' : 'Telefone já utilizado em outro teste'}</p><p className="text-xs text-slate-500">Últimas 24h: {alerta.tentativas_email_24h} tentativa(s) com este e-mail · {alerta.tentativas_telefone_24h} com este telefone</p></div>{!alerta.revisado_em && <button onClick={() => void marcarAlertaRevisado(alerta)} disabled={salvandoAlerta === alerta.id} className="shrink-0 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 disabled:opacity-50">{salvandoAlerta === alerta.id ? 'Salvando...' : 'Marcar como revisado'}</button>}</article>)}</div>}
           </section>
