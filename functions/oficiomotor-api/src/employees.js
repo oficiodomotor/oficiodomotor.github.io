@@ -1,5 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { ID, Query } from "node-appwrite";
+import {
+  TEMP_PASSWORD_EXPIRED_MESSAGE,
+  isMissingIssuedAtAttribute,
+  tempPasswordExpiresAt,
+  tempPasswordState,
+} from "./temp-password.js";
 
 const DATABASE_ID = "6b15f77b001bcdeef805";
 const TABLES = Object.freeze({
@@ -107,6 +113,22 @@ async function deleteMembershipQuietly(adminTeams, teamId, membershipId) {
   }
 }
 
+// Grava a linha incluindo `senha_temporaria_emitida_em`. Se a coluna ainda
+// não existir no Appwrite, repete a escrita sem o campo e retorna false:
+// a operação continua funcionando e só a expiração fica sem registro até a
+// coluna ser criada. Retorna true quando a emissão foi registrada.
+async function writeRowWithIssuedAt(write, data) {
+  try {
+    await write(data);
+    return true;
+  } catch (error) {
+    if (!isMissingIssuedAtAttribute(error)) throw error;
+    const { senha_temporaria_emitida_em, ...rest } = data;
+    await write(rest);
+    return false;
+  }
+}
+
 export function isKnownEmployeePath(method, path) {
   const normalized = String(path ?? "/").split("?")[0].replace(/\/+$/, "") || "/";
   if (method === "GET" && normalized === "/workshop/employees") return true;
@@ -145,14 +167,19 @@ export async function handleEmployeeRoute({
     });
     return json(res, req, {
       ok: true,
-      data: result.rows.map((member) => ({
-        id: member.$id,
-        nome: member.nome,
-        papel: "funcionario",
-        usuario_login: member.usuario_login ?? null,
-        precisa_trocar_senha: member.precisa_trocar_senha === true,
-        criado_em: member.criado_em,
-      })),
+      data: result.rows.map((member) => {
+        const temporaria = tempPasswordState(member);
+        return {
+          id: member.$id,
+          nome: member.nome,
+          papel: "funcionario",
+          usuario_login: member.usuario_login ?? null,
+          precisa_trocar_senha: member.precisa_trocar_senha === true,
+          senha_temporaria_expira_em: temporaria.expira_em,
+          senha_temporaria_expirada: temporaria.expirada,
+          criado_em: member.criado_em,
+        };
+      }),
     });
   }
 
@@ -204,26 +231,32 @@ export async function handleEmployeeRoute({
       ) {
         fail(409, "membership_not_confirmed", "A associação do funcionário não foi confirmada.");
       }
-      await tables.createRow({
-        databaseId: DATABASE_ID,
-        tableId: TABLES.usuarios,
-        rowId: userId,
-        data: {
+      const issuedAt = new Date().toISOString();
+      const recorded = await writeRowWithIssuedAt(
+        (data) => tables.createRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.usuarios,
+          rowId: userId,
+          data,
+        }),
+        {
           oficina_id: officeId,
           nome,
           papel: "mecanico",
           usuario_login: username,
           precisa_trocar_senha: true,
+          senha_temporaria_emitida_em: issuedAt,
           membership_id: membershipId,
-          criado_em: new Date().toISOString(),
+          criado_em: issuedAt,
         },
-      });
+      );
       return json(res, req, {
         ok: true,
         funcionario_id: userId,
         nome,
         usuario_login: username,
         codigo_temporario: password,
+        senha_temporaria_expira_em: recorded ? tempPasswordExpiresAt(issuedAt) : null,
       }, 201);
     } catch (error) {
       await deleteMembershipQuietly(adminTeams, profile.teamId, membershipId);
@@ -245,17 +278,23 @@ export async function handleEmployeeRoute({
     if (profile.user.precisa_trocar_senha !== true) {
       fail(409, "password_change_not_required", "Não há troca obrigatória de senha pendente.");
     }
+    if (profile.user.senha_temporaria_expirada === true) {
+      fail(423, "temporary_password_expired", TEMP_PASSWORD_EXPIRED_MESSAGE);
+    }
     const password = String(body.senha_nova ?? "");
     if (password.length < 10 || password.length > 128) {
       fail(422, "invalid_new_password", "A nova senha deve ter entre 10 e 128 caracteres.");
     }
     await users.updatePassword({ userId: profile.user.id, password });
-    await tables.updateRow({
-      databaseId: DATABASE_ID,
-      tableId: TABLES.usuarios,
-      rowId: profile.user.id,
-      data: { precisa_trocar_senha: false },
-    });
+    await writeRowWithIssuedAt(
+      (data) => tables.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: TABLES.usuarios,
+        rowId: profile.user.id,
+        data,
+      }),
+      { precisa_trocar_senha: false, senha_temporaria_emitida_em: null },
+    );
     return json(res, req, { ok: true });
   }
 
@@ -277,6 +316,8 @@ export async function handleEmployeeRoute({
     const oldEmail = loginEmail(String(employee.usuario_login ?? ""));
     const nextEmail = loginEmail(username);
     let emailChanged = false;
+    let issuedAt = null;
+    let recorded = false;
     try {
       await users.updateEmail({
         userId: employeeId,
@@ -285,15 +326,20 @@ export async function handleEmployeeRoute({
       });
       emailChanged = true;
       await users.updatePassword({ userId: employeeId, password });
-      await tables.updateRow({
-        databaseId: DATABASE_ID,
-        tableId: TABLES.usuarios,
-        rowId: employeeId,
-        data: {
+      issuedAt = new Date().toISOString();
+      recorded = await writeRowWithIssuedAt(
+        (data) => tables.updateRow({
+          databaseId: DATABASE_ID,
+          tableId: TABLES.usuarios,
+          rowId: employeeId,
+          data,
+        }),
+        {
           usuario_login: username,
           precisa_trocar_senha: true,
+          senha_temporaria_emitida_em: issuedAt,
         },
-      });
+      );
     } catch (error) {
       if (emailChanged && oldEmail !== nextEmail) {
         try {
@@ -314,6 +360,7 @@ export async function handleEmployeeRoute({
       nome: employee.nome,
       usuario_login: username,
       codigo_temporario: password,
+      senha_temporaria_expira_em: recorded ? tempPasswordExpiresAt(issuedAt) : null,
     });
   }
 

@@ -7,6 +7,7 @@ import {
   isSubscriptionWritable,
   brazilToday,
 } from "./domain.js";
+import { tempPasswordState } from "./temp-password.js";
 import { hashPublicToken } from "./public-token.js";
 
 const DB = "6b15f77b001bcdeef805";
@@ -1276,13 +1277,18 @@ async function getWorkshopSettings(tables, profile) {
       dia_ciclo: office.dia_ciclo ?? null,
       cancelamento_agendado: office.cancelamento_agendado === true,
     },
-    equipe: team.map((member) => ({
-      id: member.$id,
-      nome: member.nome,
-      papel: member.papel === "mecanico" ? "funcionario" : member.papel,
-      usuario_login: member.usuario_login ?? null,
-      precisa_trocar_senha: member.precisa_trocar_senha === true,
-    })),
+    equipe: team.map((member) => {
+      const temporaria = tempPasswordState(member);
+      return {
+        id: member.$id,
+        nome: member.nome,
+        papel: member.papel === "mecanico" ? "funcionario" : member.papel,
+        usuario_login: member.usuario_login ?? null,
+        precisa_trocar_senha: member.precisa_trocar_senha === true,
+        senha_temporaria_expira_em: temporaria.expira_em,
+        senha_temporaria_expirada: temporaria.expirada,
+      };
+    }),
     codigo_convite: office.codigo_convite,
   };
 }
@@ -1317,14 +1323,19 @@ async function listTeam(tables, profile) {
   const members = await listRows(tables, T.usuarios, profile.oficina.id, [
     Query.orderAsc("criado_em"),
   ]);
-  return members.map((member) => ({
-    id: member.$id,
-    nome: member.nome,
-    papel: member.papel === "mecanico" ? "funcionario" : member.papel,
-    usuario_login: member.usuario_login ?? null,
-    precisa_trocar_senha: member.precisa_trocar_senha === true,
-    criado_em: member.criado_em ?? null,
-  }));
+  return members.map((member) => {
+    const temporaria = tempPasswordState(member);
+    return {
+      id: member.$id,
+      nome: member.nome,
+      papel: member.papel === "mecanico" ? "funcionario" : member.papel,
+      usuario_login: member.usuario_login ?? null,
+      precisa_trocar_senha: member.precisa_trocar_senha === true,
+      senha_temporaria_expira_em: temporaria.expira_em,
+      senha_temporaria_expirada: temporaria.expirada,
+      criado_em: member.criado_em ?? null,
+    };
+  });
 }
 
 
