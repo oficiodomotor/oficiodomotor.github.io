@@ -127,3 +127,5 @@ aviso).
    homologação; validar NCM/CFOP/CSOSN com o contador.
 5. Só então trocar `NFE_AMBIENTE=producao`, conferindo série/numeração
    com o contador antes da primeira nota real.
+
+> Nota: homologação não tem valor fiscal; nenhuma nota de produção deve ser emitida antes do piloto validado.
