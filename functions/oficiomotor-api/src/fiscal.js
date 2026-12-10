@@ -1274,9 +1274,11 @@ export async function handleFiscalRoute({
   if (parts[0] === "orders" && parts[2] === "nfse" && method === "GET") {
     const { order, items } = await loadOrder(tables, officeId, parts[1]);
     let docs = [];
+    let config = null;
     let schemaPronto = true;
     try {
       docs = await documentsForOrder(tables, officeId, parts[1], settings.ambiente);
+      config = await getConfig(tables, officeId);
     } catch (error) {
       if (error?.code !== "nfse_schema_not_configured") throw error;
       schemaPronto = false;
@@ -1289,6 +1291,8 @@ export async function handleFiscalRoute({
         schema_pronto: schemaPronto,
         entregue: order.status === "entregue",
         valor_mao_de_obra_centavos: laborCents(items),
+        cadastro_fiscal_pronto: Boolean(config),
+        certificado_presente: Boolean(config?.cert_cifrado),
         documento: sanitizeDocument(docs[0] ?? null),
       },
     });
