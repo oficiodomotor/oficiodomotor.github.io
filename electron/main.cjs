@@ -177,7 +177,7 @@ function abrirJanela() {
   janela.webContents.on('will-navigate', (e, url) => {
     let origemPermitida = url.startsWith('app://')
     try {
-      origemPermitida = origemPermitida || new URL(url).origin === 'https://oficiodomotor.github.io'
+      origemPermitida = origemPermitida || new URL(url).origin === 'https://oficiodomotor.pages.dev'
     } catch {}
     if (!origemPermitida) {
       e.preventDefault()
@@ -187,7 +187,7 @@ function abrirJanela() {
 
   // Em produção, usa a origem HTTPS autorizada no Appwrite para autenticação/API.
   // O protocolo local permanece disponível para desenvolvimento.
-  janela.loadURL(app.isPackaged ? 'https://oficiodomotor.github.io/' : 'app://oficio/')
+  janela.loadURL(app.isPackaged ? 'https://oficiodomotor.pages.dev/' : 'app://oficio/')
   janela.on('closed', () => { janela = null })
 }
 
