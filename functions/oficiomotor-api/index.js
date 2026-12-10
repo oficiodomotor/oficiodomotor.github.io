@@ -28,6 +28,7 @@ import { handleSupportRoute, isKnownSupportPath } from "./src/support.js";
 import { handleBillingRoute, isKnownBillingPath } from "./src/billing.js";
 import { handleEmployeeRoute, isKnownEmployeePath } from "./src/employees.js";
 import { handleAdminRoute, isKnownAdminPath } from "./src/admin.js";
+import { handleFiscalRoute, isKnownFiscalPath } from "./src/fiscal.js";
 import { handlePublicQuote } from "./src/public-quote.js";
 import {
   TEMP_PASSWORD_EXPIRED_MESSAGE,
@@ -916,7 +917,7 @@ export default async function ({ req, res, log, error }) {
       return await rotateInvite(req, res);
     }
 
-    if (!isKnownBusinessPath(method, path) && !isKnownOperationPath(method, path) && !isKnownSupportPath(method, path) && !isKnownBillingPath(method, path) && !isKnownEmployeePath(method, path) && !isKnownAdminPath(method, path)) {
+    if (!isKnownBusinessPath(method, path) && !isKnownOperationPath(method, path) && !isKnownSupportPath(method, path) && !isKnownBillingPath(method, path) && !isKnownEmployeePath(method, path) && !isKnownAdminPath(method, path) && !isKnownFiscalPath(method, path)) {
       return json(res, req, {
         ok: false,
         error: "not_found",
@@ -983,6 +984,10 @@ export default async function ({ req, res, log, error }) {
     }
     if (isKnownEmployeePath(method, path)) {
       return await handleEmployeeRoute({ req, res, tables: clients.tables, profile, users: clients.users, adminTeams: clients.adminTeams, json });
+    }
+
+    if (isKnownFiscalPath(method, path)) {
+      return await handleFiscalRoute({ req, res, tables: clients.tables, profile, json });
     }
 
     const businessResult = await handleBusinessRoute({

@@ -15,6 +15,7 @@ import { hojeISO, somarDias } from '../lib/lembretes'
 import { urlSite } from '../lib/urlSite'
 import { aplicavelAoVeiculo, nomeVeiculo, type TipoAtendimento, type TipoVeiculo } from '../lib/veiculos'
 import { imprimirReciboOS } from '../lib/reciboOS'
+import NfseOS from '../components/NfseOS'
 import ChecklistEntrada from '../components/ChecklistEntrada'
 
 type OS = {
@@ -1148,6 +1149,8 @@ export default function OSDetalhe() {
         <p className="text-sm text-gray-600">Gera o documento com os dados deste atendimento. Na janela de impressão, escolha “Salvar como PDF” para guardar ou enviar o arquivo.</p>
         <button className={botao + ' w-full'} onClick={imprimirRecibo}>Imprimir / salvar PDF</button>
       </div>}
+
+      {!funcionario && <NfseOS ordemId={os.id} clienteNome={os.clientes?.nome ?? ''} />}
 
       <ChecklistEntrada
         tipoVeiculo={os.motos?.tipo_veiculo}
