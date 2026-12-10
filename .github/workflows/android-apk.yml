@@ -37,6 +37,9 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_KEYSTORE_PATH: ${{ github.workspace }}/android/app/release-key.p12
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,9 +49,6 @@ jobs:
       - name: Validate signing secrets and decode keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           test -n "$KEYSTORE_BASE64" || (echo "::error::Configure ANDROID_KEYSTORE_BASE64 in repository Actions secrets" && exit 1)
           test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets" && exit 1)
@@ -67,62 +67,80 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+          java-version: '21'
 
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build and sync Capacitor
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          VITE_APPWRITE_ENDPOINT: ${{ secrets.VITE_APPWRITE_ENDPOINT }}
-          VITE_APPWRITE_PROJECT_ID: ${{ secrets.VITE_APPWRITE_PROJECT_ID }}
+      - name: Run automated tests
+        run: npm test
+
+      - name: Set increasing Android package version
+        run: |
+          VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          sed -i "s/versionCode [0-9]*/versionCode ${VERSION_CODE}/" android/app/build.gradle
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.2.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+
+      - name: Build web app and sync Capacitor
         run: |
           npm run build
           npx cap sync android
 
-      - name: Verify Android signing configuration
-        run: |
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "::error::Configure ANDROID_KEYSTORE_PASSWORD in repository Actions secrets" && exit 1)
-          test -n "$ANDROID_KEY_ALIAS" || (echo "::error::Configure ANDROID_KEY_ALIAS in repository Actions secrets" && exit 1)
-          test -n "$ANDROID_KEY_PASSWORD" || (echo "::error::Configure ANDROID_KEY_PASSWORD in repository Actions secrets" && exit 1)
-          test -s "$ANDROID_KEYSTORE_PATH" || (echo "::error::Keystore file is empty" && exit 1)
-          echo "storeFile=$ANDROID_KEYSTORE_PATH" > android/keystore.properties
-          echo "storePassword=$ANDROID_KEYSTORE_PASSWORD" >> android/keystore.properties
-          echo "keyAlias=$ANDROID_KEY_ALIAS" >> android/keystore.properties
-          echo "keyPassword=$ANDROID_KEY_PASSWORD" >> android/keystore.properties
-          chmod 600 android/keystore.properties
-
       - name: Build signed release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: bash ./gradlew --no-daemon assembleRelease
 
-      - name: Prepare official APK
+      - name: Verify APK signature
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "${ANDROID_HOME}/build-tools/36.0.0/apksigner" verify --verbose "$APK"
+
+      - name: Prepare APK release assets
         run: |
           mkdir -p android-release
           cp android/app/build/outputs/apk/release/app-release.apk android-release/OficioDoMotor.apk
-          (cd android-release && sha256sum OficioDoMotor.apk > OficioDoMotor.apk.sha256)
-          ls -lh android-release/OficioDoMotor.apk android-release/OficioDoMotor.apk.sha256
+          sha256sum android-release/OficioDoMotor.apk | awk '{print $1 " OficioDoMotor.apk"}' > android-release/OficioDoMotor.apk.sha256
 
-      - name: Publish official APK to GitHub Release
+      - name: Publish versioned Android GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: android-latest
-          name: Android oficial (atualização automática)
+          tag_name: android-v1.2.${{ github.run_number }}
+          name: Ofício do Motor Android 1.2.${{ github.run_number }}
           body: |
-            APK oficial assinado do Oficio do Motor.
-            Este release é atualizado automaticamente pelo workflow oficial.
-            O instalador fica em /downloads/OficioDoMotor.apk no site público.
+            Versão oficial do aplicativo Android.
+
+            - Pacote: br.com.oficiodomotor.gestao
+            - Versão: 1.2.${{ github.run_number }}
+            - APK validado pelo GitHub Actions.
           files: |
             android-release/OficioDoMotor.apk
             android-release/OficioDoMotor.apk.sha256
+          fail_on_unmatched_files: true
+          make_latest: false
+
+      - name: Update stable Android download release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Ofício do Motor Android — versão mais recente
+          body: |
+            Canal estável de download do APK Android. O arquivo é atualizado a cada publicação validada.
+
+            Versão publicada: 1.2.${{ github.run_number }}
+          files: |
+            android-release/OficioDoMotor.apk
+            android-release/OficioDoMotor.apk.sha256
+          overwrite_files: true
           fail_on_unmatched_files: true
           make_latest: false
 
