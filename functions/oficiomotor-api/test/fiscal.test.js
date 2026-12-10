@@ -322,6 +322,22 @@ test("emissão completa com mock: autoriza, guarda XML/PDF e não duplica", asyn
   assert.equal(cancelled.payload.data.status, "cancelada");
 });
 
+test("estado da OS expõe flags seguras de cadastro e certificado", async () => {
+  const semCadastro = new MockTables();
+  seedOrder(semCadastro);
+  const antes = await call(semCadastro, { method: "GET", path: "/orders/os-1/nfse" });
+  assert.equal(antes.payload.data.cadastro_fiscal_pronto, false);
+  assert.equal(antes.payload.data.certificado_presente, false);
+  assert.equal(antes.payload.data.entregue, true);
+  assert.equal(antes.payload.data.valor_mao_de_obra_centavos, 15000);
+
+  const tables = await configuredTables();
+  const depois = await call(tables, { method: "GET", path: "/orders/os-1/nfse" });
+  assert.equal(depois.payload.data.cadastro_fiscal_pronto, true);
+  assert.equal(depois.payload.data.certificado_presente, true);
+  assert.equal(JSON.stringify(depois.payload).includes("cert_cifrado"), false);
+});
+
 test("rejeição da SEFIN marca o documento e a retentativa usa novo número", async () => {
   const tables = await configuredTables();
   const body = { tomador: { documento: CPF, nome: "Cliente Teste" } };

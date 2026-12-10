@@ -25,6 +25,8 @@ type EstadoNfse = {
   schema_pronto: boolean
   entregue: boolean
   valor_mao_de_obra_centavos: number
+  cadastro_fiscal_pronto?: boolean
+  certificado_presente?: boolean
   documento: DocumentoFiscal | null
 }
 
@@ -41,9 +43,15 @@ function baixarBase64(nome: string, mime: string, base64: string) {
 export default function NfseOS({
   ordemId,
   clienteNome,
+  entregue,
+  dono,
+  planoCompleto,
 }: {
   ordemId: string
   clienteNome: string
+  entregue: boolean
+  dono: boolean
+  planoCompleto: boolean
 }) {
   const [estado, setEstado] = useState<EstadoNfse | null>(null)
   const [documentoCliente, setDocumentoCliente] = useState('')
@@ -51,27 +59,51 @@ export default function NfseOS({
   const [msg, setMsg] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [carregando, setCarregando] = useState(false)
+  const [erroCarregamento, setErroCarregamento] = useState('')
 
   async function carregar() {
+    if (!entregue || !dono || !planoCompleto) return
+    setCarregando(true)
     try {
       const resposta = await invokeApi<{ data: EstadoNfse }>(
         'GET',
         '/orders/' + ordemId + '/nfse',
       )
       setEstado(resposta.data)
-    } catch {
-      // Sem plano completo ou sem acesso: a seção simplesmente não aparece.
+      setErroCarregamento('')
+    } catch (causa) {
       setEstado(null)
+      setErroCarregamento(
+        causa instanceof Error
+          ? causa.message
+          : 'Não foi possível carregar o estado da NFS-e desta OS.',
+      )
     }
+    setCarregando(false)
   }
 
   useEffect(() => {
     void carregar()
+    // Recarrega quando a OS passa a entregue sem sair da tela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ordemId])
+  }, [ordemId, entregue, dono, planoCompleto])
 
-  if (!estado || !estado.entregue || estado.valor_mao_de_obra_centavos <= 0) return null
-  const documento = estado.documento
+  if (!entregue) return null
+  const documento = estado?.documento ?? null
+  const semMaoDeObra = Boolean(estado && estado.valor_mao_de_obra_centavos <= 0)
+  const faltaCadastro = Boolean(estado && estado.cadastro_fiscal_pronto === false)
+  const faltaCertificado = Boolean(
+    estado && estado.cadastro_fiscal_pronto && estado.certificado_presente === false,
+  )
+  const podeEmitir = Boolean(
+    estado &&
+      estado.ativa &&
+      estado.schema_pronto &&
+      !semMaoDeObra &&
+      !faltaCadastro &&
+      !faltaCertificado,
+  )
 
   async function emitir() {
     if (!window.confirm(
@@ -138,12 +170,70 @@ export default function NfseOS({
   return (
     <div className="ofm-os-summary space-y-3">
       <h2 className="text-lg font-bold text-gray-800">Nota fiscal de serviço (NFS-e)</h2>
-      <p className="text-sm text-gray-600">
-        Mão de obra desta OS: {formatarMoeda(estado.valor_mao_de_obra_centavos / 100)}.
-        As peças não entram na nota de serviço.
-      </p>
+      {estado && (
+        <p className="text-sm text-gray-600">
+          Mão de obra desta OS: {formatarMoeda(estado.valor_mao_de_obra_centavos / 100)}.
+          As peças não entram na nota de serviço.
+        </p>
+      )}
       {msg && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">{msg}</p>}
       {erro && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{erro}</p>}
+
+      {!dono && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+          Somente o dono da oficina pode emitir a NFS-e. Peça ao dono para abrir esta OS
+          com a conta dele.
+        </p>
+      )}
+      {dono && !planoCompleto && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+          A NFS-e faz parte do Plano Completo. Esta oficina ainda não está nesse plano,
+          por isso o botão de emissão não é liberado.
+        </p>
+      )}
+      {dono && planoCompleto && carregando && !estado && (
+        <p className="text-sm text-gray-600" role="status">Carregando a NFS-e desta OS…</p>
+      )}
+      {dono && planoCompleto && erroCarregamento && (
+        <div className="space-y-2">
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
+            Não foi possível carregar a NFS-e desta OS: {erroCarregamento}
+          </p>
+          <button className={botaoSecundario} onClick={() => void carregar()} disabled={carregando}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
+      {semMaoDeObra && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+          Esta OS não tem item de serviço (mão de obra) com valor, por isso não há NFS-e
+          para emitir. Peças não entram na nota de serviço.
+        </p>
+      )}
+      {faltaCadastro && !semMaoDeObra && (
+        <div className="space-y-2">
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+            Falta preencher o cadastro fiscal da oficina e enviar o certificado A1.
+            Faça isso em Configurações → Nota fiscal de serviço (NFS-e); depois o botão
+            de emissão libera nesta OS.
+          </p>
+          <button className={botao + ' w-full'} disabled>
+            Emitir NFS-e da mão de obra
+          </button>
+        </div>
+      )}
+      {faltaCertificado && !semMaoDeObra && (
+        <div className="space-y-2">
+          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
+            O cadastro fiscal está salvo, mas falta enviar o certificado A1 e a senha em
+            Configurações → Nota fiscal de serviço (NFS-e). Depois o botão de emissão
+            libera nesta OS.
+          </p>
+          <button className={botao + ' w-full'} disabled>
+            Emitir NFS-e da mão de obra
+          </button>
+        </div>
+      )}
 
       {documento?.status === 'autorizada' && (
         <div className="space-y-2">
@@ -189,8 +279,8 @@ export default function NfseOS({
         </p>
       )}
 
-      {(!documento || ['rejeitada', 'enviada', 'cancelada'].includes(documento.status)) && (
-        estado.ativa && estado.schema_pronto ? (
+      {estado && (!documento || ['rejeitada', 'enviada', 'cancelada'].includes(documento.status)) && (
+        podeEmitir ? (
           <div className="space-y-3">
             <label className="block text-sm font-medium text-gray-700">
               CPF ou CNPJ do cliente (tomador)
@@ -213,11 +303,11 @@ export default function NfseOS({
               Emitir NFS-e da mão de obra
             </button>
           </div>
-        ) : (
+        ) : !semMaoDeObra && !faltaCadastro && !faltaCertificado ? (
           <p className="text-sm text-gray-600">
             A emissão está desligada no servidor. O cadastro fiscal fica em Configurações.
           </p>
-        )
+        ) : null
       )}
     </div>
   )

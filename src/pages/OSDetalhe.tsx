@@ -1150,7 +1150,7 @@ export default function OSDetalhe() {
         <button className={botao + ' w-full'} onClick={imprimirRecibo}>Imprimir / salvar PDF</button>
       </div>}
 
-      {!funcionario && <NfseOS ordemId={os.id} clienteNome={os.clientes?.nome ?? ''} />}
+      <NfseOS ordemId={os.id} clienteNome={os.clientes?.nome ?? ''} entregue={entregue} dono={!funcionario} planoCompleto={completo} />
 
       <ChecklistEntrada
         tipoVeiculo={os.motos?.tipo_veiculo}
