@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   aplicarBusca,
   aplicarPorPagina,
+  argumentosOficinasAdmin,
   argumentosPaginacao,
   argumentosRecursosAdmin,
+  argumentosSolicitacoesAdmin,
   estadoPaginacaoInicial,
   limparBusca,
   normalizarMeta,
@@ -71,6 +73,8 @@ describe('paginação administrativa', () => {
       tem_mais: false,
       busca: null,
       oficina_id: null,
+      status: null,
+      plano: null,
     })
     expect(normalizarMeta({ pagina: 'x', tem_mais: 'sim' }, estado, 0).tem_mais).toBe(false)
   })
@@ -109,5 +113,36 @@ describe('paginação administrativa', () => {
         busca: 'moto',
       }),
     ).toBe('Página 2 · 1 registro nesta página · há mais registros')
+  })
+
+  it('monta filtro de status ou plano das oficinas para o servidor', () => {
+    const estado = { pagina: 2, porPagina: 10, busca: 'moto' }
+    expect(argumentosOficinasAdmin(estado, 'ativas')).toEqual({
+      p_pagina: 2, p_por_pagina: 10, p_busca: 'moto', p_status: 'ativas',
+    })
+    expect(argumentosOficinasAdmin(estado, 'bloqueadas').p_status).toBe('bloqueadas')
+    expect(argumentosOficinasAdmin(estado, 'completo')).toEqual({
+      p_pagina: 2, p_por_pagina: 10, p_busca: 'moto', p_plano: 'completo',
+    })
+    expect(argumentosOficinasAdmin(estado, 'todas')).toEqual({
+      p_pagina: 2, p_por_pagina: 10, p_busca: 'moto',
+    })
+  })
+
+  it('monta filtro de status das solicitações para o servidor', () => {
+    const estado = { pagina: 1, porPagina: 25, busca: '' }
+    expect(argumentosSolicitacoesAdmin(estado, 'pendente')).toEqual({
+      p_pagina: 1, p_por_pagina: 25, p_status: 'pendente',
+    })
+    expect(argumentosSolicitacoesAdmin(estado, 'todas')).toEqual({
+      p_pagina: 1, p_por_pagina: 25,
+    })
+    const meta = normalizarMeta(
+      { pagina: 1, por_pagina: 25, retornados: 0, tem_mais: false, busca: null, status: 'pendente', plano: 'basico' },
+      estado,
+      0,
+    )
+    expect(meta.status).toBe('pendente')
+    expect(meta.plano).toBe('basico')
   })
 })

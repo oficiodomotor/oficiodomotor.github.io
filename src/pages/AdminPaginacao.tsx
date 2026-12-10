@@ -19,6 +19,7 @@ export type PaginacaoAdmin = {
   buscaDigitada: string
   definirBuscaDigitada: (valor: string) => void
   limpar: () => void
+  primeiraPagina: () => void
   voltar: () => void
   avancar: (meta: MetaPaginacaoAdmin | null) => void
   definirPorPagina: (valor: number) => void
@@ -57,6 +58,8 @@ export function usePaginacaoAdmin(porPaginaInicial?: number): PaginacaoAdmin {
       setBuscaDigitada('')
       setEstado(atual => limparBusca(atual))
     },
+    primeiraPagina: () =>
+      setEstado(atual => (atual.pagina === 1 ? atual : { ...atual, pagina: 1 })),
     voltar: () => setEstado(atual => paginaAnterior(atual)),
     avancar: meta => setEstado(atual => proximaPagina(atual, meta)),
     definirPorPagina: valor => setEstado(atual => aplicarPorPagina(atual, valor)),

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
-import { argumentosPaginacao, argumentosRecursosAdmin, normalizarMeta, type MetaPaginacaoAdmin, type ResultadoListaAdmin } from '../lib/adminPaginacao'
+import { argumentosRecursosAdmin, argumentosSolicitacoesAdmin, normalizarMeta, type MetaPaginacaoAdmin, type ResultadoListaAdmin } from '../lib/adminPaginacao'
 import AdminPaginacao, { usePaginacaoAdmin } from './AdminPaginacao'
 
 type Oficina={id:string;nome:string}
@@ -26,11 +26,11 @@ export default function AdminExtras({ embedded = false, section }: { embedded?: 
  // recebe a página daquela oficina, sem carregar a lista completa.
  const carregarSols=useCallback(async()=>{
   const atual=++sequenciaSols.current; setCarregandoSols(true)
-  const s=await supabase.rpc('admin_listar_solicitacoes',argumentosPaginacao(estadoSols)) as ResultadoListaAdmin<Sol>
+  const s=await supabase.rpc('admin_listar_solicitacoes',argumentosSolicitacoesAdmin(estadoSols,filtro)) as ResultadoListaAdmin<Sol>
   if(atual!==sequenciaSols.current) return
   if(s.error) setErro(s.error.message); else {const list=s.data??[];setSols(list);setMetaSols(normalizarMeta(s.meta,estadoSols,list.length));setEdicoes(prev=>({...Object.fromEntries(list.map(x=>[x.id,{status:x.status,valor:x.valor_estimado===null?'':String(x.valor_estimado),resposta:x.resposta_admin??''}])),...prev}))}
   setCarregandoSols(false)
- },[estadoSols])
+ },[estadoSols,filtro])
  const carregarOficinas=useCallback(async()=>{
   setCarregandoOficinas(true)
   const o=await supabase.rpc('admin_listar_oficinas')
@@ -50,7 +50,8 @@ export default function AdminExtras({ embedded = false, section }: { embedded?: 
  useEffect(()=>{if(aba==='recursos') void carregarOficinas()},[aba,carregarOficinas])
  useEffect(()=>{if(aba==='recursos'&&selecionada) void carregarRecursos()},[aba,selecionada,carregarRecursos])
  function trocarOficina(id:string){setSelecionada(id);paginacaoRecursos.limpar()}
- const filtradas=useMemo(()=>sols.filter(s=>filtro==='todas'||s.status===filtro),[sols,filtro])
+ // Busca e filtro de status são feitos no servidor, antes da paginação.
+ const filtradas=sols
  async function salvarSol(s:Sol){
   const e=edicoes[s.id];setBusy(true);setErro('');setAviso('')
   const valor=e.valor.trim()===''?null:Number(e.valor.replace(',','.'))
@@ -72,11 +73,11 @@ export default function AdminExtras({ embedded = false, section }: { embedded?: 
   <main className={embedded ? "space-y-5" : "mx-auto max-w-7xl space-y-5 px-4 py-6 md:px-8"}>
    {!embedded && <nav className="flex flex-wrap gap-2"><Link to="/admin/solicitacoes" className={'rounded-lg px-4 py-2 text-sm font-semibold '+(aba==='solicitacoes'?'bg-orange-500 text-black':'bg-white/5 text-slate-300')}>Solicitações</Link><Link to="/admin/recursos" className={'rounded-lg px-4 py-2 text-sm font-semibold '+(aba==='recursos'?'bg-orange-500 text-black':'bg-white/5 text-slate-300')}>Recursos exclusivos</Link></nav>}
    {erro&&<p role="alert" className="rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{erro}</p>}{aviso&&<p role="status" aria-live="polite" className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-300">{aviso}</p>}
-   {aba==='solicitacoes'?<section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Solicitações dos clientes</h2><p className="text-sm text-slate-400">Avalie pedidos, defina valores e atualize o andamento.</p></div><select aria-label="Filtrar solicitações desta página por status" className={campo+' max-w-xs'} value={filtro} onChange={e=>setFiltro(e.target.value)}><option value="todas">Todos os status (nesta página)</option>{status.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
-    <AdminPaginacao id="admin-solicitacoes" rotuloBusca="Buscar solicitação" placeholder="Título ou descrição..." ajuda="A busca no servidor cobre título e descrição. O filtro de status acima vale só para a página atual." paginacao={paginacaoSols} meta={metaSols} carregando={carregandoSols} />
+   {aba==='solicitacoes'?<section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Solicitações dos clientes</h2><p className="text-sm text-slate-400">Avalie pedidos, defina valores e atualize o andamento.</p></div><select aria-label="Filtrar solicitações por status" className={campo+' max-w-xs'} value={filtro} onChange={e=>{setFiltro(e.target.value);paginacaoSols.primeiraPagina()}}><option value="todas">Todos os status</option>{status.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
+    <AdminPaginacao id="admin-solicitacoes" rotuloBusca="Buscar solicitação" placeholder="Título ou descrição..." ajuda="A busca no servidor cobre título e descrição, combinada com o filtro de status acima." paginacao={paginacaoSols} meta={metaSols} carregando={carregandoSols} />
     {carregandoSols&&<p role="status" aria-live="polite" className="rounded-xl border border-white/10 p-6 text-center text-sm text-slate-400">Carregando solicitações...</p>}
     {filtradas.map(s=>{const e=edicoes[s.id]??{status:s.status,valor:'',resposta:''};return <article key={s.id} className="space-y-3 rounded-2xl border border-white/10 bg-[#101925] p-5"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-xs font-semibold text-orange-400">{s.oficinas?.nome??'Oficina'} · {s.escopo==='exclusivo'?'Solicitação exclusiva':'Pode ser geral'}</p><h3 className="mt-1 text-lg font-bold">{s.titulo}</h3></div><span className="text-xs text-slate-500">{new Date(s.criado_em).toLocaleDateString('pt-BR')}</span></div><p className="whitespace-pre-wrap text-sm text-slate-300">{s.descricao}</p><div className="grid gap-3 md:grid-cols-3"><label className="text-xs text-slate-400">Status<select className={campo+' mt-1'} value={e.status} onChange={ev=>setEdicoes(p=>({...p,[s.id]:{...e,status:ev.target.value}}))}>{status.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label className="text-xs text-slate-400">Valor estimado (R$)<input className={campo+' mt-1'} inputMode="decimal" value={e.valor} onChange={ev=>setEdicoes(p=>({...p,[s.id]:{...e,valor:ev.target.value}}))} placeholder="Deixe vazio se gratuito"/></label><label className="text-xs text-slate-400">Tipo<p className="mt-2 text-sm text-slate-200">{s.categoria==='melhoria'?'Melhoria':s.categoria==='correcao'?'Correção':'Dúvida'}</p></label></div><label className="block text-xs text-slate-400">Resposta para o cliente<textarea className={campo+' mt-1'} rows={2} value={e.resposta} onChange={ev=>setEdicoes(p=>({...p,[s.id]:{...e,resposta:ev.target.value}}))}/></label><button disabled={busy} onClick={()=>void salvarSol(s)} className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">Salvar atualização</button></article>})}
-    {!carregandoSols&&filtradas.length===0&&<p className="rounded-xl border border-dashed border-white/10 p-8 text-center text-slate-400">{estadoSols.busca?'Nenhuma solicitação encontrada para esta busca nesta página.':'Nenhuma solicitação neste filtro nesta página.'}</p>}
+    {!carregandoSols&&filtradas.length===0&&<p className="rounded-xl border border-dashed border-white/10 p-8 text-center text-slate-400">{estadoSols.busca?'Nenhuma solicitação encontrada para esta busca e filtro.':'Nenhuma solicitação neste filtro.'}</p>}
    </section>:<section className="space-y-4"><div><h2 className="text-lg font-bold">Recursos exclusivos por oficina</h2><p className="text-sm text-slate-400">Cadastre e libere permissões de módulos somente para a oficina selecionada.</p></div>
     <div className="rounded-2xl border border-white/10 bg-[#101925] p-5"><label className="block text-sm text-slate-300">Oficina<select aria-label="Oficina dos recursos exclusivos" disabled={carregandoOficinas||oficinas.length===0} className={campo+' mt-1'} value={selecionada} onChange={e=>trocarOficina(e.target.value)}>{oficinas.length===0&&<option value="">{carregandoOficinas?'Carregando oficinas...':'Nenhuma oficina cadastrada'}</option>}{oficinas.map(o=><option key={o.id} value={o.id}>{o.nome}</option>)}</select></label>
      <div className="mt-5 grid gap-3 md:grid-cols-3"><label className="text-xs text-slate-400">Nome do recurso<input className={campo+' mt-1'} value={nome} onChange={e=>setNome(e.target.value)} placeholder="Estoque avançado"/></label><label className="text-xs text-slate-400">Chave técnica<input className={campo+' mt-1'} value={chave} onChange={e=>setChave(e.target.value)} placeholder="estoque_avancado"/></label><label className="text-xs text-slate-400">Descrição<input className={campo+' mt-1'} value={descricao} onChange={e=>setDescricao(e.target.value)} placeholder="Módulo contratado"/></label></div><button disabled={busy} onClick={()=>void criarFlag()} className="mt-3 rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-bold text-black disabled:opacity-50">Cadastrar recurso</button>
