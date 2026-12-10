@@ -175,7 +175,7 @@ test("public photo proxy returns private bytes only for a photo belonging to the
     req: {
       method: "GET",
       path: "/quote/" + "f".repeat(64) + "/photos/photo-1",
-      headers: { origin: "https://oficiodomotor.github.io" },
+      headers: { origin: "https://oficiodomotor.pages.dev" },
     },
     res: {},
     tables,
@@ -202,7 +202,7 @@ test("public photo proxy returns private bytes only for a photo belonging to the
   assert.equal(response.headers.get("content-type"), "image/jpeg");
   assert.equal(
     response.headers.get("access-control-allow-origin"),
-    "https://oficiodomotor.github.io",
+    "https://oficiodomotor.pages.dev",
   );
   assert.deepEqual(
     Array.from(new Uint8Array(await response.arrayBuffer())),

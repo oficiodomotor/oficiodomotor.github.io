@@ -5,6 +5,7 @@ const DATABASE_ID = "6b15f77b001bcdeef805";
 const PUBLIC_PHOTO_ORIGINS = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
+  "https://oficiodomotor.pages.dev",
   "https://oficiodomotor.github.io",
 ]);
 const TABLES = {

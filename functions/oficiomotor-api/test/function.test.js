@@ -50,11 +50,11 @@ test("health route is minimal and returns no identity or office data", async () 
   );
 });
 
-test("GitHub Pages production origin receives CORS permission", async () => {
+test("Cloudflare Pages production origin receives CORS permission", async () => {
   const context = makeContext({
     method: "GET",
     path: "/health",
-    headers: { origin: "https://oficiodomotor.github.io" },
+    headers: { origin: "https://oficiodomotor.pages.dev" },
   });
 
   await context.execute();
@@ -62,7 +62,7 @@ test("GitHub Pages production origin receives CORS permission", async () => {
   assert.equal(context.result.status, 200);
   assert.equal(
     context.result.headers["access-control-allow-origin"],
-    "https://oficiodomotor.github.io",
+    "https://oficiodomotor.pages.dev",
   );
 });
 test("unknown origins do not receive CORS permission", async () => {

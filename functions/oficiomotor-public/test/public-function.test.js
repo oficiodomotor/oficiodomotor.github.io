@@ -97,16 +97,16 @@ test("preflight allows only the explicit local browser origin", async () => {
 });
 
 
-test("registered GitHub Pages production origin receives the public quote CORS header", async () => {
+test("registered Cloudflare Pages production origin receives the public quote CORS header", async () => {
   const state = context({
     method: "GET",
     path: "/health",
-    headers: { origin: "https://oficiodomotor.github.io" },
+    headers: { origin: "https://oficiodomotor.pages.dev" },
   });
   await state.execute();
   assert.equal(state.result.status, 200);
   assert.equal(
     state.result.headers["access-control-allow-origin"],
-    "https://oficiodomotor.github.io",
+    "https://oficiodomotor.pages.dev",
   );
 });
