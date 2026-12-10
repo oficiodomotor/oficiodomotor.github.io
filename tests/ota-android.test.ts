@@ -17,6 +17,8 @@ function distDeTeste() {
   mkdirSync(join(dist, 'downloads'))
   writeFileSync(join(dist, 'downloads', 'OficioDoMotor.apk'), 'apk nao entra no bundle')
   writeFileSync(join(dist, '404.html'), 'fallback nao entra no bundle')
+  mkdirSync(join(dist, 'videos'))
+  writeFileSync(join(dist, 'videos', 'promocional.mp4'), 'video nao entra no bundle')
   return dist
 }
 
@@ -48,6 +50,7 @@ describe('geração do OTA Android', () => {
     expect(textoBundle).not.toContain('ota/android')
     expect(textoBundle).not.toContain('downloads/')
     expect(textoBundle).not.toContain('404.html')
+    expect(textoBundle).not.toContain('.mp4')
   })
 
   it('é determinístico: mesmo conteúdo gera mesma versão e mesmo hash', () => {

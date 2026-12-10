@@ -106,6 +106,11 @@ function listarArquivos(distDir) {
       if (relativo === 'ota' || relativo.startsWith('ota/')) continue
       if (relativo === 'downloads' || relativo.startsWith('downloads/')) continue
       if (relativo === '404.html') continue
+      // Vídeos promocionais da landing ficam fora: somam ~25 MB, o que
+      // estoura o limite de 25 MiB por arquivo do Cloudflare Pages e
+      // faria cada atualização OTA baixar dezenas de MB. No app, o
+      // vídeo da página pública simplesmente não carrega via OTA.
+      if (/\.(mp4|webm|mov)$/i.test(relativo)) continue
       if (entrada.isDirectory()) visitar(caminho)
       else if (entrada.isFile()) arquivos.push({ nome: relativo, caminho })
     }
