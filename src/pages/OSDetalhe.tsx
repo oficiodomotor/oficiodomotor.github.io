@@ -27,7 +27,8 @@ type OS = {
   criado_em: string
   cliente_id: string
   oficina_id: string
-  token_publico?: string
+  // O token do link público não é guardado nem devolvido pelo servidor
+  // (só o hash); ele existe apenas em memória ao ser gerado.
   token_publico_expira_em?: string
   moto_id: string
   mecanico_id: string | null
@@ -143,6 +144,7 @@ export default function OSDetalhe() {
   const [capturandoCamera, setCapturandoCamera] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const [renovandoLink, setRenovandoLink] = useState(false)
+  const [tokenLinkAtual, setTokenLinkAtual] = useState<string | null>(null)
   const [revisaoRetornoApp, setRevisaoRetornoApp] = useState(0)
   const [funcionarios, setFuncionarios] = useState<{ id: string; nome: string }[]>([])
   const [historicoAtribuicao, setHistoricoAtribuicao] = useState<{ id: string; funcionario_id: string | null; criado_em: string }[]>([])
@@ -417,7 +419,7 @@ export default function OSDetalhe() {
           .from('ordens_servico')
           .select(funcionario
             ? 'id, numero, status, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)'
-            : 'id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico, token_publico_expira_em, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
+            : 'id, numero, status, valor_total, defeito_relatado, km_entrada, criado_em, cliente_id, moto_id, mecanico_id, oficina_id, token_publico_expira_em, clientes!ordens_servico_cliente_id_fkey(nome, telefone), motos!ordens_servico_moto_id_fkey(placa, marca, modelo, tipo_veiculo)')
           .eq('id', id)
           .single(),
         (funcionario
@@ -922,13 +924,40 @@ export default function OSDetalhe() {
     if (!ok) setErro('Não foi possível abrir a impressão neste aparelho. Abra o atendimento no navegador do computador ou do celular e tente novamente.')
   }
 
-  async function copiarLink() {
-    if (!os) return
-    if (os.token_publico_expira_em && new Date(os.token_publico_expira_em).getTime() <= Date.now()) {
-      setErro('Este link expirou. Gere um novo link antes de compartilhar.')
-      return
+  // Por segurança, o servidor guarda só o hash do token: o link em claro
+  // não pode ser recuperado depois. Reenviar (WhatsApp, copiar, abrir)
+  // gera um link novo e invalida o anterior na hora.
+  async function gerarNovoLink(): Promise<string | null> {
+    if (!os || renovandoLink) return null
+    if (!window.confirm('Gerar um novo link de orçamento? O link anterior deixará de funcionar na hora e o novo será válido por 30 dias.')) return null
+    setRenovandoLink(true)
+    setErro('')
+    try {
+      const { data, error } = await supabase.rpc('renovar_link_orcamento', { p_os_id: os.id })
+      if (error) throw error
+      if (typeof data !== 'string' || data === 'nao_permitido') throw new Error('Não foi possível gerar um novo link. Verifique se você é o dono da oficina.')
+      setTokenLinkAtual(data)
+      setOs((atual) => atual ? { ...atual, token_publico_expira_em: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() } : atual)
+      return data
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível gerar um novo link.')
+      return null
+    } finally {
+      setRenovandoLink(false)
     }
-    const link = `${urlSite()}orcamento/${os.token_publico}`
+  }
+
+  async function tokenParaReenvio(): Promise<string | null> {
+    if (!os) return null
+    const expirado = os.token_publico_expira_em && new Date(os.token_publico_expira_em).getTime() <= Date.now()
+    if (tokenLinkAtual && !expirado) return tokenLinkAtual
+    return gerarNovoLink()
+  }
+
+  async function copiarLink() {
+    const token = await tokenParaReenvio()
+    if (!token) return
+    const link = `${urlSite()}orcamento/${token}`
     try {
       await navigator.clipboard.writeText(link)
       setCopiado(true)
@@ -939,20 +968,7 @@ export default function OSDetalhe() {
   }
 
   async function renovarLink() {
-    if (!os || renovandoLink) return
-    if (!window.confirm('Gerar um novo link de orçamento? O link anterior deixará de funcionar e o novo será válido por 30 dias.')) return
-    setRenovandoLink(true)
-    setErro('')
-    try {
-      const { data, error } = await supabase.rpc('renovar_link_orcamento', { p_os_id: os.id })
-      if (error) throw error
-      if (typeof data !== 'string' || data === 'nao_permitido') throw new Error('Não foi possível renovar este link. Verifique se você é o dono da oficina e se o orçamento ainda está aberto.')
-      setOs((atual) => atual ? { ...atual, token_publico: data, token_publico_expira_em: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() } : atual)
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível gerar um novo link.')
-    } finally {
-      setRenovandoLink(false)
-    }
+    await gerarNovoLink()
   }
 
   function dadosMsg() {
@@ -960,16 +976,25 @@ export default function OSDetalhe() {
     return { cliente: os.clientes?.nome ?? '', marca: os.motos?.marca, modelo: os.motos?.modelo, placa: os.motos?.placa ?? '', tipoVeiculo: os.motos?.tipo_veiculo }
   }
 
-  function enviarOrcamentoWhats() {
+  async function enviarOrcamentoWhats() {
     const d = dadosMsg()
     if (!os || !d) return
-    if (os.token_publico_expira_em && new Date(os.token_publico_expira_em).getTime() <= Date.now()) {
-      setErro('Este link expirou. Gere um novo link antes de enviar ao cliente.')
+    // Abre a janela já no clique para o navegador não bloquear o WhatsApp
+    // depois da geração do novo link.
+    const janela = tokenLinkAtual ? null : window.open('', '_blank')
+    if (janela) janela.opener = null
+    const token = await tokenParaReenvio()
+    if (!token) {
+      janela?.close()
       return
     }
-    const link = linkWhatsApp(os.clientes?.telefone, msgOrcamento(d, `${urlSite()}orcamento/${os.token_publico}`, perfil?.oficina.msg_orcamento))
-    if (!link) return setErro('O cliente não tem um telefone válido com DDD. Corrija no cadastro do cliente.')
-    window.open(link, '_blank', 'noopener')
+    const link = linkWhatsApp(os.clientes?.telefone, msgOrcamento(d, `${urlSite()}orcamento/${token}`, perfil?.oficina.msg_orcamento))
+    if (!link) {
+      janela?.close()
+      return setErro('O cliente não tem um telefone válido com DDD. Corrija no cadastro do cliente.')
+    }
+    if (janela) janela.location.href = link
+    else window.open(link, '_blank', 'noopener')
     if (os.status === 'orcamento') mudarStatus('aguardando_aprovacao')
   }
 
@@ -1282,19 +1307,20 @@ export default function OSDetalhe() {
       {!funcionario && <div className="ofm-os-summary space-y-2">
         <h2 className="text-lg font-bold text-gray-800">Mostre o orçamento ao cliente</h2>
         <p className="text-sm text-gray-600">Envie um link pelo WhatsApp. O cliente vê os valores e pode aprovar ou recusar, sem criar conta.</p>
-        <button className="w-full rounded-lg bg-green-600 px-4 py-3 font-semibold text-white" onClick={enviarOrcamentoWhats}>
-          Enviar orçamento por WhatsApp
+        <p className="text-sm text-gray-600">Por segurança, o link não fica guardado no sistema. Para reenviar, um novo link é gerado e o anterior deixa de funcionar na hora.</p>
+        <button className="w-full rounded-lg bg-green-600 px-4 py-3 font-semibold text-white disabled:opacity-50" onClick={enviarOrcamentoWhats} disabled={renovandoLink}>
+          {tokenLinkAtual ? 'Enviar orçamento por WhatsApp' : 'Gerar novo link e enviar por WhatsApp'}
         </button>
         {(os.status === 'pronto' || os.status === 'entregue') && (
           <button className="w-full rounded-lg bg-green-100 px-4 py-3 font-semibold text-green-800" onClick={avisarProntaWhats}>
             Avisar cliente: veículo pronto
           </button>
         )}
-        {os.token_publico_expira_em && <p className="text-xs text-gray-500">Link válido até {new Date(os.token_publico_expira_em).toLocaleString('pt-BR')}</p>}
-        {(os.status === 'orcamento' || os.status === 'aguardando_aprovacao') && <button className="w-full rounded-lg bg-orange-100 px-4 py-2 font-semibold text-orange-800 disabled:opacity-50" onClick={renovarLink} disabled={renovandoLink}>{renovandoLink ? 'Gerando novo link...' : 'Gerar novo link (30 dias)'}</button>}
+        {os.token_publico_expira_em && <p className="text-xs text-gray-500">{tokenLinkAtual ? 'Link gerado agora, válido até ' : 'Link atual válido até '}{new Date(os.token_publico_expira_em).toLocaleString('pt-BR')}</p>}
+        <button className="w-full rounded-lg bg-orange-100 px-4 py-2 font-semibold text-orange-800 disabled:opacity-50" onClick={renovarLink} disabled={renovandoLink}>{renovandoLink ? 'Gerando novo link...' : 'Gerar novo link (30 dias) — invalida o anterior'}</button>
         <div className="flex gap-2">
-          <button className={botao + ' flex-1'} onClick={copiarLink}>{copiado ? 'Link copiado!' : 'Copiar link'}</button>
-          <a className="flex-1 rounded-lg bg-gray-100 px-4 py-2 text-center text-gray-800" href={`${import.meta.env.BASE_URL}orcamento/${os.token_publico}`} target="_blank" rel="noreferrer">Abrir</a>
+          <button className={botao + ' flex-1'} onClick={copiarLink} disabled={renovandoLink}>{copiado ? 'Link copiado!' : tokenLinkAtual ? 'Copiar link' : 'Gerar novo link e copiar'}</button>
+          {tokenLinkAtual && <a className="flex-1 rounded-lg bg-gray-100 px-4 py-2 text-center text-gray-800" href={`${import.meta.env.BASE_URL}orcamento/${tokenLinkAtual}`} target="_blank" rel="noreferrer">Abrir</a>}
         </div>
       </div>}
     </div>

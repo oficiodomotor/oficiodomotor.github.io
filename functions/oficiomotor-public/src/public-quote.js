@@ -1,5 +1,6 @@
 import { Query } from "node-appwrite";
 import { GoogleDriveClient } from "./google-drive.js";
+import { publicTokenStoredValues } from "./public-token.js";
 
 const DATABASE_ID = "6b15f77b001bcdeef805";
 const PUBLIC_PHOTO_ORIGINS = new Set([
@@ -62,7 +63,7 @@ async function findOrder(tables, token) {
   const result = await tables.listRows({
     databaseId: DATABASE_ID,
     tableId: TABLES.ordens_servico,
-    queries: [Query.equal("token_publico", token), Query.limit(1)],
+    queries: [Query.equal("token_publico", publicTokenStoredValues(token)), Query.limit(1)],
     total: false,
   });
   return result.rows[0] ?? null;
@@ -214,7 +215,7 @@ export async function respondQuote(tables, token, approve) {
     tableId: TABLES.ordens_servico,
     data,
     queries: [
-      Query.equal("token_publico", token),
+      Query.equal("token_publico", publicTokenStoredValues(token)),
       Query.greaterThan("token_publico_expira_em", new Date().toISOString()),
       Query.equal("status", ["orcamento", "aguardando_aprovacao"]),
     ],

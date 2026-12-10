@@ -7,6 +7,7 @@ import {
   isSubscriptionWritable,
   brazilToday,
 } from "./domain.js";
+import { hashPublicToken } from "./public-token.js";
 
 const DB = "6b15f77b001bcdeef805";
 const T = Object.freeze({
@@ -90,6 +91,14 @@ function normalizeMoneyRow(row, fields) {
     }
   }
   return result;
+}
+
+// O token/hash do link público nunca sai em respostas de lista, detalhe ou
+// status: o link em claro só é devolvido no momento em que é gerado.
+function withoutPublicToken(row) {
+  if (!row || typeof row !== "object") return row;
+  const { token_publico: _ignored, ...rest } = row;
+  return rest;
 }
 
 function normalizeClient(row) {
@@ -621,7 +630,7 @@ async function buildOrderDetail(tables, profile, orderId) {
   ]);
 
   return {
-    ...normalizeMoneyRow(order, [["valor_total", "valor_total_centavos"]]),
+    ...withoutPublicToken(normalizeMoneyRow(order, [["valor_total", "valor_total_centavos"]])),
     clientes: { nome: client.nome, telefone: client.telefone },
     motos: {
       placa: motorcycle.placa,
@@ -653,7 +662,7 @@ async function listOrders(tables, profile) {
     const client = clientMap.get(order.cliente_id);
     const motorcycle = motorcycleMap.get(order.moto_id);
     return {
-      ...normalizeMoneyRow(order, [["valor_total", "valor_total_centavos"]]),
+      ...withoutPublicToken(normalizeMoneyRow(order, [["valor_total", "valor_total_centavos"]])),
       clientes: client ? { nome: client.nome } : null,
       motos: motorcycle
         ? { placa: motorcycle.placa, modelo: motorcycle.modelo }
@@ -682,6 +691,9 @@ async function createOrder(tables, profile, body) {
 
   const orderId = ID.unique();
   const now = new Date().toISOString();
+  // Só o hash vai para o banco; o token em claro é devolvido uma única vez,
+  // nesta resposta de criação, para montar o link do cliente.
+  const publicToken = randomBytes(32).toString("hex");
   const data = {
     oficina_id: profile.oficina.id,
     numero: number,
@@ -693,7 +705,7 @@ async function createOrder(tables, profile, body) {
     status: "orcamento",
     valor_total: "0.00",
     valor_total_centavos: 0,
-    token_publico: randomBytes(32).toString("hex"),
+    token_publico: hashPublicToken(publicToken),
     token_publico_expira_em: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
     estoque_baixado: false,
     aprovado_em: null,
@@ -718,7 +730,7 @@ async function createOrder(tables, profile, body) {
     numero: number,
     status: "orcamento",
     valor_total: 0,
-    token_publico: data.token_publico,
+    token_publico: publicToken,
   };
 }
 
@@ -729,7 +741,7 @@ async function updateOrderStatus(tables, profile, orderId, nextStatus) {
   }
 
   const order = await getOwned(tables, "ordens_servico", orderId, profile.oficina.id);
-  if (order.status === nextStatus) return order;
+  if (order.status === nextStatus) return withoutPublicToken(order);
 
   const now = new Date().toISOString();
   const data = { status: nextStatus };
@@ -817,7 +829,9 @@ async function updateOrderStatus(tables, profile, orderId, nextStatus) {
 
   operations.push(updateOperation("ordens_servico", orderId, data));
   await startTransaction(tables, operations);
-  return getOwned(tables, "ordens_servico", orderId, profile.oficina.id);
+  return withoutPublicToken(
+    await getOwned(tables, "ordens_servico", orderId, profile.oficina.id),
+  );
 }
 
 async function stockOperationsForItemChange(
@@ -2127,9 +2141,10 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
     officeWriteCheck(profile);
     ownerCheck(profile);
     const order = await getOwned(tables, "ordens_servico", parts[1], profile.oficina.id);
-    if (!["orcamento", "aguardando_aprovacao"].includes(order.status)) {
-      fail(409, "quote_already_answered", "Só é possível renovar o link de uma OS que ainda aguarda resposta.");
-    }
+    // Reenvio sempre gera um link novo (o anterior é invalidado ao
+    // substituir o hash), inclusive após a resposta do cliente: como o
+    // token em claro não fica guardado, não há como recuperar o link
+    // antigo. Responder continua restrito a OS aguardando resposta.
     const token = randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
     await tables.updateRow({
@@ -2137,7 +2152,7 @@ export async function handleBusinessRoute({ req, res, tables, profile, json, dri
       tableId: T.ordens_servico,
       rowId: order.$id,
       data: {
-        token_publico: token,
+        token_publico: hashPublicToken(token),
         token_publico_expira_em: expiresAt,
       },
     });

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { handleBusinessRoute, isKnownBusinessPath } from "../src/business.js";
+
+function storedHash(token) {
+  return "sha256:" + createHash("sha256").update(token, "utf8").digest("base64url");
+}
 
 const ownerProfile = {
   user: { id: "user-1", nome: "Dono", papel: "dono" },
@@ -171,7 +176,7 @@ test("only known business routes are dispatched to authentication", () => {
 });
 
 
-test("creating an order atomically increments the workshop counter and stores a strong public token", async () => {
+test("creating an order atomically increments the workshop counter and stores only the hash of the public token", async () => {
   let staged = [];
   let committed = false;
   const tables = {
@@ -249,6 +254,11 @@ test("creating an order atomically increments the workshop counter and stores a 
     ),
     true,
   );
+  const created = staged.find((op) => op.action === "create" && op.tableId === "6b15fc450003d4ba9d5c");
+  // O banco guarda só o hash; o token em claro só aparece nesta resposta.
+  assert.match(created.data.token_publico, /^sha256:[A-Za-z0-9_-]{43}$/);
+  assert.equal(created.data.token_publico, storedHash(state.result.body.data.token_publico));
+  assert.notEqual(created.data.token_publico, state.result.body.data.token_publico);
 });
 
 test("a status change to in-progress refuses insufficient stock before opening a transaction", async () => {
@@ -646,4 +656,79 @@ test("complete plan can create a reminder and a finance entry", async () => {
   });
   assert.equal(finance.state.result.status, 201);
   assert.equal(created.length, 2);
+});
+
+test("resending a quote link stores only the new hash and invalidates the previous link", async () => {
+  const previousToken = "d".repeat(64);
+  let updated;
+  const tables = {
+    async getRow({ rowId }) {
+      if (rowId === "order-1") {
+        return {
+          $id: "order-1",
+          oficina_id: "office-1",
+          status: "aprovado",
+          token_publico: storedHash(previousToken),
+          token_publico_expira_em: new Date(Date.now() + 86400000).toISOString(),
+        };
+      }
+      return null;
+    },
+    async updateRow(args) {
+      updated = args;
+      return {};
+    },
+  };
+  const { state, json } = makeResponse();
+  await handleBusinessRoute({
+    req: { method: "POST", path: "/orders/order-1/quote-link", bodyJson: {}, headers: {} },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json,
+  });
+  assert.equal(state.result.status, 200);
+  assert.match(state.result.body.token, /^[a-f0-9]{64}$/);
+  assert.notEqual(state.result.body.token, previousToken);
+  assert.equal(updated.data.token_publico, storedHash(state.result.body.token));
+  assert.notEqual(updated.data.token_publico, storedHash(previousToken));
+  assert.ok(updated.data.token_publico_expira_em);
+});
+
+test("order detail never exposes the public token or its hash", async () => {
+  const tables = {
+    async getRow({ rowId }) {
+      if (rowId === "order-1") {
+        return {
+          $id: "order-1",
+          oficina_id: "office-1",
+          cliente_id: "client-1",
+          moto_id: "moto-1",
+          mecanico_id: null,
+          numero: 3,
+          status: "orcamento",
+          valor_total_centavos: 5000,
+          token_publico: storedHash("a".repeat(64)),
+          token_publico_expira_em: new Date(Date.now() + 86400000).toISOString(),
+        };
+      }
+      if (rowId === "client-1") return { $id: "client-1", oficina_id: "office-1", nome: "Cliente", telefone: null };
+      if (rowId === "moto-1") return { $id: "moto-1", oficina_id: "office-1", placa: "ABC1D23", marca: "Honda", modelo: "CG" };
+      return null;
+    },
+    async listRows() {
+      return { rows: [] };
+    },
+  };
+  const { state, json } = makeResponse();
+  await handleBusinessRoute({
+    req: { method: "GET", path: "/orders/order-1", headers: {} },
+    res: {},
+    tables,
+    profile: ownerProfile,
+    json,
+  });
+  assert.equal(state.result.status, 200);
+  assert.equal("token_publico" in state.result.body.data, false);
+  assert.equal(JSON.stringify(state.result.body).includes(storedHash("a".repeat(64))), false);
 });
