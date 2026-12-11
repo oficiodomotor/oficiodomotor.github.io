@@ -107,9 +107,12 @@ export default function NfseOS({
 
   async function emitir() {
     if (!window.confirm(
-      'Emitir a NFS-e da mão de obra (' +
+      'Emitir a nota da mão de obra (' +
         formatarMoeda(estado!.valor_mao_de_obra_centavos / 100) +
-        ') no sistema do Gov? Peças não entram nesta nota.',
+        ')? As peças não entram nesta nota.' +
+        (estado!.ambiente !== 'producao'
+          ? ' Atenção: estamos em modo de teste, então esta nota não vale como nota oficial.'
+          : ''),
     )) return
     setOcupado(true)
     setMsg('')
@@ -120,7 +123,7 @@ export default function NfseOS({
         '/orders/' + ordemId + '/nfse',
         { tomador: { documento: documentoCliente, nome: nomeCliente } },
       )
-      setMsg('NFS-e autorizada' + (resposta.data.numero_nfse ? ' — número ' + resposta.data.numero_nfse : '') + '.')
+      setMsg('Nota da mão de obra emitida' + (resposta.data.numero_nfse ? ' — número ' + resposta.data.numero_nfse : '') + '.')
       await carregar()
     } catch (causa) {
       setErro(causa instanceof Error ? causa.message : 'Não foi possível emitir a NFS-e.')
@@ -169,11 +172,17 @@ export default function NfseOS({
 
   return (
     <div className="ofm-os-summary space-y-3">
-      <h2 className="text-lg font-bold text-gray-800">Nota fiscal de serviço (NFS-e)</h2>
+      <h2 className="text-lg font-bold text-gray-800">Nota da mão de obra (NFS-e)</h2>
+      {estado?.ativa && estado.ambiente !== 'producao' && (
+        <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800" role="status">
+          <strong>Modo de teste:</strong> a nota emitida aqui é só para testar e{' '}
+          <strong>não vale como nota oficial</strong>.
+        </p>
+      )}
       {estado && (
         <p className="text-sm text-gray-600">
-          Mão de obra desta OS: {formatarMoeda(estado.valor_mao_de_obra_centavos / 100)}.
-          As peças não entram na nota de serviço.
+          Valor da mão de obra nesta OS: {formatarMoeda(estado.valor_mao_de_obra_centavos / 100)}.
+          É só esse valor que vai nesta nota; as peças têm nota separada.
         </p>
       )}
       {msg && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">{msg}</p>}
@@ -181,23 +190,23 @@ export default function NfseOS({
 
       {!dono && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Somente o dono da oficina pode emitir a NFS-e. Peça ao dono para abrir esta OS
+          Somente o dono da oficina pode emitir esta nota. Peça ao dono para abrir esta OS
           com a conta dele.
         </p>
       )}
       {dono && !planoCompleto && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          A NFS-e faz parte do Plano Completo. Esta oficina ainda não está nesse plano,
-          por isso o botão de emissão não é liberado.
+          Emitir nota faz parte do Plano Completo. Esta oficina ainda não está nesse plano,
+          por isso o botão de emissão fica bloqueado.
         </p>
       )}
       {dono && planoCompleto && carregando && !estado && (
-        <p className="text-sm text-gray-600" role="status">Carregando a NFS-e desta OS…</p>
+        <p className="text-sm text-gray-600" role="status">Carregando a nota desta OS…</p>
       )}
       {dono && planoCompleto && erroCarregamento && (
         <div className="space-y-2">
           <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
-            Não foi possível carregar a NFS-e desta OS: {erroCarregamento}
+            Não foi possível carregar a nota desta OS: {erroCarregamento}
           </p>
           <button className={botaoSecundario} onClick={() => void carregar()} disabled={carregando}>
             Tentar novamente
@@ -206,37 +215,37 @@ export default function NfseOS({
       )}
       {semMaoDeObra && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Esta OS não tem item de serviço (mão de obra) com valor, por isso não há NFS-e
-          para emitir. Peças não entram na nota de serviço.
+          Esta OS não tem mão de obra com valor, então não há nota de serviço para emitir.
+          Se houver peças, elas vão na nota das peças, logo abaixo.
         </p>
       )}
       {estado && !estado.schema_pronto && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          As tabelas fiscais do servidor não estão acessíveis ou estão incompletas.
-          A emissão libera depois que essa configuração for concluída.
+          Ainda estamos preparando esta parte do sistema. Não precisa fazer nada agora:
+          volte mais tarde para emitir.
         </p>
       )}
       {faltaCadastro && estado?.schema_pronto && !semMaoDeObra && (
         <div className="space-y-2">
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-            Falta preencher o cadastro fiscal da oficina e enviar o certificado A1.
-            Faça isso em Configurações → Nota fiscal de serviço (NFS-e); depois o botão
-            de emissão libera nesta OS.
+            Antes de emitir, faltam os passos 1 e 2: preencher os dados da oficina e
+            enviar o certificado A1. Faça isso em Configurações → Nota da mão de obra
+            (NFS-e). Depois volte a esta OS e o botão libera.
           </p>
           <button className={botao + ' w-full'} disabled>
-            Emitir NFS-e da mão de obra
+            Emitir nota da mão de obra
           </button>
         </div>
       )}
       {faltaCertificado && !semMaoDeObra && (
         <div className="space-y-2">
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-            O cadastro fiscal está salvo, mas falta enviar o certificado A1 e a senha em
-            Configurações → Nota fiscal de serviço (NFS-e). Depois o botão de emissão
-            libera nesta OS.
+            Os dados da oficina já estão salvos (passo 1). Falta o passo 2: enviar o
+            certificado A1 e a senha em Configurações → Nota da mão de obra (NFS-e).
+            Depois volte a esta OS e o botão libera.
           </p>
           <button className={botao + ' w-full'} disabled>
-            Emitir NFS-e da mão de obra
+            Emitir nota da mão de obra
           </button>
         </div>
       )}
@@ -244,7 +253,7 @@ export default function NfseOS({
       {documento?.status === 'autorizada' && (
         <div className="space-y-2">
           <p className="text-sm font-medium text-green-800">
-            NFS-e autorizada{documento.numero_nfse ? ' — número ' + documento.numero_nfse : ''}.
+            Nota da mão de obra emitida{documento.numero_nfse ? ' — número ' + documento.numero_nfse : ''}.
           </p>
           {documento.chave_acesso && (
             <p className="break-all text-xs text-gray-500">Chave: {documento.chave_acesso}</p>
@@ -252,12 +261,12 @@ export default function NfseOS({
           <div className="flex flex-wrap gap-2">
             {documento.tem_pdf && (
               <button className={botaoSecundario} onClick={() => baixar('pdf')} disabled={ocupado}>
-                Baixar PDF (DANFSe)
+                Baixar PDF da nota
               </button>
             )}
             {documento.tem_xml && (
               <button className={botaoSecundario} onClick={() => baixar('xml')} disabled={ocupado}>
-                Baixar XML
+                Baixar XML (arquivo oficial da nota)
               </button>
             )}
             <button className={botaoSecundario} onClick={cancelar} disabled={ocupado}>
@@ -268,20 +277,20 @@ export default function NfseOS({
       )}
 
       {documento?.status === 'cancelada' && (
-        <p className="text-sm font-medium text-gray-700">A NFS-e desta OS foi cancelada.</p>
+        <p className="text-sm font-medium text-gray-700">A nota da mão de obra desta OS foi cancelada.</p>
       )}
 
       {documento?.status === 'rejeitada' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          A última tentativa foi rejeitada pela SEFIN
-          {documento.erro_mensagem ? ': ' + documento.erro_mensagem : ''}. Corrija e tente de novo.
+          O Gov não aceitou a última tentativa
+          {documento.erro_mensagem ? ': ' + documento.erro_mensagem : ''}. Corrija o dado indicado e tente de novo; nenhuma nota foi emitida nessa tentativa.
         </p>
       )}
 
       {documento?.status === 'enviada' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Envio anterior sem confirmação. Ao tentar de novo, o sistema confere no Gov
-          antes de emitir outra nota.
+          A tentativa anterior ficou sem resposta do Gov. Ao tentar de novo, o sistema
+          confere primeiro se a nota já saiu, para não emitir duas vezes.
         </p>
       )}
 
@@ -289,7 +298,7 @@ export default function NfseOS({
         podeEmitir ? (
           <div className="space-y-3">
             <label className="block text-sm font-medium text-gray-700">
-              CPF ou CNPJ do cliente (tomador)
+              CPF ou CNPJ do cliente que vai receber a nota
               <input
                 className={campo}
                 value={documentoCliente}
@@ -306,12 +315,13 @@ export default function NfseOS({
               />
             </label>
             <button className={botao + ' w-full'} onClick={emitir} disabled={ocupado}>
-              Emitir NFS-e da mão de obra
+              Emitir nota da mão de obra
             </button>
           </div>
         ) : !semMaoDeObra && !faltaCadastro && !faltaCertificado ? (
           <p className="text-sm text-gray-600">
-            A emissão está desligada no servidor. O cadastro fiscal fica em Configurações.
+            A emissão ainda não foi liberada neste sistema. Enquanto isso, você já pode
+            deixar os passos 1 e 2 prontos em Configurações.
           </p>
         ) : null
       )}

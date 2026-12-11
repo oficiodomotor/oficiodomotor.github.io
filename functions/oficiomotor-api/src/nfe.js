@@ -151,7 +151,7 @@ function schemaFailNfe() {
   fail(
     503,
     "nfe_schema_not_configured",
-    "As tabelas da NF-e no Appwrite (om_config_nfe e om_documentos_nfe) não estão acessíveis ou estão incompletas. Confira a criação das tabelas e índices (NFE.md).",
+    "Ainda estamos preparando a emissão de notas neste sistema. Não precisa fazer nada agora: tente de novo mais tarde.",
   );
 }
 
@@ -166,7 +166,7 @@ async function nfeCall(operation) {
 
 function requireActive(settings) {
   if (!settings.ativa) {
-    fail(409, "nfe_disabled", "A emissão de NF-e está desligada (NFE_ATIVA).");
+    fail(409, "nfe_disabled", "A emissão da nota das peças ainda não foi liberada neste sistema.");
   }
 }
 

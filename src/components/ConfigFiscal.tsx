@@ -113,7 +113,7 @@ export default function ConfigFiscal() {
         aliquota_simples: form.aliquota_simples || null,
         serie_dps: Number(form.serie_dps || 1),
       })
-      setMsg('Cadastro fiscal salvo.')
+      setMsg('Passo 1 pronto: dados da oficina salvos. Agora faça o passo 2, logo abaixo: enviar o certificado A1.')
       await carregar()
     } catch (causa) {
       setErro(causa instanceof Error ? causa.message : 'Não foi possível salvar o cadastro fiscal.')
@@ -137,7 +137,7 @@ export default function ConfigFiscal() {
       })
       setSenhaCert('')
       setArquivoCert(null)
-      setMsg('Certificado guardado com criptografia. Ele nunca é exibido de volta.')
+      setMsg('Passo 2 pronto: certificado guardado em segurança. Se você também vende peças, faça o passo 3 na seção seguinte.')
       await carregar()
     } catch (causa) {
       setErro(causa instanceof Error ? causa.message : 'Não foi possível enviar o certificado.')
@@ -146,7 +146,7 @@ export default function ConfigFiscal() {
   }
 
   async function removerCertificado() {
-    if (!window.confirm('Remover o certificado guardado? A emissão de NFS-e fica bloqueada até enviar outro.')) return
+    if (!window.confirm('Remover o certificado guardado? Sem ele, nenhuma nota pode ser emitida até você enviar outro.')) return
     setOcupado(true)
     setErro('')
     try {
@@ -163,26 +163,41 @@ export default function ConfigFiscal() {
 
   return (
     <section className="ofm-settings-section space-y-3">
-      <h2 className="text-lg font-bold text-gray-800">Nota fiscal de serviço (NFS-e)</h2>
+      <h2 className="text-lg font-bold text-gray-800">Nota da mão de obra (NFS-e) — passos 1 e 2</h2>
       <p className="text-sm text-gray-600">
-        Emissão direta no sistema nacional do Gov, só da mão de obra da OS entregue.
-        Peças não entram nesta nota.
+        Esta é a nota do <strong>serviço</strong> que você fez (a mão de obra). As peças
+        têm uma nota separada, na seção seguinte. Para deixar tudo pronto, siga nesta ordem:
       </p>
+      <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-700">
+        <li><strong>Passo 1:</strong> preencha os dados da sua oficina aqui embaixo e salve.</li>
+        <li><strong>Passo 2:</strong> envie o certificado A1 (explicado mais abaixo nesta seção).</li>
+        <li><strong>Passo 3:</strong> só se você vende peças, preencha a seção seguinte (nota das peças).</li>
+        <li><strong>Passo 4:</strong> com a OS entregue, abra a OS e toque no botão de emitir a nota.</li>
+      </ol>
       {estado && !estado.ativa && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          A emissão está desligada no servidor. Você já pode preencher o cadastro fiscal;
-          o envio do certificado e a emissão liberam quando o recurso for ativado.
+          A emissão ainda não foi liberada neste sistema. Você já pode deixar os passos 1 e 2
+          prontos; por enquanto, nenhuma nota é emitida aqui.
         </p>
       )}
       {estado && !estado.schema_pronto && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          As tabelas fiscais ainda não foram criadas no banco. O cadastro libera depois dessa etapa.
+          Ainda estamos preparando esta parte do sistema. Não precisa fazer nada agora:
+          volte mais tarde para preencher.
         </p>
       )}
       {estado?.ativa && (
-        <p className="text-sm text-gray-600">
-          Ambiente: {estado.ambiente === 'producao' ? 'produção' : 'produção restrita (testes do Gov)'}.
-        </p>
+        estado.ambiente === 'producao' ? (
+          <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">
+            Modo oficial: as notas emitidas aqui valem de verdade.
+          </p>
+        ) : (
+          <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800" role="status">
+            <strong>Modo de teste:</strong> as notas emitidas agora servem só para testar se
+            está tudo funcionando. Elas <strong>não valem como nota fiscal de verdade</strong> e
+            não devem ser entregues ao cliente como nota oficial.
+          </p>
+        )
       )}
       {msg && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">{msg}</p>}
       {erro && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{erro}</p>}
@@ -192,20 +207,20 @@ export default function ConfigFiscal() {
           <label className={rotulo}>CNPJ da oficina
             <input className={campo} value={form.cnpj ?? ''} onChange={(e) => mudar('cnpj', e.target.value)} inputMode="numeric" required />
           </label>
-          <label className={rotulo}>Razão social
+          <label className={rotulo}>Razão social (nome oficial da empresa no CNPJ)
             <input className={campo} value={form.razao_social ?? ''} onChange={(e) => mudar('razao_social', e.target.value)} required />
           </label>
-          <label className={rotulo}>Regime tributário
+          <label className={rotulo}>Como sua oficina paga imposto (regime tributário) — na dúvida, pergunte ao contador
             <select className={campo} value={form.regime ?? 'simples'} onChange={(e) => mudar('regime', e.target.value)}>
               <option value="mei">MEI</option>
               <option value="simples">Simples Nacional (ME/EPP)</option>
               <option value="normal">Outro regime</option>
             </select>
           </label>
-          <label className={rotulo}>Inscrição municipal (se tiver)
+          <label className={rotulo}>Inscrição municipal (número do cadastro na prefeitura, se tiver)
             <input className={campo} value={form.inscricao_municipal ?? ''} onChange={(e) => mudar('inscricao_municipal', e.target.value)} />
           </label>
-          <label className={rotulo}>Código IBGE do município (7 dígitos)
+          <label className={rotulo}>Código da sua cidade (IBGE, 7 números) — o contador ou a prefeitura informam
             <input className={campo} value={form.codigo_municipio_ibge ?? ''} onChange={(e) => mudar('codigo_municipio_ibge', e.target.value)} inputMode="numeric" required />
           </label>
           <label className={rotulo}>UF
@@ -223,33 +238,39 @@ export default function ConfigFiscal() {
           <label className={rotulo}>Bairro
             <input className={campo} value={form.bairro ?? ''} onChange={(e) => mudar('bairro', e.target.value)} />
           </label>
-          <label className={rotulo}>Código nacional do serviço
+          <label className={rotulo}>Código do serviço (já vem preenchido para manutenção; só mude se o contador pedir)
             <input className={campo} value={form.codigo_servico ?? '140101'} onChange={(e) => mudar('codigo_servico', e.target.value)} inputMode="numeric" />
           </label>
-          <label className={rotulo}>Alíquota do Simples (%) — se souber
+          <label className={rotulo}>Alíquota do Simples (%) — deixe vazio se não souber
             <input className={campo} value={form.aliquota_simples ?? ''} onChange={(e) => mudar('aliquota_simples', e.target.value)} inputMode="decimal" />
           </label>
-          <label className={rotulo}>Alíquota do ISS (%) — se o município pedir
+          <label className={rotulo}>Alíquota do ISS (%) — deixe vazio se não souber
             <input className={campo} value={form.aliquota_iss ?? ''} onChange={(e) => mudar('aliquota_iss', e.target.value)} inputMode="decimal" />
           </label>
-          <label className={rotulo}>Série da DPS
+          <label className={rotulo}>Série da nota — deixe 1, salvo orientação do contador
             <input className={campo} value={form.serie_dps ?? '1'} onChange={(e) => mudar('serie_dps', e.target.value)} inputMode="numeric" />
           </label>
         </div>
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={issRetido} onChange={(e) => setIssRetido(e.target.checked)} />
-          ISS retido pelo tomador
+          O cliente desconta o ISS ao pagar (ISS retido) — só marque se o contador orientar
         </label>
         <button className={botao} type="submit" disabled={ocupado || !estado?.schema_pronto}>
-          Salvar cadastro fiscal
+          Salvar passo 1 — dados da oficina
         </button>
       </form>
 
       <div className="space-y-3 border-t border-gray-200 pt-3">
-        <h3 className="font-semibold text-gray-800">Certificado digital A1</h3>
+        <h3 className="font-semibold text-gray-800">Passo 2 — Certificado digital A1</h3>
+        <p className="text-sm text-gray-600">
+          O certificado A1 é a <strong>assinatura digital da sua oficina</strong>: sem ele, o
+          Gov e a SEFAZ não aceitam a nota. Ele é um arquivo (termina em .pfx ou .p12) com uma
+          senha, comprado em uma empresa certificadora e emitido no CNPJ da oficina. Envie o
+          arquivo e a senha aqui; fica guardado em segurança e nunca é mostrado de volta.
+        </p>
         {certificado?.presente ? (
           <p className="text-sm text-gray-700">
-            Certificado guardado com criptografia
+            Passo 2 pronto: certificado guardado em segurança
             {certificado.validade_fim
               ? ', válido até ' + new Date(certificado.validade_fim).toLocaleDateString('pt-BR')
               : ''}
@@ -257,11 +278,11 @@ export default function ConfigFiscal() {
           </p>
         ) : (
           <p className="text-sm text-gray-600">
-            Nenhum certificado guardado. Ele fica cifrado no servidor e nunca é exibido de volta.
+            Ainda falta o passo 2: nenhum certificado enviado. Sem ele, a nota não pode ser emitida.
           </p>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className={rotulo}>Arquivo .pfx ou .p12
+          <label className={rotulo}>Arquivo do certificado (.pfx ou .p12)
             <input
               className={campo}
               type="file"
@@ -281,7 +302,7 @@ export default function ConfigFiscal() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={botao} type="button" onClick={enviarCertificado} disabled={ocupado || !estado?.ativa}>
-            Enviar certificado
+            Enviar certificado (passo 2)
           </button>
           {certificado?.presente && (
             <button
