@@ -1,7 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-<path d="M64 5 113 23v40c0 29-19 49-49 60C34 112 15 92 15 63V23L64 5Z" fill="none" stroke="#D8B46A" stroke-width="5"/>
-<path d="M64 14 104 29v34c0 24-15 41-40 52C39 104 24 87 24 63V29l40-15Z" fill="none" stroke="#75818A" stroke-width="1.5"/>
-<path d="M37 82V42l27 26 27-26v40" fill="none" stroke="#E8C783" stroke-width="8" stroke-linecap="square" stroke-linejoin="round"/>
-<path d="M64 25v15M47 94h34" fill="none" stroke="#D8B46A" stroke-width="4" stroke-linecap="round"/>
-<path d="M31 31 41 35M97 31 87 35" stroke="#F3E2B8" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F9E9B8"/>
+      <stop offset=".35" stop-color="#E8C783"/>
+      <stop offset=".62" stop-color="#C9A24B"/>
+      <stop offset="1" stop-color="#96742A"/>
+    </linearGradient>
+    <linearGradient id="goldM" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6E3A8"/>
+      <stop offset=".5" stop-color="#E0BE6E"/>
+      <stop offset="1" stop-color="#B08D3A"/>
+    </linearGradient>
+    <linearGradient id="shieldFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17222E"/>
+      <stop offset="1" stop-color="#0A0F15"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".28"/>
+      <stop offset=".45" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Escudo: mesma silhueta da marca original, agora com preenchimento profundo e contorno em gradiente dourado -->
+  <path d="M64 5 113 23v40c0 29-19 49-49 60C34 112 15 92 15 63V23L64 5Z" fill="url(#shieldFill)" stroke="url(#gold)" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M64 5 113 23v40c0 29-19 49-49 60C34 112 15 92 15 63V23L64 5Z" fill="none" stroke="url(#sheen)" stroke-width="4.5" stroke-linejoin="round" opacity=".35"/>
+  <!-- Filete interno, antes cinza: agora champanhe, mais fino e preciso -->
+  <path d="M64 14 104 29v34c0 24-15 41-40 52C39 104 24 87 24 63V29l40-15Z" fill="none" stroke="#C9B48A" stroke-width="1.1" opacity=".55"/>
+
+  <!-- M central: mesmo traço da original, em dourado metálico com junções arredondadas -->
+  <path d="M37 82V42l27 26 27-26v40" fill="none" stroke="url(#goldM)" stroke-width="7" stroke-linecap="square" stroke-linejoin="round"/>
+  <!-- Detalhes verticais/horizontais originais, refinados -->
+  <path d="M64 25v13" fill="none" stroke="url(#gold)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M48 95h32" fill="none" stroke="url(#gold)" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Brilhos nos cantos superiores, mantidos da original -->
+  <path d="M31 31 41 35M97 31 87 35" stroke="#F7E7B5" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>
 </svg>
