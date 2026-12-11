@@ -1,0 +1,52 @@
+/* Redesign premium cinematográfico — identidade do vídeo: preto, dourado e laranja.
+   Só transform/opacity; respeita prefers-reduced-motion. */
+
+/* Hero: Ken Burns lento + entrada escalonada */
+.sp-hero-photo { animation: sp-kenburns 24s ease-in-out infinite alternate; will-change: transform; }
+@keyframes sp-kenburns { from { transform: scale(1.02) translateY(0); } to { transform: scale(1.12) translateY(-1.5%); } }
+.sp-hero-content > * { animation: sp-rise .9s cubic-bezier(.2,.7,.2,1) both; }
+.sp-hero-content > *:nth-child(2) { animation-delay: .12s; }
+.sp-hero-content > *:nth-child(3) { animation-delay: .24s; }
+.sp-hero-content > *:nth-child(4) { animation-delay: .36s; }
+.sp-hero-content > *:nth-child(5) { animation-delay: .48s; }
+@keyframes sp-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
+
+/* Reveal ao rolar */
+[data-reveal] { opacity: 0; transform: translateY(34px); transition: opacity .85s cubic-bezier(.2,.7,.2,1), transform .85s cubic-bezier(.2,.7,.2,1); }
+[data-reveal].is-visible { opacity: 1; transform: none; }
+.sp-flow-grid [data-reveal]:nth-child(2), .sp-feature-grid [data-reveal]:nth-child(2), .sp-access-grid [data-reveal]:nth-child(2) { transition-delay: .12s; }
+.sp-flow-grid [data-reveal]:nth-child(3), .sp-feature-grid [data-reveal]:nth-child(3), .sp-access-grid [data-reveal]:nth-child(3) { transition-delay: .24s; }
+
+/* Imagens e cards: zoom/lift cinematográfico no hover */
+.sp-flow-card, .sp-feature, .sp-plan, .sp-access-card { transition: transform .45s cubic-bezier(.2,.7,.2,1), border-color .45s ease, box-shadow .45s ease, opacity .85s ease; }
+.sp-flow-card:hover, .sp-feature:hover, .sp-access-card:hover { transform: translateY(-6px); border-color: rgba(242,160,61,.45); box-shadow: 0 24px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(242,160,61,.12); }
+.sp-plan:hover { transform: translateY(-6px); box-shadow: 0 28px 60px rgba(0,0,0,.5); }
+.sp-flow-card-image, .sp-editorial-photo img, .sp-photo-break img, .sp-final img { transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+.sp-flow-card:hover .sp-flow-card-image, .sp-editorial-photo:hover img { transform: scale(1.06); }
+.sp-photo-break img { animation: sp-kenburns 30s ease-in-out infinite alternate; }
+.sp-editorial-photo, .sp-photo-break, .sp-video-frame { box-shadow: 0 30px 70px rgba(0,0,0,.5), inset 0 0 0 1px rgba(242,160,61,.14); }
+
+/* Botões: brilho dourado passando */
+.sp-button { position: relative; overflow: hidden; transition: transform .3s ease, box-shadow .3s ease; }
+.sp-button:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(242,160,61,.28); }
+.sp-button::after { content: ''; position: absolute; inset: 0; transform: translateX(-130%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,232,190,.35), transparent); transition: transform .7s ease; pointer-events: none; }
+.sp-button:hover::after { transform: translateX(130%) skewX(-18deg); }
+
+/* App (Android/Windows/web): acabamento dourado e entradas suaves */
+.menu-lateral .item-menu { transition: transform .25s ease, background .25s ease, border-color .25s ease; }
+.menu-lateral .item-menu:hover { transform: translateX(3px); }
+.painel-status-card, .placar { transition: transform .35s cubic-bezier(.2,.7,.2,1), border-color .35s ease, box-shadow .35s ease; }
+.painel-status-card:hover { transform: translateY(-3px); border-color: rgba(242,160,61,.4); box-shadow: 0 16px 36px rgba(0,0,0,.4); }
+.heroi::before { animation: sp-kenburns 26s ease-in-out infinite alternate; }
+.foto-cena { animation: sp-kenburns 28s ease-in-out infinite alternate; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-hero-photo, .sp-photo-break img, .heroi::before, .foto-cena, .sp-hero-content > * { animation: none !important; }
+  [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .sp-flow-card:hover, .sp-feature:hover, .sp-plan:hover, .sp-access-card:hover, .sp-button:hover, .menu-lateral .item-menu:hover, .painel-status-card:hover { transform: none; }
+  .sp-button::after { display: none; }
+}
+@media (max-width: 767px) {
+  .sp-hero-photo { animation-duration: 18s; }
+  [data-reveal] { transform: translateY(20px); }
+}

@@ -76,8 +76,8 @@ export default function Painel() {
     <div className="ofm-dashboard flex flex-col space-y-6">
       <section className={`heroi heroi--${tipoAtendimento}`}>
         <div className="heroi-fotos" aria-hidden="true">
-          {tipoAtendimento !== 'carro' && <img src="/img/oficina-moto-real.jpg" alt="" />}
-          {tipoAtendimento !== 'moto' && <img src="/img/mecanico-carro-real.jpg" alt="" />}
+          {tipoAtendimento !== 'carro' && <img src="/img/premium-orcamento.jpg" alt="" />}
+          {tipoAtendimento !== 'moto' && <img src="/img/premium-hero.jpg" alt="" />}
         </div>
         <div className="heroi-veu" aria-hidden="true" />
         <div className="heroi-conteudo">

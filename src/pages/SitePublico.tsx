@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { linkWhatsAppComercial } from '../lib/comercial'
 import { URL_APK_ANDROID } from '../lib/urlSite'
@@ -24,7 +24,7 @@ const duvidas = [
   ['Como funciona a nota fiscal no sistema?', 'Na ordem de serviço entregue, o dono emite a NFS-e da mão de obra e a NF-e das peças, cada uma separada, como manda a regra fiscal. A emissão é direta no Gov e na SEFAZ, e o XML e o PDF ficam guardados na própria ordem de serviço.'],
   ['O que minha oficina precisa para emitir nota fiscal?', 'CNPJ e certificado digital A1 da oficina. Para a NF-e das peças, também é preciso inscrição estadual e credenciamento para emitir no seu estado. A emissão fica disponível para o dono da oficina no plano Completo.'],
   ['Posso mudar de plano depois?', 'Sim, direto no sistema, sem depender do suporte. Nas configurações, você gera a cobrança Pix do plano desejado e a troca passa a valer após a confirmação do pagamento. A cobrança é mensal via Pix, sem débito automático.'],
-  ['Quais são os preços dos planos?', 'A mensalidade é fixa por oficina: R$ 49,90 no Básico e R$ 79,90 no Completo. Não é cobrada por usuário nem por ordem de serviço.'],
+  ['Quais são os preços dos planos?', 'A mensalidade é fixa por oficina: R$ 49,90 no Básico e R$ 79,90 no Completo. Não é cobrada por cada funcionário que acessa, nem por ordem de serviço.'],
 ]
 
 const navegacao = [
@@ -52,6 +52,13 @@ export default function SitePublico() {
 
   const fecharMenu = () => setMenuAberto(false)
 
+  useEffect(() => {
+    const els = document.querySelectorAll('[data-reveal]')
+    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('is-visible')); return }
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-visible'); io.unobserve(e.target) } }), { threshold: 0.12, rootMargin: '0px 0px -6% 0px' })
+    els.forEach((e) => io.observe(e)); return () => io.disconnect()
+  }, [])
+
   return (
     <div className="site-publico">
       <header className="sp-header">
@@ -72,14 +79,14 @@ export default function SitePublico() {
       </header>
 
       <main>
-        <section id="inicio" className="sp-hero">
-          <img className="sp-hero-photo" src="https://images.unsplash.com/photo-1756575527484-2839c593ed84?auto=format&fit=crop&w=2400&q=85" alt="Mecânico trabalhando em uma oficina automotiva com iluminação cinematográfica" fetchPriority="high" />
+        <section data-reveal id="inicio" className="sp-hero">
+          <img className="sp-hero-photo" src="/img/premium-hero.jpg" alt="Mecânico trabalhando em uma oficina automotiva com iluminação cinematográfica" fetchPriority="high" />
           <div className="sp-hero-shade" />
           <div className="sp-hero-grain" aria-hidden="true" />
           <div className="sp-hero-content">
             <p className="sp-eyebrow"><span /> PARA OFICINAS DE MOTO E CARRO</p>
             <h1>Sua oficina em ordem.<br /><em>Seu dia mais leve.</em></h1>
-            <p className="sp-hero-lead">Clientes, veículos, orçamentos por link e ordens de serviço no mesmo lugar, com <strong>mensalidade fixa por oficina</strong> — sem cobrança por usuário ou por ordem de serviço. <strong>Use por 7 dias grátis</strong>, sem cartão.</p>
+            <p className="sp-hero-lead">Clientes, veículos, orçamentos por link e ordens de serviço no mesmo lugar, com <strong>mensalidade fixa por oficina</strong> — sem cobrança por cada funcionário que acessa, nem por ordem de serviço. <strong>Use por 7 dias grátis</strong>, sem cartão.</p>
             <div className="sp-hero-actions">
               <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link>
               <a href="#planos" className="sp-button sp-button-ghost">Ver planos</a>
@@ -89,7 +96,7 @@ export default function SitePublico() {
           <div className="sp-hero-side-note"><span className="sp-side-line" /> MOTO E CARRO, NO MESMO SISTEMA</div>
         </section>
 
-        <section className="sp-video-section" aria-labelledby="sp-video-title">
+        <section data-reveal className="sp-video-section" aria-labelledby="sp-video-title">
           <div className="sp-video-inner">
             <div className="sp-section-kicker"><span>CONHEÇA O SISTEMA</span> POR DENTRO DO OFÍCIO DO MOTOR</div>
             <div className="sp-video-heading">
@@ -109,7 +116,7 @@ export default function SitePublico() {
           </div>
         </section>
 
-        <section className="sp-intro" id="visao">
+        <section data-reveal className="sp-intro" id="visao">
           <div className="sp-section-kicker"><span>01</span> INFORMAÇÃO NO LUGAR CERTO</div>
           <div className="sp-intro-grid">
             <h2>Encontre tudo sem perder tempo.<br /><em>Da entrada à entrega.</em></h2>
@@ -119,76 +126,76 @@ export default function SitePublico() {
 
         <TourGuiado />
 
-        <section id="como-funciona" className="sp-flow">
+        <section data-reveal id="como-funciona" className="sp-flow">
           <div className="sp-section-kicker"><span>02</span> DO PRIMEIRO CONTATO À ENTREGA</div>
           <div className="sp-flow-heading"><h2>Do primeiro contato<br /><em>até a entrega.</em></h2><p>Registre quem chegou, anote o serviço, envie o orçamento e acompanhe o andamento. Sem complicar o que já faz parte do seu dia.</p></div>
           <div className="sp-flow-grid">
-            <article className="sp-flow-card"><span>01</span><img className="sp-flow-card-image" src="/img/oficina-moto-real.jpg" alt="Mecânico trabalhando em uma motocicleta dentro da oficina" loading="lazy" decoding="async" /><h3>Comece pelo cliente e pelo veículo</h3><p>Cadastre os dados uma vez e encontre o histórico pelo nome ou pela placa.</p><small>CLIENTES · VEÍCULOS</small></article>
-            <article className="sp-flow-card"><span>02</span><img className="sp-flow-card-image" src="/img/mecanico-carro-real.jpg" alt="Mecânico trabalhando no motor de um carro em uma oficina" loading="lazy" decoding="async" /><h3>Registre o serviço</h3><p>Descreva o que precisa ser feito, informe os valores e atualize o andamento até a entrega.</p><small>ORÇAMENTO · EXECUÇÃO</small></article>
-            <article className="sp-flow-card"><span>03</span><img className="sp-flow-card-image" src="/img/mecanico-celular-real.jpg" alt="Mecânico consultando o celular ao lado de um carro no elevador" loading="lazy" decoding="async" /><h3>Envie o orçamento</h3><p>Mande o link pelo WhatsApp. O cliente confere os itens e pode aprovar ou recusar, sem criar uma conta.</p><small>APROVAÇÃO · ENTREGA</small></article>
+            <article data-reveal className="sp-flow-card"><span>01</span><img className="sp-flow-card-image" src="/img/premium-hero.jpg" alt="Mecânico trabalhando em uma motocicleta dentro da oficina" loading="lazy" decoding="async" /><h3>Comece pelo cliente e pelo veículo</h3><p>Cadastre os dados uma vez e encontre o histórico pelo nome ou pela placa.</p><small>CLIENTES · VEÍCULOS</small></article>
+            <article data-reveal className="sp-flow-card"><span>02</span><img className="sp-flow-card-image" src="/img/premium-estoque.jpg" alt="Mecânico trabalhando no motor de um carro em uma oficina" loading="lazy" decoding="async" /><h3>Registre o serviço</h3><p>Descreva o que precisa ser feito, informe os valores e atualize o andamento até a entrega.</p><small>ORÇAMENTO · EXECUÇÃO</small></article>
+            <article data-reveal className="sp-flow-card"><span>03</span><img className="sp-flow-card-image" src="/img/premium-orcamento.jpg" alt="Mecânico consultando o celular ao lado de um carro no elevador" loading="lazy" decoding="async" /><h3>Envie o orçamento</h3><p>Mande o link pelo WhatsApp. O cliente confere os itens e pode aprovar ou recusar, sem criar uma conta.</p><small>APROVAÇÃO · ENTREGA</small></article>
           </div>
           <div className="sp-flow-foot"><span>UM ATENDIMENTO, DO COMEÇO AO FIM.</span></div>
         </section>
 
-        <section className="sp-editorial">
-          <div className="sp-editorial-photo"><img src="https://images.unsplash.com/photo-1636761358757-0a616eb9e17e?auto=format&fit=crop&w=1800&q=85" alt="Detalhe realista de mecânico trabalhando em uma motocicleta" loading="lazy" /><span className="sp-photo-caption">SEU TRABALHO MERECE UMA ROTINA MAIS ORGANIZADA.</span></div>
+        <section data-reveal className="sp-editorial">
+          <div className="sp-editorial-photo"><img src="/img/premium-orcamento.jpg" alt="Detalhe realista de mecânico trabalhando em uma motocicleta" loading="lazy" /><span className="sp-photo-caption">SEU TRABALHO MERECE UMA ROTINA MAIS ORGANIZADA.</span></div>
           <div className="sp-editorial-copy"><div className="sp-section-kicker"><span>03</span> MENOS PAPELADA NO DIA A DIA</div><h2>Tudo no lugar para você<br /><em>seguir com o trabalho.</em></h2><p>Você encontra os dados do cliente, o histórico do veículo e o que foi combinado em cada serviço. Assim, não precisa depender de papel, caderno ou de procurar uma conversa antiga.</p><div className="sp-proof-list"><div><b>01</b><span>O histórico de cada cliente e veículo</span></div><div><b>02</b><span>Cada serviço no seu lugar</span></div><div><b>03</b><span>Orçamentos para enviar pelo WhatsApp</span></div></div></div>
         </section>
 
-        <section className="sp-trust-strip" aria-label="Destaques do Ofício do Motor">
+        <section data-reveal className="sp-trust-strip" aria-label="Destaques do Ofício do Motor">
           <div><b>SEM CONTA PARA O CLIENTE</b><span>O orçamento abre pelo link.</span></div>
           <div><b>HISTÓRICO POR PLACA</b><span>Encontre o atendimento do veículo.</span></div>
           <div><b>ANDAMENTO DO SERVIÇO</b><span>Saiba o que já foi feito e o que falta.</span></div>
           <div><b>SUPORTE NO SISTEMA</b><span>Envie dúvidas e acompanhe respostas.</span></div>
         </section>
 
-        <section id="recursos" className="sp-features">
+        <section data-reveal id="recursos" className="sp-features">
           <div className="sp-section-kicker"><span>04</span> FERRAMENTAS PARA O TRABALHO DE TODO DIA</div>
           <div className="sp-section-heading"><h2>As ferramentas para cuidar<br /><em>de cada atendimento.</em></h2><p>O que você usa no dia a dia para acompanhar clientes, serviços, peças e o dinheiro que entra e sai da oficina.</p></div>
           <div className="sp-feature-grid">
-            {recursos.map((r) => <article className="sp-feature" key={r.numero}><div className="sp-feature-top"><span>{r.numero}</span><small>{r.detalhe}</small></div><h3>{r.titulo}</h3><p>{r.texto}</p><div className="sp-feature-rule" /></article>)}
+            {recursos.map((r) => <article data-reveal className="sp-feature" key={r.numero}><div className="sp-feature-top"><span>{r.numero}</span><small>{r.detalhe}</small></div><h3>{r.titulo}</h3><p>{r.texto}</p><div className="sp-feature-rule" /></article>)}
           </div>
           <div className="sp-feature-bottom"><span>TUDO JUNTO, SEM COMPLICAÇÃO.</span><a href="#planos">Compare os planos <Seta /></a></div>
         </section>
 
-        <section id="nota-fiscal" className="sp-features">
+        <section data-reveal id="nota-fiscal" className="sp-features">
           <div className="sp-section-kicker"><span>NF</span> NOTA FISCAL SEM SAIR DO SISTEMA</div>
           <div className="sp-section-heading"><h2>Nota fiscal direto<br /><em>da ordem de serviço.</em></h2><p>Terminou o serviço? Emita a nota da própria ordem de serviço entregue, sem redigitar os dados em outro sistema. A emissão é direta no Gov e na SEFAZ, e o XML e o PDF ficam guardados na OS.</p></div>
           <div className="sp-feature-grid">
-            <article className="sp-feature"><div className="sp-feature-top"><span>01</span><small>Mão de obra</small></div><h3>NFS-e do serviço</h3><p>A nota de serviço sai com o valor da mão de obra da ordem de serviço, direto no Emissor Nacional do Gov.</p><div className="sp-feature-rule" /></article>
-            <article className="sp-feature"><div className="sp-feature-top"><span>02</span><small>Peças</small></div><h3>NF-e das peças</h3><p>As peças têm a nota própria, emitida direto na SEFAZ do seu estado — separada da mão de obra, como manda a regra fiscal.</p><div className="sp-feature-rule" /></article>
-            <article className="sp-feature"><div className="sp-feature-top"><span>03</span><small>Arquivo</small></div><h3>XML e PDF na OS</h3><p>Depois de autorizada, a nota fica guardada na ordem de serviço, com XML e PDF prontos para baixar e enviar ao cliente.</p><div className="sp-feature-rule" /></article>
+            <article data-reveal className="sp-feature"><div className="sp-feature-top"><span>01</span><small>Mão de obra</small></div><h3>NFS-e do serviço</h3><p>A nota de serviço sai com o valor da mão de obra da ordem de serviço, direto no Emissor Nacional do Gov.</p><div className="sp-feature-rule" /></article>
+            <article data-reveal className="sp-feature"><div className="sp-feature-top"><span>02</span><small>Peças</small></div><h3>NF-e das peças</h3><p>As peças têm a nota própria, emitida direto na SEFAZ do seu estado — separada da mão de obra, como manda a regra fiscal.</p><div className="sp-feature-rule" /></article>
+            <article data-reveal className="sp-feature"><div className="sp-feature-top"><span>03</span><small>Arquivo</small></div><h3>XML e PDF na OS</h3><p>Depois de autorizada, a nota fica guardada na ordem de serviço, com XML e PDF prontos para baixar e enviar ao cliente.</p><div className="sp-feature-rule" /></article>
           </div>
           <div className="sp-feature-bottom"><span>DISPONÍVEL NO PLANO COMPLETO, PARA O DONO DA OFICINA.</span><a href="#planos">Ver o plano Completo <Seta /></a></div>
         </section>
 
-        <section className="sp-photo-break" aria-label="Oficina com carro e motocicleta">
-          <img src="https://images.unsplash.com/photo-1676018366904-c083ed678e60?auto=format&fit=crop&w=2200&q=85" alt="Profissional trabalhando em uma oficina de veículos" loading="lazy" />
+        <section data-reveal className="sp-photo-break" aria-label="Oficina com carro e motocicleta">
+          <img src="/img/premium-entrega.jpg" alt="Profissional trabalhando em uma oficina de veículos" loading="lazy" />
           <div className="sp-photo-break-overlay" />
           <div className="sp-photo-break-copy"><span>OFÍCIO DO MOTOR / FILOSOFIA</span><p>O trabalho exige cuidado.<br /><em>A organização não precisa dar trabalho.</em></p></div>
         </section>
 
-        <section id="planos" className="sp-pricing">
+        <section data-reveal id="planos" className="sp-pricing">
           <div className="sp-section-kicker"><span>05</span> PLANOS SIMPLES, SEM SURPRESA</div>
-          <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. A mensalidade é fixa por oficina: não cobramos por usuário cadastrado nem por ordem de serviço criada.</p></div>
+          <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. A mensalidade é fixa por oficina: não cobramos por cada funcionário que acessa, nem por ordem de serviço criada.</p></div>
           <div className="sp-plan-grid">
-            <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e ordens de serviço.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
-            <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes, do financeiro e da nota fiscal.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Nota fiscal direto da ordem de serviço</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
+            <article data-reveal className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e ordens de serviço.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
+            <article data-reveal className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes, do financeiro e da nota fiscal.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Nota fiscal direto da ordem de serviço</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
           </div>
           <p className="sp-pricing-note">Você tem sete dias para conhecer o plano. Não precisa cadastrar cartão nem pagar antes. O período começa depois que você confirma o e-mail e faz o primeiro acesso. No fim, você decide se quer continuar.</p>
           <div className="sp-start-panel"><div><span>COMECE SEM COMPROMISSO</span><h3>Conheça o sistema por 7 dias.</h3><p>Escolha um plano e use os recursos na rotina da sua oficina. Não pedimos cartão nem pagamento antecipado.</p></div><Link to="/cadastro" className="sp-button sp-button-primary">Criar minha conta <Seta /></Link></div>
         </section>
 
-        <section id="acesso-e-contato" className="sp-access-contact">
+        <section data-reveal id="acesso-e-contato" className="sp-access-contact">
           <div className="sp-section-kicker"><span>06</span> ACESSO ORGANIZADO E CONVERSA DIRETA</div>
           <div className="sp-access-heading">
             <h2>Cada pessoa no seu papel.<br /><em>Você sabe com quem falar.</em></h2>
             <p>O Ofício do Motor organiza o trabalho da oficina por perfil de acesso. E, antes ou depois de começar, você pode conversar diretamente com a equipe.</p>
           </div>
           <div className="sp-access-grid">
-            <article className="sp-access-card"><span>01 / RESPONSÁVEL</span><h3>O controle fica com você.</h3><p>A conta responsável administra os cadastros, define usuários da equipe, gera ou redefine códigos temporários e controla o financeiro da oficina.</p></article>
-            <article className="sp-access-card"><span>02 / FUNCIONÁRIO</span><h3>Cada um acompanha suas tarefas.</h3><p>O funcionário consulta as ordens de serviço atribuídas a ele e pode atualizar o andamento e registrar notas do atendimento.</p></article>
-            <article className="sp-access-card"><span>03 / CLIENTE DA OFICINA</span><h3>Orçamento simples de consultar.</h3><p>Seu cliente recebe um link para conferir os itens e aprovar ou recusar o orçamento, sem precisar criar uma conta.</p></article>
+            <article data-reveal className="sp-access-card"><span>01 / RESPONSÁVEL</span><h3>O controle fica com você.</h3><p>A conta responsável administra os cadastros, define usuários da equipe, gera ou redefine códigos temporários e controla o financeiro da oficina.</p></article>
+            <article data-reveal className="sp-access-card"><span>02 / FUNCIONÁRIO</span><h3>Cada um acompanha suas tarefas.</h3><p>O funcionário consulta as ordens de serviço atribuídas a ele e pode atualizar o andamento e registrar notas do atendimento.</p></article>
+            <article data-reveal className="sp-access-card"><span>03 / CLIENTE DA OFICINA</span><h3>Orçamento simples de consultar.</h3><p>Seu cliente recebe um link para conferir os itens e aprovar ou recusar o orçamento, sem precisar criar uma conta.</p></article>
           </div>
           <div className="sp-contact-panel">
             <div><span>FALAR COM A EQUIPE</span><h3>Ficou com alguma dúvida?</h3><p>Converse com a equipe pelo WhatsApp. Você pode perguntar sobre os recursos, os planos ou o início do teste gratuito.</p></div>
@@ -196,14 +203,14 @@ export default function SitePublico() {
           </div>
         </section>
 
-        <section id="duvidas" className="sp-faq">
+        <section data-reveal id="duvidas" className="sp-faq">
           <div className="sp-section-kicker"><span>07</span> PERGUNTAS FREQUENTES</div>
           <div className="sp-faq-grid"><h2>Respostas claras<br /><em>para decidir com calma.</em></h2><div className="sp-faq-list">{duvidas.map(([q, a]) => <details key={q}><summary>{q}<span>＋</span></summary><p>{a}</p></details>)}</div></div>
         </section>
 
 
-        <section className="sp-final">
-          <img src="https://images.unsplash.com/photo-1756575527484-2839c593ed84?auto=format&fit=crop&w=2200&q=85" alt="" loading="lazy" />
+        <section data-reveal className="sp-final">
+          <img src="/img/premium-hero.jpg" alt="" loading="lazy" />
           <div className="sp-final-overlay" />
           <div className="sp-final-content"><div className="sp-section-kicker"><span>08</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide do serviço.<br /><em>O sistema ajuda com o resto.</em></h2><p>Teste por sete dias, sem cadastrar cartão e sem pagar antes. Use o sistema na rotina da oficina e veja se ele ajuda no seu dia a dia.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
         </section>

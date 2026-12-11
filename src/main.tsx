@@ -7,6 +7,7 @@ import './index.css'
 import './oficina.css'
 import './cinema.css'
 import './premium-polish.css'
+import './premium-motion.css'
 import App from './App'
 import { instalarCapturaErros } from './lib/telemetria'
 
