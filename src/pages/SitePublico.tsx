@@ -20,7 +20,9 @@ const duvidas = [
   ['Posso acessar pelo celular e pelo computador?', 'Sim. Você pode abrir o sistema pelo navegador, no celular ou no computador. Também há aplicativo para Android, com download disponível nesta página.'],
   ['Posso cadastrar funcionários para acessar a oficina?', 'Sim. O responsável cadastra cada funcionário com um nome de usuário e fornece um código temporário como primeira senha. No primeiro acesso, a pessoa cria sua própria senha. Se esquecer, o dono gera um novo código. Cada funcionário acompanha somente as ordens atribuídas; o Financeiro e as configurações continuam exclusivos do responsável.'],
   ['Como funciona o teste grátis?', 'Escolha um plano, crie sua conta e confirme seu e-mail. Os sete dias começam no primeiro acesso depois da confirmação. Não pedimos cartão nem pagamento antecipado.'],
-  ['O que muda entre os planos?', 'O Básico reúne clientes, veículos, ordens de serviço, orçamentos e catálogo. O Completo inclui também controle de peças e estoque, lembretes e financeiro.'],
+  ['O que muda entre os planos?', 'O Básico reúne clientes, veículos, ordens de serviço, orçamentos e catálogo. O Completo inclui também controle de peças e estoque, lembretes, financeiro e nota fiscal direto da ordem de serviço.'],
+  ['Como funciona a nota fiscal no sistema?', 'Na ordem de serviço entregue, o dono emite a NFS-e da mão de obra e a NF-e das peças, cada uma separada, como manda a regra fiscal. A emissão é direta no Gov e na SEFAZ, e o XML e o PDF ficam guardados na própria ordem de serviço.'],
+  ['O que minha oficina precisa para emitir nota fiscal?', 'CNPJ e certificado digital A1 da oficina. Para a NF-e das peças, também é preciso inscrição estadual e credenciamento para emitir no seu estado. A emissão fica disponível para o dono da oficina no plano Completo.'],
   ['Posso mudar de plano depois?', 'Sim, direto no sistema, sem depender do suporte. Nas configurações, você gera a cobrança Pix do plano desejado e a troca passa a valer após a confirmação do pagamento. A cobrança é mensal via Pix, sem débito automático.'],
   ['Quais são os preços dos planos?', 'A mensalidade é fixa por oficina: R$ 49,90 no Básico e R$ 79,90 no Completo. Não é cobrada por usuário nem por ordem de serviço.'],
 ]
@@ -30,6 +32,7 @@ const navegacao = [
   ['#como-funciona', 'Como funciona'],
   ['#tour', 'Tour guiado'],
   ['#recursos', 'Recursos'],
+  ['#nota-fiscal', 'Nota fiscal'],
   ['#planos', 'Planos'],
   ['#acesso-e-contato', 'Acesso e contato'],
   ['#duvidas', 'Perguntas'],
@@ -148,6 +151,17 @@ export default function SitePublico() {
           <div className="sp-feature-bottom"><span>TUDO JUNTO, SEM COMPLICAÇÃO.</span><a href="#planos">Compare os planos <Seta /></a></div>
         </section>
 
+        <section id="nota-fiscal" className="sp-features">
+          <div className="sp-section-kicker"><span>NF</span> NOTA FISCAL SEM SAIR DO SISTEMA</div>
+          <div className="sp-section-heading"><h2>Nota fiscal direto<br /><em>da ordem de serviço.</em></h2><p>Terminou o serviço? Emita a nota da própria ordem de serviço entregue, sem redigitar os dados em outro sistema. A emissão é direta no Gov e na SEFAZ, e o XML e o PDF ficam guardados na OS.</p></div>
+          <div className="sp-feature-grid">
+            <article className="sp-feature"><div className="sp-feature-top"><span>01</span><small>Mão de obra</small></div><h3>NFS-e do serviço</h3><p>A nota de serviço sai com o valor da mão de obra da ordem de serviço, direto no Emissor Nacional do Gov.</p><div className="sp-feature-rule" /></article>
+            <article className="sp-feature"><div className="sp-feature-top"><span>02</span><small>Peças</small></div><h3>NF-e das peças</h3><p>As peças têm a nota própria, emitida direto na SEFAZ do seu estado — separada da mão de obra, como manda a regra fiscal.</p><div className="sp-feature-rule" /></article>
+            <article className="sp-feature"><div className="sp-feature-top"><span>03</span><small>Arquivo</small></div><h3>XML e PDF na OS</h3><p>Depois de autorizada, a nota fica guardada na ordem de serviço, com XML e PDF prontos para baixar e enviar ao cliente.</p><div className="sp-feature-rule" /></article>
+          </div>
+          <div className="sp-feature-bottom"><span>DISPONÍVEL NO PLANO COMPLETO, PARA O DONO DA OFICINA.</span><a href="#planos">Ver o plano Completo <Seta /></a></div>
+        </section>
+
         <section className="sp-photo-break" aria-label="Oficina com carro e motocicleta">
           <img src="https://images.unsplash.com/photo-1676018366904-c083ed678e60?auto=format&fit=crop&w=2200&q=85" alt="Profissional trabalhando em uma oficina de veículos" loading="lazy" />
           <div className="sp-photo-break-overlay" />
@@ -159,7 +173,7 @@ export default function SitePublico() {
           <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. A mensalidade é fixa por oficina: não cobramos por usuário cadastrado nem por ordem de serviço criada.</p></div>
           <div className="sp-plan-grid">
             <article className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e ordens de serviço.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
-            <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes e do financeiro.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
+            <article className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes, do financeiro e da nota fiscal.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Nota fiscal direto da ordem de serviço</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
           </div>
           <p className="sp-pricing-note">Você tem sete dias para conhecer o plano. Não precisa cadastrar cartão nem pagar antes. O período começa depois que você confirma o e-mail e faz o primeiro acesso. No fim, você decide se quer continuar.</p>
           <div className="sp-start-panel"><div><span>COMECE SEM COMPROMISSO</span><h3>Conheça o sistema por 7 dias.</h3><p>Escolha um plano e use os recursos na rotina da sua oficina. Não pedimos cartão nem pagamento antecipado.</p></div><Link to="/cadastro" className="sp-button sp-button-primary">Criar minha conta <Seta /></Link></div>
