@@ -32,6 +32,14 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
   const [senhaAlterada, setSenhaAlterada] = useState(false)
   const ehDesktop = typeof window !== 'undefined' && Boolean(window.oficioUpdater)
 
+  // Resolve o link direto do instalador assim que a tela abre (antes era só no
+  // hover, então clicar rápido ou tocar caía na página do GitHub).
+  useEffect(() => {
+    if (!noSite || ehDesktop) return
+    let ativo = true
+    void urlInstalador('-win-x64.exe').then((url) => { if (ativo && url) setLinkWindows(url) })
+    return () => { ativo = false }
+  }, [ehDesktop])
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -179,9 +187,17 @@ export default function Login({ redefinir = false }: { redefinir?: boolean } = {
               <div className="downloads-lista">
                 <a
                   href={linkWindows ?? URL_DOWNLOAD}
-                  onMouseEnter={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
-                  onFocus={() => { if (!linkWindows) void urlInstalador('-win-x64.exe').then(setLinkWindows) }}
-                  {...(linkWindows ? { download: true } : { target: '_blank', rel: 'noreferrer' })}
+                  download
+                  onClick={(e) => {
+                    if (linkWindows) return
+                    // Link ainda não resolvido: espera a consulta e baixa o
+                    // arquivo direto, sem abrir a página do GitHub.
+                    e.preventDefault()
+                    void urlInstalador('-win-x64.exe').then((url) => {
+                      if (url) setLinkWindows(url)
+                      window.location.href = url ?? URL_DOWNLOAD
+                    })
+                  }}
                   className="download-app"
                 >
                   Baixar para Windows

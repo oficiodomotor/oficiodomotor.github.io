@@ -23,15 +23,33 @@ export const noSite = !Capacitor.isNativePlatform()
 // Procura o arquivo pelo final do nome, então continua valendo quando a versão muda.
 const API_RELEASE = 'https://api.github.com/repos/oficiodomotor/oficiodomotor.github.io/releases/latest'
 
-export async function urlInstalador(sufixo: string): Promise<string | null> {
-  try {
-    const r = await fetch(API_RELEASE, { headers: { Accept: 'application/vnd.github+json' } })
-    if (!r.ok) return null
-    const dados = (await r.json()) as { assets?: { name: string; browser_download_url: string }[] }
-    return dados.assets?.find((a) => a.name.endsWith(sufixo))?.browser_download_url ?? null
-  } catch {
-    return null
+export function escolherAssetInstalador(
+  assets: { name: string; browser_download_url: string }[] | undefined,
+  sufixo: string
+): string | null {
+  return assets?.find((a) => a.name.endsWith(sufixo))?.browser_download_url ?? null
+}
+
+// Uma única consulta por sessão: a tela resolve o link ao abrir e o clique
+// reaproveita a mesma promessa, então o download começa direto no arquivo.
+const cacheInstalador = new Map<string, Promise<string | null>>()
+
+export function urlInstalador(sufixo: string): Promise<string | null> {
+  let pendente = cacheInstalador.get(sufixo)
+  if (!pendente) {
+    pendente = (async () => {
+      try {
+        const r = await fetch(API_RELEASE, { headers: { Accept: 'application/vnd.github+json' } })
+        if (!r.ok) return null
+        const dados = (await r.json()) as { assets?: { name: string; browser_download_url: string }[] }
+        return escolherAssetInstalador(dados.assets, sufixo)
+      } catch {
+        return null
+      }
+    })()
+    cacheInstalador.set(sufixo, pendente)
   }
+  return pendente
 }
 
 // Download público do APK. Por padrão fica em /downloads do site publicado;
