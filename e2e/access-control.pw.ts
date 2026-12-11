@@ -300,7 +300,7 @@ test('responsável autenticado consegue abrir a área de clientes', async ({ con
   await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible()
   await expect(page.getByText('Ainda não há clientes cadastrados.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Identidade visual: Oficina de motocicletas' })).toBeVisible()
-  await expect(page.locator('.oi-fotos img[src="/img/oficina-moto-real.jpg"]')).toHaveCount(1)
+  await expect(page.locator('.oi-fotos img[src="/img/premium-orcamento.jpg"]')).toHaveCount(1)
   expect(bloqueadas).toEqual([])
 })
 
@@ -330,7 +330,7 @@ test('oficina somente de carros recebe imagens automotivas', async ({ context, p
 
   await expect(page.getByRole('region', { name: 'Identidade visual: Oficina automotiva' })).toBeVisible()
   await expect(page.locator('.oi-fotos img')).toHaveCount(1)
-  await expect(page.locator('.oi-fotos img[src="/img/mecanico-carro-real.jpg"]')).toHaveCount(1)
+  await expect(page.locator('.oi-fotos img[src="/img/premium-hero.jpg"]')).toHaveCount(1)
   expect(bloqueadas).toEqual([])
 })
 
@@ -342,8 +342,8 @@ test('oficina que atende motos e carros recebe as duas imagens', async ({ contex
 
   await expect(page.getByRole('region', { name: 'Identidade visual: Oficina de motos e carros' })).toBeVisible()
   await expect(page.locator('.oi-fotos img')).toHaveCount(2)
-  await expect(page.locator('.oi-fotos img[src="/img/oficina-moto-real.jpg"]')).toHaveCount(1)
-  await expect(page.locator('.oi-fotos img[src="/img/mecanico-carro-real.jpg"]')).toHaveCount(1)
+  await expect(page.locator('.oi-fotos img[src="/img/premium-orcamento.jpg"]')).toHaveCount(1)
+  await expect(page.locator('.oi-fotos img[src="/img/premium-hero.jpg"]')).toHaveCount(1)
   expect(bloqueadas).toEqual([])
 })
 

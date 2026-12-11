@@ -8,8 +8,8 @@ export default function IdentidadeOficina() {
   return (
     <section className={`oficina-identidade oficina-identidade--${tipo}`} aria-label={`Identidade visual: ${titulo}`} data-tipo-atendimento={tipo}>
       <div className="oi-fotos" aria-hidden="true">
-        {tipo !== 'carro' && <img src="/img/oficina-moto-real.jpg" alt="" />}
-        {tipo !== 'moto' && <img src="/img/mecanico-carro-real.jpg" alt="" />}
+        {tipo !== 'carro' && <img src="/img/premium-orcamento.jpg" alt="" />}
+        {tipo !== 'moto' && <img src="/img/premium-hero.jpg" alt="" />}
       </div>
       <div className="oi-sombra" />
       <div className="oi-conteudo">

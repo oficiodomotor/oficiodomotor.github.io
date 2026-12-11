@@ -98,7 +98,7 @@ main { animation: tela-entra 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 }
 
 /* ===== Fotos reais como fundo da cena, do painel e do menu ===== */
-.foto-cena { position: absolute; inset: -3%; z-index: 0; background: url('/img/oficina-noite.jpg') 62% 50% / cover no-repeat;
+.foto-cena { position: absolute; inset: -3%; z-index: 0; background: url('/img/premium-hero.jpg') 62% 50% / cover no-repeat;
   filter: contrast(1.1) saturate(1.1) brightness(1.08);
   translate: calc(var(--mx, 0) * -14px) calc(var(--my, 0) * -7px); transition: translate 0.35s ease-out; }
 .foto-cena::after { content: ''; position: absolute; inset: 0;
@@ -117,7 +117,7 @@ main { animation: tela-entra 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 
 /* herói do painel: foto cinematográfica à direita, esmaecendo para o cartão */
 .heroi::before { content: ''; position: absolute; inset: 0; z-index: 0;
-  background: url('/img/moto-cafe.jpg') 70% 55% / cover no-repeat; filter: contrast(1.08) saturate(1.05); }
+  background: url('/img/premium-entrega.jpg') 70% 55% / cover no-repeat; filter: contrast(1.08) saturate(1.05); }
 .heroi .heroi-veu { position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background:
     linear-gradient(90deg, rgba(10, 15, 20, 0.96) 0%, rgba(10, 15, 20, 0.78) 38%, rgba(10, 15, 20, 0.12) 78%),
@@ -133,4 +133,4 @@ main { animation: tela-entra 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .menu-lateral::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0.5;
   background:
     linear-gradient(180deg, rgba(15, 21, 28, 0.9) 0%, rgba(10, 15, 20, 0.55) 45%, rgba(10, 15, 20, 0.96) 100%),
-    url('/img/bancada.jpg') 30% 60% / cover no-repeat; }
+    url('/img/premium-estoque.jpg') 30% 60% / cover no-repeat; }
