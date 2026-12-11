@@ -1,101 +1,57 @@
-name: Deploy no GitHub Pages
+name: Redirecionar GitHub Pages para o site oficial
 
 on:
   push:
     branches: [main]
-    # O site publica por conta própria quando algo que entra no build muda.
     paths:
-      - 'src/**'
-      - 'public/**'
-      - 'index.html'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'vite.config.ts'
-      - 'capacitor.config.ts'
-      - 'tsconfig.json'
-      - '.env.production'
       - '.github/workflows/pages.yml'
-  # Depois de uma release Android bem-sucedida, republica o site já com o
-  # APK estável novo em /downloads, sem o fluxo Android publicar o Pages.
-  workflow_run:
-    workflows: ['Build and publish official Android APK']
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
-    inputs:
-      supabase_url:
-        description: 'URL HTTPS da API Supabase (para failover; ex.: https://18-188-219-8.sslip.io)'
-        required: false
-        type: string
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Grupo próprio do Pages: serializa só publicações do site, sem ficar na
-# fila do build assinado do APK.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
   build:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          # No workflow_run, usa a main atual para nunca republicar um
-          # snapshot antigo por cima de uma correção mais nova do site.
-          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
       - uses: actions/configure-pages@v5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - name: Configurar endpoint de contingência (opcional)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.supabase_url != '' }}
-        env:
-          SUPABASE_URL_INPUT: ${{ inputs.supabase_url }}
-        run: |
-          if [[ ! "$SUPABASE_URL_INPUT" =~ ^https://[A-Za-z0-9.-]+$ ]]; then
-            echo "URL inválida: use somente https:// e um hostname."
-            exit 1
-          fi
-          echo "VITE_SUPABASE_URL=$SUPABASE_URL_INPUT" >> "$GITHUB_ENV"
-      - run: npm ci
-      - name: Testes automatizados
-        run: npm test
-      - run: npm run build
-      - name: Preparar pacote OTA Android e manifesto validado por hash
+      - name: Gerar páginas de redirecionamento
         shell: bash
         run: |
-          (cd dist && zip -qr /tmp/oficio-android-bundle.zip . -x 'downloads/*' './downloads/*' 'ota/android/*' './ota/android/*')
-          mkdir -p dist/ota/android
-          cp /tmp/oficio-android-bundle.zip dist/ota/android/bundle.zip
-          bundle_size=$(stat -c%s dist/ota/android/bundle.zip)
-          test "$bundle_size" -le 157286400
-          bundle_sha256=$(sha256sum dist/ota/android/bundle.zip | cut -d ' ' -f1)
-          version=$(git rev-parse HEAD)
-          cat > dist/ota/android/latest.json <<EOF
-          {
-            "version": "${version}",
-            "url": "https://oficiodomotor.github.io/ota/android/bundle.zip",
-            "sha256": "${bundle_sha256}"
-          }
-          EOF
-      - name: Incluir APK estável já publicado
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p dist/downloads
-          if ! gh release download android-latest --repo "$GITHUB_REPOSITORY" --pattern 'OficioDoMotor.apk' --pattern 'OficioDoMotor.apk.sha256' --dir dist/downloads --clobber; then
-            echo "::warning::APK estável não encontrado na release android-latest; publicando o site sem /downloads."
-          fi
-      - name: Fallback SPA (rotas diretas como /orcamento/...)
-        run: cp dist/index.html dist/404.html
+          mkdir -p dist
+          cat > dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="pt-BR">
+            <head>
+              <meta charset="UTF-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <meta name="robots" content="noindex" />
+              <link rel="canonical" href="https://oficiodomotor.pages.dev/" />
+              <meta http-equiv="refresh" content="0; url=https://oficiodomotor.pages.dev/" />
+              <title>Ofício do Motor</title>
+              <script>
+                window.location.replace(
+                  'https://oficiodomotor.pages.dev' +
+                    window.location.pathname +
+                    window.location.search +
+                    window.location.hash,
+                );
+              </script>
+            </head>
+            <body>
+              <p>Redirecionando para <a href="https://oficiodomotor.pages.dev/">oficiodomotor.pages.dev</a>…</p>
+            </body>
+          </html>
+          HTML
+          cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
