@@ -344,7 +344,7 @@ test("desligada por padrão e gates de dono/plano", async () => {
       body: { destinatario: DESTINATARIO },
       env: { ...ENV, NFE_ATIVA: "false" },
     }),
-    /desligada/,
+    /ainda não foi liberada/,
   );
   await assert.rejects(
     callNfe(tables, {

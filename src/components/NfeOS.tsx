@@ -107,9 +107,12 @@ export default function NfeOS({
 
   async function emitir() {
     if (!window.confirm(
-      'Emitir a NF-e das peças (' +
+      'Emitir a nota das peças (' +
         formatarMoeda(estado!.valor_pecas_centavos / 100) +
-        ') na SEFAZ? A mão de obra não entra nesta nota.',
+        ')? A mão de obra não entra nesta nota.' +
+        (estado!.ambiente !== 'producao'
+          ? ' Atenção: estamos em modo de teste, então esta nota não vale como nota oficial.'
+          : ''),
     )) return
     setOcupado(true)
     setMsg('')
@@ -130,7 +133,7 @@ export default function NfeOS({
           },
         },
       })
-      setMsg('NF-e autorizada' + (resposta.data.numero ? ' — número ' + resposta.data.numero : '') + '.')
+      setMsg('Nota das peças emitida' + (resposta.data.numero ? ' — número ' + resposta.data.numero : '') + '.')
       await carregar()
     } catch (causa) {
       setErro(causa instanceof Error ? causa.message : 'Não foi possível emitir a NF-e.')
@@ -177,20 +180,26 @@ export default function NfeOS({
   }
 
   const avisoConfig = faltaCadastro
-    ? 'Falta preencher o cadastro fiscal da oficina e enviar o certificado A1 em Configurações → Nota fiscal de serviço (NFS-e).'
+    ? 'Antes de emitir, faltam os passos 1 e 2: preencher os dados da oficina e enviar o certificado A1 em Configurações → Nota da mão de obra (NFS-e).'
     : faltaCertificado
-      ? 'O cadastro fiscal está salvo, mas falta enviar o certificado A1 em Configurações → Nota fiscal de serviço (NFS-e).'
+      ? 'Os dados da oficina já estão salvos (passo 1). Falta o passo 2: enviar o certificado A1 em Configurações → Nota da mão de obra (NFS-e).'
       : faltaConfig
-        ? 'Falta preencher a configuração da NF-e (inscrição estadual, UF e dados fiscais das peças) em Configurações → Nota fiscal das peças (NF-e).'
+        ? 'Falta o passo 3: preencher os dados das peças (inscrição estadual, estado e códigos) em Configurações → Nota das peças (NF-e).'
         : null
 
   return (
     <div className="ofm-os-summary space-y-3">
-      <h2 className="text-lg font-bold text-gray-800">Nota fiscal das peças (NF-e)</h2>
+      <h2 className="text-lg font-bold text-gray-800">Nota das peças (NF-e)</h2>
+      {estado?.ativa && estado.ambiente !== 'producao' && (
+        <p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800" role="status">
+          <strong>Modo de teste:</strong> a nota emitida aqui é só para testar e{' '}
+          <strong>não vale como nota oficial</strong>.
+        </p>
+      )}
       {estado && (
         <p className="text-sm text-gray-600">
-          Peças desta OS: {formatarMoeda(estado.valor_pecas_centavos / 100)}.
-          A mão de obra não entra nesta nota.
+          Valor das peças nesta OS: {formatarMoeda(estado.valor_pecas_centavos / 100)}.
+          É só esse valor que vai nesta nota; a mão de obra tem nota separada.
         </p>
       )}
       {msg && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800" role="status">{msg}</p>}
@@ -198,23 +207,23 @@ export default function NfeOS({
 
       {!dono && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Somente o dono da oficina pode emitir a NF-e. Peça ao dono para abrir esta OS
+          Somente o dono da oficina pode emitir esta nota. Peça ao dono para abrir esta OS
           com a conta dele.
         </p>
       )}
       {dono && !planoCompleto && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          A NF-e faz parte do Plano Completo. Esta oficina ainda não está nesse plano,
-          por isso o botão de emissão não é liberado.
+          Emitir nota faz parte do Plano Completo. Esta oficina ainda não está nesse plano,
+          por isso o botão de emissão fica bloqueado.
         </p>
       )}
       {dono && planoCompleto && carregando && !estado && (
-        <p className="text-sm text-gray-600" role="status">Carregando a NF-e desta OS…</p>
+        <p className="text-sm text-gray-600" role="status">Carregando a nota desta OS…</p>
       )}
       {dono && planoCompleto && erroCarregamento && (
         <div className="space-y-2">
           <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
-            Não foi possível carregar a NF-e desta OS: {erroCarregamento}
+            Não foi possível carregar a nota desta OS: {erroCarregamento}
           </p>
           <button className={botaoSecundario} onClick={() => void carregar()} disabled={carregando}>
             Tentar novamente
@@ -223,23 +232,23 @@ export default function NfeOS({
       )}
       {semPecas && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Esta OS não tem peça com valor, por isso não há NF-e para emitir.
-          A mão de obra vai na NFS-e.
+          Esta OS não tem peça com valor, então não há nota de peças para emitir.
+          A mão de obra vai na nota de serviço, logo acima.
         </p>
       )}
       {estado && !estado.schema_pronto && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          As tabelas da NF-e do servidor não estão acessíveis ou estão incompletas.
-          A emissão libera depois que essa configuração for concluída.
+          Ainda estamos preparando esta parte do sistema. Não precisa fazer nada agora:
+          volte mais tarde para emitir.
         </p>
       )}
       {avisoConfig && estado?.schema_pronto && !semPecas && (
         <div className="space-y-2">
           <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-            {avisoConfig} Depois o botão de emissão libera nesta OS.
+            {avisoConfig} Depois volte a esta OS e o botão libera.
           </p>
           <button className={botao + ' w-full'} disabled>
-            Emitir NF-e das peças
+            Emitir nota das peças
           </button>
         </div>
       )}
@@ -247,7 +256,7 @@ export default function NfeOS({
       {documento?.status === 'autorizada' && (
         <div className="space-y-2">
           <p className="text-sm font-medium text-green-800">
-            NF-e autorizada{documento.numero ? ' — número ' + documento.numero : ''}.
+            Nota das peças emitida{documento.numero ? ' — número ' + documento.numero : ''}.
           </p>
           {documento.chave_acesso && (
             <p className="break-all text-xs text-gray-500">Chave: {documento.chave_acesso}</p>
@@ -255,12 +264,12 @@ export default function NfeOS({
           <div className="flex flex-wrap gap-2">
             {documento.tem_pdf && (
               <button className={botaoSecundario} onClick={() => baixar('pdf')} disabled={ocupado}>
-                Baixar PDF (DANFE)
+                Baixar PDF da nota
               </button>
             )}
             {documento.tem_xml && (
               <button className={botaoSecundario} onClick={() => baixar('xml')} disabled={ocupado}>
-                Baixar XML
+                Baixar XML (arquivo oficial da nota)
               </button>
             )}
             <button className={botaoSecundario} onClick={cancelar} disabled={ocupado}>
@@ -270,23 +279,23 @@ export default function NfeOS({
         </div>
       )}
       {documento?.status === 'cancelada' && (
-        <p className="text-sm font-medium text-gray-700">A NF-e desta OS foi cancelada.</p>
+        <p className="text-sm font-medium text-gray-700">A nota das peças desta OS foi cancelada.</p>
       )}
       {documento?.status === 'denegada' && (
         <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
-          A SEFAZ denegou a última nota{documento.erro_mensagem ? ': ' + documento.erro_mensagem : ''}.
+          A SEFAZ bloqueou a última nota (denegada){documento.erro_mensagem ? ': ' + documento.erro_mensagem : ''}.
         </p>
       )}
       {documento?.status === 'rejeitada' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          A última tentativa foi rejeitada pela SEFAZ
-          {documento.erro_mensagem ? ': ' + documento.erro_mensagem : ''}. Corrija e tente de novo.
+          A SEFAZ não aceitou a última tentativa
+          {documento.erro_mensagem ? ': ' + documento.erro_mensagem : ''}. Corrija o dado indicado e tente de novo; nenhuma nota foi emitida nessa tentativa.
         </p>
       )}
       {documento?.status === 'enviada' && (
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="status">
-          Envio anterior sem confirmação. Ao tentar de novo, o sistema confere o protocolo
-          na SEFAZ antes de emitir outra nota.
+          A tentativa anterior ficou sem resposta da SEFAZ. Ao tentar de novo, o sistema
+          confere primeiro se a nota já saiu, para não emitir duas vezes.
         </p>
       )}
 
@@ -294,7 +303,7 @@ export default function NfeOS({
         podeEmitir ? (
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className={rotulo}>CPF ou CNPJ do cliente
+              <label className={rotulo}>CPF ou CNPJ do cliente que vai receber a nota
                 <input className={campo} value={form.documento ?? ''} onChange={(e) => mudar('documento', e.target.value)} inputMode="numeric" />
               </label>
               <label className={rotulo}>Nome do cliente na nota
@@ -312,7 +321,7 @@ export default function NfeOS({
               <label className={rotulo}>CEP
                 <input className={campo} value={form.cep ?? ''} onChange={(e) => mudar('cep', e.target.value)} inputMode="numeric" />
               </label>
-              <label className={rotulo}>Código IBGE do município (7 dígitos)
+              <label className={rotulo}>Código da cidade do cliente (IBGE, 7 números)
                 <input className={campo} value={form.municipio_ibge ?? ''} onChange={(e) => mudar('municipio_ibge', e.target.value)} inputMode="numeric" />
               </label>
               <label className={rotulo}>Nome do município
@@ -323,12 +332,13 @@ export default function NfeOS({
               </label>
             </div>
             <button className={botao + ' w-full'} onClick={emitir} disabled={ocupado}>
-              Emitir NF-e das peças
+              Emitir nota das peças
             </button>
           </div>
         ) : !semPecas && !avisoConfig ? (
           <p className="text-sm text-gray-600">
-            A emissão está desligada no servidor. A configuração fica em Configurações.
+            A emissão ainda não foi liberada neste sistema. Enquanto isso, você já pode
+            deixar os passos 1 a 3 prontos em Configurações.
           </p>
         ) : null
       )}

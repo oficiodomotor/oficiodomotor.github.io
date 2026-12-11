@@ -157,7 +157,7 @@ function schemaFail() {
   fail(
     503,
     "nfse_schema_not_configured",
-    "As tabelas fiscais do Appwrite (om_config_fiscal, om_documentos_fiscais e om_eventos_fiscais) não estão acessíveis ou estão incompletas. Confira a criação das tabelas e índices.",
+    "Ainda estamos preparando a emissão de notas neste sistema. Não precisa fazer nada agora: tente de novo mais tarde.",
   );
 }
 
@@ -877,7 +877,7 @@ export function isKnownFiscalPath(method, path) {
 
 function requireActive(settings) {
   if (!settings.ativa) {
-    fail(409, "nfse_disabled", "A emissão de NFS-e está desligada (NFSE_ATIVA).");
+    fail(409, "nfse_disabled", "A emissão da nota da mão de obra ainda não foi liberada neste sistema.");
   }
 }
 
