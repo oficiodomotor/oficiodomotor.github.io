@@ -94,11 +94,11 @@ export default function SitePublico() {
             <div className="sp-section-kicker"><span>CONHEÇA O SISTEMA</span> POR DENTRO DO OFÍCIO DO MOTOR</div>
             <div className="sp-video-heading">
               <h2 id="sp-video-title">Dê uma olhada em como funciona.</h2>
-              <p>Em poucos minutos, você vê como cadastrar um veículo, abrir uma ordem de serviço e acompanhar cada atendimento sem ficar procurando informação.</p>
+              <p>Em menos de um minuto, você vê a oficina organizada: ordem de serviço, orçamento por link, peças, financeiro e nota fiscal direto da OS.</p>
             </div>
             <div className="sp-video-frame">
-              <video controls preload="none" playsInline poster="/videos/oficio-do-motor-promocional-premium-poster.jpg" aria-label="Vídeo de apresentação do sistema Ofício do Motor">
-                <source src="/videos/oficio-do-motor-promocional-premium.mp4" type="video/mp4" />
+              <video controls preload="none" playsInline poster="/videos/oficio-do-motor-premium-2026-poster.jpg" aria-label="Vídeo de apresentação do sistema Ofício do Motor">
+                <source src="/videos/oficio-do-motor-premium-2026.mp4" type="video/mp4" />
                 Seu navegador não conseguiu reproduzir este vídeo. Atualize o navegador ou tente novamente.
               </video>
             </div>

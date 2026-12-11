@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/gerar-og-image.mjs && node scripts/gerar-ota-android.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/gerar-og-image.mjs && node scripts/gerar-video-premium.mjs && node scripts/gerar-ota-android.mjs",
     "preview": "vite preview",
     "desktop:start": "npm run build && electron .",
     "desktop:win": "npm run build && electron-builder --win",
