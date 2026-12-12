@@ -29,6 +29,8 @@ const SitePublico = lazy(() => import('./pages/SitePublico'))
 const Contratacao = lazy(() => import('./pages/Contratacao'))
 const CadastroOficina = lazy(() => import('./pages/CadastroOficina'))
 const PaginaLegal = lazy(() => import('./pages/PaginaLegal'))
+const GeradorOrdemServico = lazy(() => import('./pages/GeradorOrdemServico'))
+const SistemaOficinaMotosCarros = lazy(() => import('./pages/SistemaOficinaMotosCarros'))
 const PrimeiroAcessoFuncionario = lazy(() => import('./pages/PrimeiroAcessoFuncionario'))
 
 function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
@@ -229,6 +231,8 @@ export default function App() {
           <Route path="/termos" element={<PaginaLegal tipo="termos" />} />
           <Route path="/privacidade" element={<PaginaLegal tipo="privacidade" />} />
           <Route path="/orcamento/:token" element={<OrcamentoPublico />} />
+          <Route path="/modelo-ordem-de-servico" element={<GeradorOrdemServico />} />
+          <Route path="/sistema-para-oficina-de-motos-e-carros" element={<SistemaOficinaMotosCarros />} />
           <Route
             path="*"
             element={
