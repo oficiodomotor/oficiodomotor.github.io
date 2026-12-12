@@ -23,6 +23,7 @@ export default function MolduraPublica({ children }: { children: ReactNode }) {
         </Link>
         <nav className="sp-nav ib-nav" aria-label="Navegação principal">
           <Link to="/modelo-ordem-de-servico">Gerador de OS grátis</Link>
+          <Link to="/calculadora-preco-hora-oficina">Calculadora da hora</Link>
           <Link to="/sistema-para-oficina-de-motos-e-carros">Sistema para oficina</Link>
           <Link to="/">Conhecer o sistema</Link>
         </nav>
@@ -42,6 +43,7 @@ export default function MolduraPublica({ children }: { children: ReactNode }) {
         <p>© {new Date().getFullYear()} Ofício do Motor — Carlos Luan da Conceição Santos, CNPJ 64.279.710/0001-85, Aracaju/SE. Suporte: <a href="mailto:oficiodomotor@gmail.com">oficiodomotor@gmail.com</a></p>
         <nav aria-label="Páginas do site" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
           <Link to="/modelo-ordem-de-servico">Modelo de ordem de serviço</Link>
+          <Link to="/calculadora-preco-hora-oficina">Calculadora de preço da hora</Link>
           <Link to="/sistema-para-oficina-de-motos-e-carros">Sistema para oficina de motos e carros</Link>
           <Link to="/termos">Termos de Uso</Link>
           <Link to="/privacidade">Privacidade</Link>
