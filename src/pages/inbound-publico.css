@@ -133,3 +133,19 @@
   .ib-doc{box-shadow:none;padding:0}
   @page{margin:14mm}
 }
+
+/* Calculadora de preço da hora */
+.ib-campo-ajuda{font-size:11px;line-height:1.55;color:#78838d}
+.ib-resultado{background:#11171d;border:1px solid rgba(233,162,75,.5);padding:clamp(24px,3vw,36px)}
+.ib-resultado-rotulo{font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--sp-accent);margin:0 0 8px}
+.ib-resultado-valor{font:800 clamp(44px,5vw,64px)/1 var(--fonte-titulo);color:#f5f2ec;margin:0}
+.ib-resultado-sub{font-size:13px;line-height:1.75;color:var(--sp-muted);margin:12px 0 0;max-width:460px}
+.ib-resultado-linhas{margin-top:22px;border-top:1px solid var(--sp-line)}
+.ib-resultado-linhas div{display:flex;justify-content:space-between;gap:18px;padding:11px 0;border-bottom:1px solid var(--sp-line);font-size:13px;color:#c0c6cc}
+.ib-resultado-linhas b{color:#f2f0eb;white-space:nowrap}
+.ib-resultado-linhas .ib-resultado-destaque span{color:#f2f0eb;font-weight:600}
+.ib-resultado-linhas .ib-resultado-destaque b{color:var(--sp-accent)}
+.ib-resultado-alerta{margin:20px 0 0;background:rgba(224,138,123,.1);border-left:3px solid #e08a7b;padding:14px 16px;font-size:13px;line-height:1.75;color:#f0d9d3}
+.ib-resultado-ok{background:rgba(233,162,75,.09);border-left-color:var(--sp-accent);color:#e8e4db}
+.ib-resultado-titulo{font:800 17px var(--fonte-titulo);letter-spacing:.02em;text-transform:uppercase;color:#f5f2ec;margin:26px 0 0}
+.ib-resultado-nota{font-size:11px;line-height:1.7;color:#78838d;margin:14px 0 0}

@@ -350,7 +350,10 @@ export default function GeradorOrdemServico() {
             <li><strong>Assinaturas</strong> da oficina e do cliente, quando o documento é impresso.</li>
           </ul>
           <p>
-            O gerador acima monta tudo isso em menos de um minuto, direto no celular. Quando o volume cresce e o papel
+            O gerador acima monta tudo isso em menos de um minuto, direto no celular. E se a dúvida é quanto cobrar
+            pela mão de obra que entra no documento, a{' '}
+            <Link to="/calculadora-preco-hora-oficina">calculadora de preço da hora da oficina</Link> mostra o preço
+            mínimo a partir dos seus custos. Quando o volume cresce e o papel
             começa a se perder, o próximo passo é guardar cada OS no sistema, com histórico por placa e orçamento por
             link — veja como funciona o <Link to="/sistema-para-oficina-de-motos-e-carros">sistema para oficina de motos e carros</Link> ou
             conheça o <Link to="/">Ofício do Motor</Link> e teste por 7 dias grátis, sem cartão.

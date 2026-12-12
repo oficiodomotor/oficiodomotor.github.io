@@ -31,6 +31,7 @@ const CadastroOficina = lazy(() => import('./pages/CadastroOficina'))
 const PaginaLegal = lazy(() => import('./pages/PaginaLegal'))
 const GeradorOrdemServico = lazy(() => import('./pages/GeradorOrdemServico'))
 const SistemaOficinaMotosCarros = lazy(() => import('./pages/SistemaOficinaMotosCarros'))
+const CalculadoraPrecoHora = lazy(() => import('./pages/CalculadoraPrecoHora'))
 const PrimeiroAcessoFuncionario = lazy(() => import('./pages/PrimeiroAcessoFuncionario'))
 
 function Carregando({ texto = 'Carregando...' }: { texto?: string }) {
@@ -233,6 +234,7 @@ export default function App() {
           <Route path="/orcamento/:token" element={<OrcamentoPublico />} />
           <Route path="/modelo-ordem-de-servico" element={<GeradorOrdemServico />} />
           <Route path="/sistema-para-oficina-de-motos-e-carros" element={<SistemaOficinaMotosCarros />} />
+          <Route path="/calculadora-preco-hora-oficina" element={<CalculadoraPrecoHora />} />
           <Route
             path="*"
             element={
