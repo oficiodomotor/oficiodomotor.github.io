@@ -48,7 +48,7 @@ export default function SistemaOficinaMotosCarros() {
           atende moto, carro ou os dois e não quer pagar preço de sistema grande.
         </p>
         <div className="sp-hero-actions">
-          <Link to="/cadastro" className="sp-button sp-button-primary">Testar 14 dias grátis, sem cartão <Seta /></Link>
+          <Link to="/cadastro" className="sp-button sp-button-primary">Testar tudo grátis por 14 dias, sem cartão <Seta /></Link>
           <Link to="/modelo-ordem-de-servico" className="sp-button sp-button-ghost">Usar o gerador de OS grátis</Link>
         </div>
         <div className="ib-hero-proof">
