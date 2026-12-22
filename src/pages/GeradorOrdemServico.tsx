@@ -326,7 +326,7 @@ export default function GeradorOrdemServico() {
         </div>
         <div className="ib-cta-acoes">
           <Link to="/cadastro" className="sp-button sp-button-primary">Testar tudo grátis por 14 dias <Seta /></Link>
-          <small>Sem cartão · Básico R$ 49,90/mês</small>
+          <small>Sem cartão · Sistema completo liberado no teste</small>
         </div>
       </section>
 

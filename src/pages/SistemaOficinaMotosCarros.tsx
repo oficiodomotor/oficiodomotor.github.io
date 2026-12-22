@@ -52,8 +52,8 @@ export default function SistemaOficinaMotosCarros() {
           <Link to="/modelo-ordem-de-servico" className="sp-button sp-button-ghost">Usar o gerador de OS grátis</Link>
         </div>
         <div className="ib-hero-proof">
-          <span><i /> BÁSICO R$ 49,90/MÊS</span>
-          <span><i /> COMPLETO R$ 79,90/MÊS</span>
+          <span><i /> PLANOS SÓ DEPOIS DO TESTE</span>
+          <span><i /> A PARTIR DE R$ 49,90/MÊS</span>
           <span><i /> SEM COBRANÇA POR FUNCIONÁRIO</span>
         </div>
       </section>
