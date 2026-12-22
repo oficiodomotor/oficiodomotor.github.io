@@ -80,7 +80,7 @@ export default function CadastroOficina() {
       <section className="mx-auto mt-8 grid max-w-5xl gap-8 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
         <div className="space-y-5">
           <p className="text-xs font-bold uppercase tracking-[.24em] text-orange-400">Comece sem compromisso</p>
-          <h1 className="text-4xl font-black leading-tight sm:text-5xl">Sua oficina organizada em <span className="text-orange-400">7 dias grátis.</span></h1>
+          <h1 className="text-4xl font-black leading-tight sm:text-5xl">Sua oficina organizada em <span className="text-orange-400">14 dias grátis.</span></h1>
           <p className="max-w-xl text-base leading-relaxed text-gray-300">Primeiro, conte se sua oficina atende motos, carros ou os dois. Depois, crie seu acesso. Vamos organizar as telas para combinar com o seu trabalho. Não pedimos cartão nem pagamento antecipado.</p>
           <ul className="space-y-2 text-sm text-gray-300">
             <li>- Todos os recursos do plano escolhido durante o teste.</li>
@@ -96,7 +96,7 @@ export default function CadastroOficina() {
           {confirmacao ? (
             <div role="status" className="space-y-3 rounded-2xl border border-green-200 bg-green-50 p-5 text-green-900">
               <h3 className="text-lg font-bold">Confira seu e-mail</h3>
-              <p className="text-sm leading-relaxed">Enviamos um link de confirmação para o endereço informado. Abra o link e entre no sistema para criar sua oficina e iniciar os sete dias de teste.</p>
+              <p className="text-sm leading-relaxed">Enviamos um link de confirmação para o endereço informado. Abra o link e entre no sistema para criar sua oficina e iniciar os quatorze dias de teste.</p>
               <p className="text-xs">Se não encontrar a mensagem, verifique também a pasta de spam.</p>
               <Link to="/entrar" className="inline-block font-semibold underline">Ir para entrar</Link>
             </div>
@@ -145,7 +145,7 @@ export default function CadastroOficina() {
               </label>
               {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
               <button disabled={enviando || !tipoAtendimento} className="w-full rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-gray-950 transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60">
-                {enviando ? 'Enviando...' : 'Criar conta e começar 7 dias grátis'}
+                {enviando ? 'Enviando...' : 'Criar conta e começar 14 dias grátis'}
               </button>
               <p className="text-center text-xs leading-relaxed text-gray-500">Ao continuar, você confirma que os dados informados são verdadeiros e concorda com os <Link to="/termos" className="underline">Termos de Uso</Link> e a <Link to="/privacidade" className="underline">Política de Privacidade</Link>. O teste é limitado a um por e-mail e telefone.</p>
             </>

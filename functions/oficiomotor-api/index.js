@@ -558,7 +558,7 @@ async function createWorkshop(req, res) {
       telefone: phone,
       plano: plan,
       status_assinatura: "teste",
-      teste_ate: addIsoDays(today, 6),
+      teste_ate: addIsoDays(today, 13),
       tipo_atendimento: atendimento,
       criado_em: new Date().toISOString(),
       codigo_convite: generateInviteCode(),

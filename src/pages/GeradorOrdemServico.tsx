@@ -22,7 +22,7 @@ const perguntas: Array<[string, string]> = [
   ['Serve para orçamento também?', 'Serve. No topo do formulário você escolhe entre “Ordem de serviço” e “Orçamento”. O orçamento sai com campo de validade; a ordem de serviço, com previsão de entrega e espaço para assinatura.'],
   ['O que uma ordem de serviço de oficina precisa ter?', 'Nome da oficina e contato, dados do cliente, veículo e placa, descrição de cada serviço e peça com valores separados, total, data e assinatura. É isso que o modelo acima monta para você, já somado.'],
   ['Posso mandar o documento para o cliente pelo WhatsApp?', 'Pode. Clique em “Imprimir / salvar em PDF”, salve o arquivo e anexe na conversa. No sistema Ofício do Motor, o orçamento vai por link e o cliente aprova ou recusa sem criar conta.'],
-  ['E se eu quiser guardar o histórico de cada veículo?', 'Aí vale testar o Ofício do Motor por 7 dias grátis, sem cartão: ordens de serviço salvas, histórico por placa, orçamento por link, peças, financeiro e nota fiscal no plano Completo, com preço fixo por oficina.'],
+  ['E se eu quiser guardar o histórico de cada veículo?', 'Aí vale testar o Ofício do Motor por 14 dias grátis, sem cartão: ordens de serviço salvas, histórico por placa, orçamento por link, peças, financeiro e nota fiscal no plano Completo, com preço fixo por oficina.'],
 ]
 
 export default function GeradorOrdemServico() {
@@ -212,7 +212,7 @@ export default function GeradorOrdemServico() {
                 </div>
                 <div className="ib-campo">
                   <label htmlFor="g-prazo">{tipoDoc === 'os' ? 'Previsão de entrega' : 'Validade do orçamento'}</label>
-                  <input id="g-prazo" value={prazo} onChange={(e) => setPrazo(e.target.value)} placeholder={tipoDoc === 'os' ? 'Ex.: amanhã, 18h' : 'Ex.: 7 dias'} />
+                  <input id="g-prazo" value={prazo} onChange={(e) => setPrazo(e.target.value)} placeholder={tipoDoc === 'os' ? 'Ex.: amanhã, 18h' : 'Ex.: 14 dias'} />
                 </div>
               </div>
               <div className="ib-campo">
@@ -325,7 +325,7 @@ export default function GeradorOrdemServico() {
           </p>
         </div>
         <div className="ib-cta-acoes">
-          <Link to="/cadastro" className="sp-button sp-button-primary">Testar o Ofício do Motor 7 dias grátis <Seta /></Link>
+          <Link to="/cadastro" className="sp-button sp-button-primary">Testar o Ofício do Motor 14 dias grátis <Seta /></Link>
           <small>Sem cartão · Básico R$ 49,90/mês</small>
         </div>
       </section>
@@ -356,7 +356,7 @@ export default function GeradorOrdemServico() {
             mínimo a partir dos seus custos. Quando o volume cresce e o papel
             começa a se perder, o próximo passo é guardar cada OS no sistema, com histórico por placa e orçamento por
             link — veja como funciona o <Link to="/sistema-para-oficina-de-motos-e-carros">sistema para oficina de motos e carros</Link> ou
-            conheça o <Link to="/">Ofício do Motor</Link> e teste por 7 dias grátis, sem cartão.
+            conheça o <Link to="/">Ofício do Motor</Link> e teste por 14 dias grátis, sem cartão.
           </p>
         </div>
       </section>
