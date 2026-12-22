@@ -19,7 +19,7 @@ const duvidas = [
   ['Meu cliente precisa criar uma conta para ver o orçamento?', 'Não precisa. É só mandar o link pelo WhatsApp. O cliente vê os itens e o total e pode aprovar ou recusar o orçamento sem fazer cadastro.'],
   ['Posso acessar pelo celular e pelo computador?', 'Sim. Você pode abrir o sistema pelo navegador, no celular ou no computador. Também há aplicativo para Android, com download disponível nesta página.'],
   ['Posso cadastrar funcionários para acessar a oficina?', 'Sim. O responsável cadastra cada funcionário com um nome de usuário e fornece um código temporário como primeira senha. No primeiro acesso, a pessoa cria sua própria senha. Se esquecer, o dono gera um novo código. Cada funcionário acompanha somente as ordens atribuídas; o Financeiro e as configurações continuam exclusivos do responsável.'],
-  ['Como funciona o teste grátis?', 'Escolha um plano, crie sua conta e confirme seu e-mail. Os sete dias começam no primeiro acesso depois da confirmação. Não pedimos cartão nem pagamento antecipado.'],
+  ['Como funciona o teste grátis?', 'Escolha um plano, crie sua conta e confirme seu e-mail. Os quatorze dias começam no primeiro acesso depois da confirmação. Não pedimos cartão nem pagamento antecipado.'],
   ['O que muda entre os planos?', 'O Básico reúne clientes, veículos, ordens de serviço, orçamentos e catálogo. O Completo inclui também controle de peças e estoque, lembretes, financeiro e nota fiscal direto da ordem de serviço.'],
   ['Como funciona a nota fiscal no sistema?', 'Na ordem de serviço entregue, o dono emite a NFS-e da mão de obra e a NF-e das peças, cada uma separada, como manda a regra fiscal. A emissão é direta no Gov e na SEFAZ, e o XML e o PDF ficam guardados na própria ordem de serviço.'],
   ['O que minha oficina precisa para emitir nota fiscal?', 'CNPJ e certificado digital A1 da oficina. Para a NF-e das peças, também é preciso inscrição estadual e credenciamento para emitir no seu estado. A emissão fica disponível para o dono da oficina no plano Completo.'],
@@ -86,12 +86,12 @@ export default function SitePublico() {
           <div className="sp-hero-content">
             <p className="sp-eyebrow"><span /> PARA OFICINAS DE MOTO E CARRO</p>
             <h1>Sua oficina em ordem.<br /><em>Seu dia mais leve.</em></h1>
-            <p className="sp-hero-lead">Clientes, veículos, orçamentos por link e ordens de serviço no mesmo lugar, com <strong>mensalidade fixa por oficina</strong> — sem cobrança por cada funcionário que acessa, nem por ordem de serviço. <strong>Use por 7 dias grátis</strong>, sem cartão.</p>
+            <p className="sp-hero-lead">Clientes, veículos, orçamentos por link e ordens de serviço no mesmo lugar, com <strong>mensalidade fixa por oficina</strong> — sem cobrança por cada funcionário que acessa, nem por ordem de serviço. <strong>Use por 14 dias grátis</strong>, sem cartão.</p>
             <div className="sp-hero-actions">
-              <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link>
+              <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 14 dias <Seta /></Link>
               <a href="#planos" className="sp-button sp-button-ghost">Ver planos</a>
             </div>
-            <div className="sp-hero-trial-proof"><span>7 DIAS GRÁTIS</span><i /> <span>SEM CARTÃO</span><i /> <span>PREÇO FIXO POR OFICINA</span></div>
+            <div className="sp-hero-trial-proof"><span>14 DIAS GRÁTIS</span><i /> <span>SEM CARTÃO</span><i /> <span>PREÇO FIXO POR OFICINA</span></div>
           </div>
           <div className="sp-hero-side-note"><span className="sp-side-line" /> MOTO E CARRO, NO MESMO SISTEMA</div>
         </section>
@@ -111,7 +111,7 @@ export default function SitePublico() {
             </div>
             <div className="sp-video-cta">
               <span>PRONTO PARA ORGANIZAR SUA OFICINA?</span>
-              <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link>
+              <Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 14 dias <Seta /></Link>
             </div>
           </div>
         </section>
@@ -179,11 +179,11 @@ export default function SitePublico() {
           <div className="sp-section-kicker"><span>05</span> PLANOS SIMPLES, SEM SURPRESA</div>
           <div className="sp-section-heading"><h2>Comece pelo essencial.<br /><em>Amplie quando precisar.</em></h2><p>Escolha o plano que combina com a sua rotina. A mensalidade é fixa por oficina: não cobramos por cada funcionário que acessa, nem por ordem de serviço criada.</p></div>
           <div className="sp-plan-grid">
-            <article data-reveal className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e ordens de serviço.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 7 dias <Seta /></Link></article>
-            <article data-reveal className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes, do financeiro e da nota fiscal.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Nota fiscal direto da ordem de serviço</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 7 dias <Seta /></Link></article>
+            <article data-reveal className="sp-plan"><div className="sp-plan-label">ESSENCIAL</div><h3>Básico</h3><p className="sp-plan-price">R$ 49,90 <small>/ mês</small></p><p className="sp-plan-desc">Para organizar clientes, veículos e ordens de serviço.</p><ul><li>Cadastro de clientes e veículos</li><li>Ordens de serviço</li><li>Orçamentos por link</li><li>Catálogo de serviços</li></ul><Link to="/cadastro?plano=basico" className="sp-button sp-button-outline">Testar o Básico por 14 dias <Seta /></Link></article>
+            <article data-reveal className="sp-plan sp-plan-featured"><div className="sp-plan-label">GESTÃO AMPLIADA</div><h3>Completo</h3><p className="sp-plan-price">R$ 79,90 <small>/ mês</small></p><p className="sp-plan-desc">Para cuidar também das peças, dos lembretes, do financeiro e da nota fiscal.</p><ul><li>Tudo do plano Básico</li><li>Controle de peças e estoque</li><li>Lembretes de manutenção</li><li>Controle financeiro</li><li>Nota fiscal direto da ordem de serviço</li><li>Fotos nas ordens de serviço</li></ul><Link to="/cadastro?plano=completo" className="sp-button sp-button-primary">Testar o Completo por 14 dias <Seta /></Link></article>
           </div>
-          <p className="sp-pricing-note">Você tem sete dias para conhecer o plano. Não precisa cadastrar cartão nem pagar antes. O período começa depois que você confirma o e-mail e faz o primeiro acesso. No fim, você decide se quer continuar.</p>
-          <div className="sp-start-panel"><div><span>COMECE SEM COMPROMISSO</span><h3>Conheça o sistema por 7 dias.</h3><p>Escolha um plano e use os recursos na rotina da sua oficina. Não pedimos cartão nem pagamento antecipado.</p></div><Link to="/cadastro" className="sp-button sp-button-primary">Criar minha conta <Seta /></Link></div>
+          <p className="sp-pricing-note">Você tem quatorze dias para conhecer o plano. Não precisa cadastrar cartão nem pagar antes. O período começa depois que você confirma o e-mail e faz o primeiro acesso. No fim, você decide se quer continuar.</p>
+          <div className="sp-start-panel"><div><span>COMECE SEM COMPROMISSO</span><h3>Conheça o sistema por 14 dias.</h3><p>Escolha um plano e use os recursos na rotina da sua oficina. Não pedimos cartão nem pagamento antecipado.</p></div><Link to="/cadastro" className="sp-button sp-button-primary">Criar minha conta <Seta /></Link></div>
         </section>
 
         <section data-reveal id="acesso-e-contato" className="sp-access-contact">
@@ -212,7 +212,7 @@ export default function SitePublico() {
         <section data-reveal className="sp-final">
           <img src="/img/premium-hero.jpg" alt="" loading="lazy" />
           <div className="sp-final-overlay" />
-          <div className="sp-final-content"><div className="sp-section-kicker"><span>08</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide do serviço.<br /><em>O sistema ajuda com o resto.</em></h2><p>Teste por sete dias, sem cadastrar cartão e sem pagar antes. Use o sistema na rotina da oficina e veja se ele ajuda no seu dia a dia.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 7 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
+          <div className="sp-final-content"><div className="sp-section-kicker"><span>08</span> SUA OFICINA PODE FICAR MAIS ORGANIZADA</div><h2>Cuide do serviço.<br /><em>O sistema ajuda com o resto.</em></h2><p>Teste por quatorze dias, sem cadastrar cartão e sem pagar antes. Use o sistema na rotina da oficina e veja se ele ajuda no seu dia a dia.</p><div className="sp-hero-actions"><Link to="/cadastro" className="sp-button sp-button-primary">Começar teste grátis de 14 dias <Seta /></Link><Link to="/entrar" className="sp-button sp-button-ghost">Já sou cliente · Entrar <Seta /></Link></div></div>
         </section>
       </main>
 

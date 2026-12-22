@@ -27,9 +27,9 @@ export default function Contratacao() {
         <Link to="/entrar" className="sp-contract-login">Já sou cliente — Entrar</Link>
       </header>
       <section className="sp-contract-hero">
-        <div className="sp-contract-kicker"><span /> TESTE GRÁTIS POR 7 DIAS</div>
+        <div className="sp-contract-kicker"><span /> TESTE GRÁTIS POR 14 DIAS</div>
         <h1>Conheça o sistema<br /><em>na rotina da sua oficina.</em></h1>
-        <p>Escolha seu plano, crie sua conta e experimente os recursos por sete dias. Sem cartão e sem pagamento antecipado.</p>
+        <p>Escolha seu plano, crie sua conta e experimente os recursos por quatorze dias. Sem cartão e sem pagamento antecipado.</p>
       </section>
       <section className="sp-contract-content">
         <div className="sp-contract-plan">
@@ -61,12 +61,12 @@ export default function Contratacao() {
           <div className="sp-contract-payment-note"><b>Como você paga depois do teste</b><span>Se decidir continuar, você gera uma cobrança Pix pelo Asaas. Assim que o Asaas confirmar o pagamento, sua assinatura é ativada automaticamente. Não existe cobrança automática.</span></div>
         </div>
         <div className="sp-contract-terms">
-          <div className="sp-contract-section-title"><span>01 / COMO FUNCIONA</span><h2>Sete dias para experimentar.</h2></div>
+          <div className="sp-contract-section-title"><span>01 / COMO FUNCIONA</span><h2>Quatorze dias para experimentar.</h2></div>
           <div className="sp-contract-term-grid">
             <article><b>Início do teste</b><p>O prazo começa depois que você confirma o e-mail e entra pela primeira vez no sistema.</p></article>
             <article><b>Sem pagamento antecipado</b><p>Não pedimos cartão, PIX ou dados bancários para criar a conta e experimentar.</p></article>
             <article><b>Recursos do plano</b><p>Durante o teste, você usa os recursos do plano escolhido: Básico ou Completo.</p></article>
-            <article><b>Depois dos sete dias</b><p>Sem ativação de uma assinatura paga, novas inclusões e alterações ficam suspensas. Seus dados continuam disponíveis para consulta.</p></article>
+            <article><b>Depois dos quatorze dias</b><p>Sem ativação de uma assinatura paga, novas inclusões e alterações ficam suspensas. Seus dados continuam disponíveis para consulta.</p></article>
             <article><b>Pagamento transparente</b><p>Se decidir continuar, você solicita a cobrança mensal de {escolhido.preco} por Pix pelo Asaas. A confirmação do pagamento e a ativação da assinatura acontecem automaticamente. Não há cobrança automática.</p></article>
             <article><b>Cancelamento</b><p>O teste não gera cobrança automática. Você decide se deseja continuar depois de conhecer o sistema.</p></article>
           </div>

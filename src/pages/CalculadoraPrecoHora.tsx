@@ -242,7 +242,7 @@ export default function CalculadoraPrecoHora() {
           </p>
         </div>
         <div className="ib-cta-acoes">
-          <Link to="/cadastro" className="sp-button sp-button-primary">Testar o Ofício do Motor 7 dias grátis <Seta /></Link>
+          <Link to="/cadastro" className="sp-button sp-button-primary">Testar o Ofício do Motor 14 dias grátis <Seta /></Link>
           <small>Sem cartão · Básico R$ 49,90/mês</small>
         </div>
       </section>
@@ -273,7 +273,7 @@ export default function CalculadoraPrecoHora() {
             <Link to="/modelo-ordem-de-servico">gerador gratuito de ordem de serviço e orçamento</Link> faz isso em
             menos de um minuto. E quando quiser guardar cada serviço com histórico por placa e aprovação por link,
             veja o <Link to="/sistema-para-oficina-de-motos-e-carros">sistema para oficina de motos e carros</Link>{' '}
-            ou conheça o <Link to="/">Ofício do Motor</Link> e teste por 7 dias grátis, sem cartão.
+            ou conheça o <Link to="/">Ofício do Motor</Link> e teste por 14 dias grátis, sem cartão.
           </p>
         </div>
       </section>

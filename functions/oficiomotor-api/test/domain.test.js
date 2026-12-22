@@ -58,9 +58,9 @@ test("creates ten lowercase base32 invitation characters", () => {
   assert.match(code, /^[abcdefghjkmnpqrstuvwxyz123456789]{10}$/);
 });
 
-test("calculates Brazilian date and 7-day trial", () => {
+test("calculates Brazilian date and 14-day trial", () => {
   assert.match(brazilToday(new Date("2026-12-07T14:00:00.000Z")), /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(addIsoDays("2026-12-07", 7), "2026-12-14");
+  assert.equal(addIsoDays("2026-12-07", 13), "2026-12-20");
 });
 
 test("subscription write rules respect status and trial date", () => {

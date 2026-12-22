@@ -241,7 +241,7 @@ export default function Admin() {
           {[
             { label: 'Total de oficinas', value: totalOficinas ?? '—', detail: 'Cadastros na plataforma', icon: '▦', tone: 'text-slate-100', accent: 'bg-slate-400/10 text-slate-300' },
             { label: 'Acessos ativos', value: ativas ?? '—', detail: 'Podem utilizar o sistema', icon: '✓', tone: 'text-emerald-300', accent: 'bg-emerald-400/10 text-emerald-300' },
-            { label: 'Em teste grátis', value: testes ?? '—', detail: 'Dentro dos sete dias', icon: '◷', tone: 'text-sky-300', accent: 'bg-sky-400/10 text-sky-300' },
+            { label: 'Em teste grátis', value: testes ?? '—', detail: 'Dentro dos quatorze dias', icon: '◷', tone: 'text-sky-300', accent: 'bg-sky-400/10 text-sky-300' },
             { label: 'Acessos bloqueados', value: bloqueadas ?? '—', detail: 'Sem acesso liberado', icon: '⊘', tone: 'text-amber-300', accent: 'bg-amber-400/10 text-amber-300' },
             { label: 'Cancelamento agendado', value: cancelamentos ?? '—', detail: 'Renovação cancelada pelo cliente', icon: '↗', tone: 'text-orange-300', accent: 'bg-orange-400/10 text-orange-300' },
           ].map(item => (
@@ -263,7 +263,7 @@ export default function Admin() {
               {[
                 { label: 'MRR estimado', value: dinheiroAdmin(metricas.mrr_estimado.valor), detail: `${metricas.mrr_estimado.oficinas_incluidas} oficina(s) em período pago vigente` },
                 { label: 'Pix confirmado (30 dias)', value: dinheiroAdmin(metricas.pagamentos_confirmados.receita_ultimos_30_dias), detail: `${dinheiroAdmin(metricas.pagamentos_confirmados.receita_mes_corrente)} no mês corrente` },
-                { label: 'Vencimentos em 7 dias', value: String(metricas.vencimentos.assinaturas_proximos_7_dias), detail: `${dinheiroAdmin(metricas.vencimentos.valor_proximos_7_dias)} a renovar · ${metricas.vencimentos.testes_encerrando_proximos_3_dias} teste(s) encerrando em 3 dias` },
+                { label: 'Vencimentos em 14 dias', value: String(metricas.vencimentos.assinaturas_proximos_7_dias), detail: `${dinheiroAdmin(metricas.vencimentos.valor_proximos_7_dias)} a renovar · ${metricas.vencimentos.testes_encerrando_proximos_3_dias} teste(s) encerrando em 3 dias` },
                 { label: 'Já pagaram alguma vez', value: String(metricas.pagamentos_confirmados.oficinas_com_pagamento), detail: metricas.pagamentos_confirmados.participacao_sobre_total === null ? 'Sem oficinas cadastradas' : `${Math.round(metricas.pagamentos_confirmados.participacao_sobre_total * 100)}% do total · ${metricas.oficinas.em_tolerancia} em tolerância · ${metricas.oficinas.cancelamento_agendado} com cancelamento agendado` },
               ].map(item => (
                 <article key={item.label} className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#151f2c] to-[#101721] p-5">
@@ -279,7 +279,7 @@ export default function Admin() {
 
         <section className="rounded-2xl border border-white/[0.08] bg-[#101925] p-5 md:p-6">
           <h2 className="text-lg font-bold">Novos clientes</h2>
-          <p className="mt-1 text-sm leading-relaxed text-slate-400">O cadastro é feito pelo próprio cliente na página pública. Após confirmar o e-mail e entrar pela primeira vez, a oficina é criada automaticamente com 7 dias de teste grátis. Você acompanha o cadastro aqui e confirma a assinatura somente depois de conferir o pagamento na aba Cobranças Pix.</p>
+          <p className="mt-1 text-sm leading-relaxed text-slate-400">O cadastro é feito pelo próprio cliente na página pública. Após confirmar o e-mail e entrar pela primeira vez, a oficina é criada automaticamente com 14 dias de teste grátis. Você acompanha o cadastro aqui e confirma a assinatura somente depois de conferir o pagamento na aba Cobranças Pix.</p>
           <a href={`${urlSite()}cadastro`} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-[#17130f] transition hover:bg-orange-400">Abrir cadastro público</a>
         </section>
 
