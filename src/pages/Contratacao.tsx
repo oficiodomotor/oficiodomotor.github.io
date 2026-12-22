@@ -27,18 +27,18 @@ export default function Contratacao() {
         <Link to="/entrar" className="sp-contract-login">Já sou cliente — Entrar</Link>
       </header>
       <section className="sp-contract-hero">
-        <div className="sp-contract-kicker"><span /> TESTE GRÁTIS POR 14 DIAS</div>
+        <div className="sp-contract-kicker"><span /> TESTE COMPLETO GRÁTIS POR 14 DIAS</div>
         <h1>Conheça o sistema<br /><em>na rotina da sua oficina.</em></h1>
         <p>Crie sua conta e experimente o sistema completo por quatorze dias. Sem escolher plano agora, sem cartão e sem pagamento antecipado.</p>
       </section>
       <section className="sp-contract-content">
         <div className="sp-contract-plan">
           <div className="sp-contract-plan-copy">
-            <span className="sp-contract-label">PLANO QUE VOCÊ ESTÁ OLHANDO</span>
+            <span className="sp-contract-label">PLANO PARA DEPOIS DO TESTE</span>
             <h2>{escolhido.nome}</h2>
             <p>{escolhido.descricao}</p>
             <div className="sp-contract-includes">
-              <strong>O que está incluído</strong>
+              <strong>No teste, tudo isto fica liberado</strong>
               <ul>
                 <li>✓ Cadastro de clientes e veículos</li>
                 <li>✓ Ordens de serviço e histórico de atendimentos</li>
@@ -55,7 +55,7 @@ export default function Contratacao() {
             <Link to="/contratar?plano=basico" aria-current={plano === 'basico' ? 'page' : undefined} className={plano === 'basico' ? 'selected' : ''}>Básico</Link>
             <Link to="/contratar?plano=completo" aria-current={plano === 'completo' ? 'page' : undefined} className={plano === 'completo' ? 'selected' : ''}>Completo</Link>
           </div>
-          <Link className="sp-contract-cta" to="/cadastro" onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Criar conta e começar grátis <span>→</span></Link>
+          <Link className="sp-contract-cta" to="/cadastro" onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Começar teste completo grátis <span>→</span></Link>
           <small className="sp-contract-contact">Sem cartão, sem cobrança antecipada e sem compromisso.</small>
           <div className="sp-contract-payment-note"><b>Como você paga depois do teste</b><span>Se decidir continuar, você gera uma cobrança Pix pelo Asaas. Assim que o Asaas confirmar o pagamento, sua assinatura é ativada automaticamente. Não existe cobrança automática.</span></div>
         </div>
@@ -83,7 +83,7 @@ export default function Contratacao() {
         <aside className="sp-contract-notice"><strong>Sem cobrança surpresa.</strong> O cadastro inicia somente o teste grátis. Nenhum pagamento é solicitado nesta etapa. Se quiser conversar com a equipe antes de começar, <a href={contato} target="_blank" rel="noopener noreferrer">fale com o atendimento</a>.</aside>
         <div className="sp-contract-bottom">
           <Link to="/" className="sp-contract-back">← Voltar ao site</Link>
-          <Link to="/cadastro" className="sp-contract-cta" onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Começar teste grátis <span>→</span></Link>
+          <Link to="/cadastro" className="sp-contract-cta" onClick={() => registrarEvento('cadastro_iniciado', { plano, origem: 'contratacao' })}>Começar teste completo grátis <span>→</span></Link>
         </div>
       </section>
       <footer className="sp-contract-footer"><span>OFÍCIO DO MOTOR</span><span>Gestão para oficinas de motos e carros</span><nav aria-label="Documentos legais" style={{display:'flex',gap:16}}><Link to="/termos">Termos de Uso</Link><Link to="/privacidade">Privacidade</Link></nav><span>© {new Date().getFullYear()}</span></footer>
