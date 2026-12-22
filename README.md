@@ -6,7 +6,7 @@ pela placa, catálogo de serviços, peças/estoque, financeiro e lembretes
 (conforme o plano).
 
 - Site: <https://oficiodomotor.pages.dev>
-- Teste grátis de **14 dias**, sem cartão.
+- Teste grátis de **14 dias com o sistema completo liberado**, sem cartão. A escolha entre Básico e Completo fica para o fim do teste.
 - Plano Básico: **R$ 49,90/mês**.
 - Plano Completo: **R$ 79,90/mês** (inclui peças/estoque, financeiro e
   lembretes).

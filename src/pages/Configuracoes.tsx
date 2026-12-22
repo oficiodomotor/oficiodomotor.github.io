@@ -6,7 +6,7 @@ import { registrarEvento } from '../lib/telemetria'
 import { useAuth } from '../hooks/useAuth'
 import { soDigitos } from '../lib/formatos'
 import { reduzirImagem } from '../lib/imagem'
-import { calcularAssinatura, dataTeste } from '../lib/assinatura'
+import { calcularAssinatura, dataTeste, temAcessoCompleto } from '../lib/assinatura'
 import { MODELO_LEMBRETE, MODELO_ORCAMENTO, MODELO_PRONTA } from '../lib/whatsapp'
 import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import { normalizarUsuarioFuncionario } from '../lib/funcionarioAuth'
@@ -303,14 +303,14 @@ export default function Configuracoes() {
       <section className={cartao}>
         <h2 className="text-lg font-semibold text-gray-800">Assinatura</h2>
         <p className="text-gray-800">
-          Plano {of.plano === 'completo' ? 'Completo' : 'Básico'}:{' '}
+          {of.status_assinatura === 'teste' ? 'Teste completo grátis' : 'Plano ' + (of.plano === 'completo' ? 'Completo' : 'Básico')}:{' '}
           <strong>
             {assin.status === 'ativo' && (assin.emTolerancia ? 'em período de tolerância' : 'ativa')}
             {assin.status === 'teste' && 'em teste grátis — ' + assin.diasRestantes + ' dia(s) restante(s)'}
             {assin.status === 'bloqueado' && (of.status_assinatura === 'teste' ? 'teste encerrado' : 'bloqueada')}
           </strong>
         </p>
-        {assin.status === 'teste' && <p className="text-sm text-gray-600">Seu teste termina em {dataTeste(of.teste_ate)}. Não haverá cobrança automática.</p>}
+        {assin.status === 'teste' && <p className="text-sm text-gray-600">Todos os recursos estão liberados até {dataTeste(of.teste_ate)}. No fim, você escolhe o Básico ou o Completo. Não haverá cobrança automática.</p>}
         {of.vencimento_assinatura && <p className="text-sm text-gray-600">Vencimento atual: {dataTeste(of.vencimento_assinatura)}.</p>}
         {assin.vencimentoPendente && <p className="text-sm text-amber-700">Sua assinatura ativa ainda não tem vencimento cadastrado. O acesso atual foi preservado; procure o suporte para regularização.</p>}
         {of.cancelamento_agendado && <p className="text-sm text-amber-700">A renovação foi cancelada. O acesso permanece até o vencimento.</p>}
@@ -336,11 +336,11 @@ export default function Configuracoes() {
         {erroAssinatura && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erroAssinatura}</p>}
       </section>
 
-      <DadosOficina planoCompleto={of.plano === 'completo'} />
+      <DadosOficina planoCompleto={temAcessoCompleto(of)} />
 
-      {of.plano === 'completo' && <ConfigFiscal />}
+      {temAcessoCompleto(of) && <ConfigFiscal />}
 
-      {of.plano === 'completo' && <ConfigNfe />}
+      {temAcessoCompleto(of) && <ConfigNfe />}
 
       <section className={cartao}>
         <div>

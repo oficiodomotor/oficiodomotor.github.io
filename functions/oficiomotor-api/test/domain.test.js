@@ -13,6 +13,7 @@ import {
   brazilToday,
   addIsoDays,
   isSubscriptionWritable,
+  hasCompleteAccess,
   safeDisplayName,
   safeWorkshopName,
   safePersonName,
@@ -76,4 +77,14 @@ test("validates workshop and person names", () => {
   assert.equal(safeDisplayName("  João   Silva  "), "João Silva");
   assert.throws(() => safeWorkshopName("x"));
   assert.throws(() => safePersonName(""));
+});
+
+test("free trial unlocks complete access until its last day", () => {
+  const today = "2026-12-22";
+  assert.equal(hasCompleteAccess({ plano: "basico", status_assinatura: "teste", teste_ate: "2026-12-22" }, today), true);
+  assert.equal(hasCompleteAccess({ plano: "basico", status_assinatura: "teste", teste_ate: "2026-12-21" }, today), false);
+  assert.equal(hasCompleteAccess({ plano: "basico", status_assinatura: "ativo", teste_ate: "2026-12-25" }, today), true);
+  assert.equal(hasCompleteAccess({ plano: "basico", status_assinatura: "ativo", teste_ate: "2026-12-21" }, today), false);
+  assert.equal(hasCompleteAccess({ plano: "completo", status_assinatura: "ativo", teste_ate: null }, today), true);
+  assert.equal(hasCompleteAccess({ plano: "basico", status_assinatura: "bloqueado", teste_ate: "2026-12-25" }, today), false);
 });

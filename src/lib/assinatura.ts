@@ -62,6 +62,18 @@ export function calcularAssinatura(
   return { ativa: false, status: 'bloqueado', diasRestantes: 0, emTolerancia: false, vencimentoPendente: false }
 }
 
+export function temAcessoCompleto(
+  oficina?: { plano?: string | null; status_assinatura?: string | null; teste_ate?: string | null } | null,
+  hoje = hojeBrasil(),
+): boolean {
+  if (!oficina) return false
+  if (oficina.plano === 'completo') return true
+  return (
+    (oficina.status_assinatura === 'teste' || oficina.status_assinatura === 'ativo') &&
+    Boolean(oficina.teste_ate && oficina.teste_ate >= hoje)
+  )
+}
+
 export function dataTeste(valor?: string | null): string {
   if (!valor) return '—'
   const data = new Date(valor + 'T12:00:00Z')

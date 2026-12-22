@@ -112,6 +112,17 @@ export function isSubscriptionWritable(status, trialUntil, today = brazilToday()
   return trialUntil >= today;
 }
 
+export function hasCompleteAccess(office, today = brazilToday()) {
+  if (!office) return false;
+  if (office.plano === "completo") return true;
+  const trialUntil = String(office.teste_ate ?? "");
+  return (
+    ["teste", "ativo"].includes(office.status_assinatura) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(trialUntil) &&
+    trialUntil >= today
+  );
+}
+
 export function safeDisplayName(value, fallback = "Usuário") {
   const name = String(value ?? "").trim().replace(/\s+/g, " ");
   return (name || fallback).slice(0, 160);

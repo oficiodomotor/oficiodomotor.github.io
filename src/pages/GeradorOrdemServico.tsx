@@ -22,7 +22,7 @@ const perguntas: Array<[string, string]> = [
   ['Serve para orçamento também?', 'Serve. No topo do formulário você escolhe entre “Ordem de serviço” e “Orçamento”. O orçamento sai com campo de validade; a ordem de serviço, com previsão de entrega e espaço para assinatura.'],
   ['O que uma ordem de serviço de oficina precisa ter?', 'Nome da oficina e contato, dados do cliente, veículo e placa, descrição de cada serviço e peça com valores separados, total, data e assinatura. É isso que o modelo acima monta para você, já somado.'],
   ['Posso mandar o documento para o cliente pelo WhatsApp?', 'Pode. Clique em “Imprimir / salvar em PDF”, salve o arquivo e anexe na conversa. No sistema Ofício do Motor, o orçamento vai por link e o cliente aprova ou recusa sem criar conta.'],
-  ['E se eu quiser guardar o histórico de cada veículo?', 'Aí vale testar o Ofício do Motor por 14 dias grátis, sem cartão: ordens de serviço salvas, histórico por placa, orçamento por link, peças, financeiro e nota fiscal no plano Completo, com preço fixo por oficina.'],
+  ['E se eu quiser guardar o histórico de cada veículo?', 'Aí vale testar o Ofício do Motor completo por 14 dias grátis, sem cartão: ordens de serviço salvas, histórico por placa, orçamento por link, peças, financeiro e nota fiscal, com preço fixo por oficina.'],
 ]
 
 export default function GeradorOrdemServico() {

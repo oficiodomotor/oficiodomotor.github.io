@@ -5,6 +5,7 @@ import {
   normalizePlate,
   normalizePartCode,
   isSubscriptionWritable,
+  hasCompleteAccess,
   brazilToday,
 } from "./domain.js";
 import { tempPasswordState } from "./temp-password.js";
@@ -283,7 +284,7 @@ function ownerCheck(profile) {
 }
 
 function completePlanCheck(profile, resource) {
-  if (profile.oficina?.plano !== "completo") {
+  if (!hasCompleteAccess(profile.oficina)) {
     fail(
       403,
       "complete_plan_required",
@@ -803,7 +804,7 @@ async function updateOrderStatus(tables, profile, orderId, nextStatus) {
   if (
     nextStatus === "entregue" &&
     order.status !== "entregue" &&
-    profile.oficina.plano === "completo" &&
+    hasCompleteAccess(profile.oficina) &&
     Number(order.valor_total_centavos || 0) > 0
   ) {
     const existingEntries = await listRows(tables, T.financeiro, profile.oficina.id, [

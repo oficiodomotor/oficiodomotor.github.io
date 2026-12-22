@@ -137,7 +137,7 @@ export default function CobrancaCliente() {
       {carregando ? <div className="cc-loading"><span className="cc-spinner" /> Carregando informações de pagamento...</div> : <>
         <div className="cc-current-plan">
           <div className="cc-current-icon" aria-hidden="true">✦</div>
-          <div className="cc-current-copy"><span>PLANO ATUAL DA OFICINA</span><strong>{nomePlano(oficina.plano)}</strong><small>{oficina.status_assinatura === 'teste' ? 'Você está no período de teste grátis.' : oficina.status_assinatura === 'ativo' ? 'Sua assinatura está ativa.' : 'Seu acesso está em modo de consulta.'}</small></div>
+          <div className="cc-current-copy"><span>{oficina.status_assinatura === 'teste' ? 'TESTE COMPLETO GRÁTIS' : 'PLANO ATUAL DA OFICINA'}</span><strong>{oficina.status_assinatura === 'teste' ? 'Tudo liberado' : nomePlano(oficina.plano)}</strong><small>{oficina.status_assinatura === 'teste' ? 'Todos os recursos estão liberados. Escolha o plano só quando for pagar.' : oficina.status_assinatura === 'ativo' ? 'Sua assinatura está ativa.' : 'Seu acesso está em modo de consulta.'}</small></div>
           {oficina.vencimento_assinatura && <div className="cc-current-date"><span>VENCIMENTO</span><strong>{dataTeste(oficina.vencimento_assinatura)}</strong></div>}
         </div>
 
