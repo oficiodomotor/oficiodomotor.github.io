@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { temAcessoCompleto } from '../lib/assinatura'
 import { Capacitor } from '@capacitor/core'
 import { Camera } from '@capacitor/camera'
 import { App as CapacitorApp } from '@capacitor/app'
@@ -125,7 +126,7 @@ export default function OSDetalhe() {
   const funcionario = perfil?.papel === 'funcionario'
   const location = useLocation()
   const avisoNavegacao = (location.state as { aviso?: string } | null)?.aviso ?? ''
-  const completo = perfil?.oficina.plano === 'completo'
+  const completo = temAcessoCompleto(perfil?.oficina)
   const { id } = useParams()
   const [os, setOs] = useState<OS | null>(null)
   const [itens, setItens] = useState<Item[]>([])

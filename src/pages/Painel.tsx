@@ -7,6 +7,7 @@ import { hojeISO } from '../lib/lembretes'
 import { ROTULO, STATUS, type StatusOS } from '../lib/status'
 import { botao } from './Clientes'
 import ChecklistOnboarding from '../components/ChecklistOnboarding'
+import { temAcessoCompleto } from '../lib/assinatura'
 
 type Resumo = {
   porStatus: Partial<Record<StatusOS, number>>
@@ -21,7 +22,7 @@ export default function Painel() {
   const { perfil } = useAuth()
   const [r, setR] = useState<Resumo | null>(null)
   const [erro, setErro] = useState('')
-  const completo = perfil?.oficina.plano === 'completo'
+  const completo = temAcessoCompleto(perfil?.oficina)
   const tipoAtendimento = perfil?.oficina.tipo_atendimento ?? 'moto'
   const podeVerFinanceiro = completo
 

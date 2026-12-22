@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { linkWhatsAppComercial } from './lib/comercial'
+import { temAcessoCompleto } from './lib/assinatura'
 import { AuthProvider, useAuth, erroCriacao, ERRO_CONTA_JA_VINCULADA } from './hooks/useAuth'
 import { Emblema } from './components/Cenario'
 import { supabase } from './lib/supabase'
@@ -74,7 +75,7 @@ function Rotas() {
   const [ehAdmin, setEhAdmin] = useState(false)
   const [verificandoAdmin, setVerificandoAdmin] = useState(true)
   const [tentandoPerfil, setTentandoPerfil] = useState(false)
-  const planoCompleto = perfil?.oficina.plano === 'completo'
+  const planoCompleto = temAcessoCompleto(perfil?.oficina)
   const funcionario = perfil?.papel === 'funcionario'
 
   useEffect(() => {

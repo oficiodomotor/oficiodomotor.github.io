@@ -9,6 +9,7 @@ import { gzipSync, gunzipSync } from "node:zlib";
 import https from "node:https";
 import forge from "node-forge";
 import { ID, Query } from "node-appwrite";
+import { hasCompleteAccess } from "./domain.js";
 
 // NFS-e Nacional direta ao Gov (SEFIN), leiaute 1.02 (NT009).
 // Desligada por padrão: só emite com NFSE_ATIVA=true, schema criado no
@@ -56,7 +57,7 @@ export function ownerCheck(profile) {
 }
 
 export function completePlanCheck(profile) {
-  if (profile.oficina?.plano !== "completo") {
+  if (!hasCompleteAccess(profile.oficina)) {
     fail(403, "complete_plan_required", "A NFS-e faz parte do Plano Completo. Faça upgrade para usar este recurso.");
   }
 }

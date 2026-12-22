@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularAssinatura } from '../src/lib/assinatura'
+import { calcularAssinatura, temAcessoCompleto } from '../src/lib/assinatura'
 
 describe('estado de acesso por vencimento da assinatura', () => {
   it('preserva acesso legado ativo sem vencimento cadastrado', () => {
@@ -40,5 +40,18 @@ describe('estado de acesso por vencimento da assinatura', () => {
 
   it('bloqueia status bloqueado', () => {
     expect(calcularAssinatura('bloqueado', null, null, false, '2026-11-25').ativa).toBe(false)
+  })
+})
+
+describe('acesso completo no teste grátis', () => {
+  it('libera oficina Básico durante o teste e preserva até o fim se pagar antes', () => {
+    expect(temAcessoCompleto({ plano: 'basico', status_assinatura: 'teste', teste_ate: '2026-12-22' }, '2026-12-22')).toBe(true)
+    expect(temAcessoCompleto({ plano: 'basico', status_assinatura: 'ativo', teste_ate: '2026-12-25' }, '2026-12-22')).toBe(true)
+  })
+
+  it('volta a respeitar o Básico depois do teste', () => {
+    expect(temAcessoCompleto({ plano: 'basico', status_assinatura: 'teste', teste_ate: '2026-12-21' }, '2026-12-22')).toBe(false)
+    expect(temAcessoCompleto({ plano: 'basico', status_assinatura: 'ativo', teste_ate: '2026-12-21' }, '2026-12-22')).toBe(false)
+    expect(temAcessoCompleto({ plano: 'completo', status_assinatura: 'ativo', teste_ate: null }, '2026-12-22')).toBe(true)
   })
 })

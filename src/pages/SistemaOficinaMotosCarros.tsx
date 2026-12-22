@@ -20,7 +20,7 @@ const recursos = [
 const perguntas: Array<[string, string]> = [
   ['O sistema serve só para oficina de motos?', 'Não. Ele foi feito para oficina de motos, de carros ou dos dois ao mesmo tempo. No cadastro você escolhe o tipo de atendimento e o catálogo de serviços se adapta. Quem atende moto e carro não precisa de dois sistemas.'],
   ['Quanto custa por funcionário?', 'Nada a mais. O preço é fixo por oficina: R$ 49,90/mês no Básico e R$ 79,90/mês no Completo, sem cobrança por cada funcionário que acessa e sem cobrança por ordem de serviço. Cada funcionário vê só as ordens atribuídas a ele; financeiro e configurações ficam com o dono.'],
-  ['Preciso de cartão para testar?', 'Não. O teste é de 14 dias grátis, sem cartão e sem pagamento antecipado. Você escolhe o plano, confirma o e-mail e usa o sistema na rotina real da oficina.'],
+  ['Preciso de cartão para testar?', 'Não. O teste é de 14 dias grátis, sem cartão e sem pagamento antecipado. Você confirma o e-mail e usa o sistema completo na rotina real da oficina. A escolha do plano fica para o fim.'],
   ['Funciona no celular?', 'Sim, pelo navegador do celular ou do computador, e há aplicativo Android. A oficina inteira trabalha do aparelho que já tem.'],
   ['E se eu ainda faço ordem de serviço no papel?', 'Comece pelo nosso gerador gratuito de ordem de serviço: preenche, imprime ou salva em PDF, sem cadastro. Quando quiser guardar histórico e mandar orçamento por link, o teste de 14 dias está a um clique.'],
 ]
@@ -28,7 +28,7 @@ const perguntas: Array<[string, string]> = [
 export default function SistemaOficinaMotosCarros() {
   useSeoPagina({
     titulo: 'Sistema para oficina de motos e carros — preço fixo | Ofício do Motor',
-    descricao: 'Sistema para oficina de motos e carros com OS digital, orçamento por link, histórico por placa, peças, financeiro e nota fiscal. Preço fixo por oficina: R$ 49,90 ou R$ 79,90/mês, sem cobrança por funcionário. Teste 14 dias grátis, sem cartão.',
+    descricao: 'Sistema para oficina de motos e carros com OS digital, orçamento por link, histórico por placa, peças, financeiro e nota fiscal. Preço fixo por oficina: R$ 49,90 ou R$ 79,90/mês, sem cobrança por funcionário. Teste o sistema completo por 14 dias grátis, sem cartão.',
     caminho: '/sistema-para-oficina-de-motos-e-carros',
     jsonLd: {
       '@context': 'https://schema.org',
@@ -106,7 +106,7 @@ export default function SistemaOficinaMotosCarros() {
               <tr className="ib-destaque">
                 <td>Ofício do Motor — Básico</td>
                 <td className="ib-preco">R$ 49,90</td>
-                <td>Clientes, veículos, OS, orçamento por link e catálogo. Preço fixo por oficina, sem cobrança por funcionário. Teste de 14 dias sem cartão.</td>
+                <td>Clientes, veículos, OS, orçamento por link e catálogo. Preço fixo por oficina, sem cobrança por funcionário. Teste completo de 14 dias sem cartão.</td>
               </tr>
               <tr className="ib-destaque">
                 <td>Ofício do Motor — Completo</td>

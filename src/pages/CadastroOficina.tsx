@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { registrarEvento } from '../lib/telemetria'
 import { Emblema } from '../components/Cenario'
@@ -9,13 +9,10 @@ import { TIPOS_ATENDIMENTO, type TipoAtendimento } from '../lib/veiculos'
 import './cadastro-oficina.css'
 
 
-type Plano = 'basico' | 'completo'
 const campo = 'cadastro-campo w-full rounded-xl px-4 py-3 text-base outline-none transition'
 
 export default function CadastroOficina() {
-  const [params] = useSearchParams()
   const navigate = useNavigate()
-  const [plano, setPlano] = useState<Plano>(params.get('plano') === 'completo' ? 'completo' : 'basico')
   const [tipoAtendimento, setTipoAtendimento] = useState<TipoAtendimento | ''>('')
   const [oficina, setOficina] = useState('')
   const [responsavel, setResponsavel] = useState('')
@@ -55,12 +52,12 @@ export default function CadastroOficina() {
             nome_oficina: oficina.trim(),
             nome: responsavel.trim(),
             telefone: digitos,
-            plano,
+            plano: 'completo',
             tipo_atendimento: tipoAtendimento,
           },
         },
       })
-      if (!error) registrarEvento('cadastro_concluido', { plano })
+      if (!error) registrarEvento('cadastro_concluido', { plano: 'completo' })
       if (error) setErro(error.message)
       else if (data.session) navigate('/', { replace: true })
       else setConfirmacao(true)
@@ -83,7 +80,8 @@ export default function CadastroOficina() {
           <h1 className="text-4xl font-black leading-tight sm:text-5xl">Sua oficina organizada em <span className="text-orange-400">14 dias grátis.</span></h1>
           <p className="max-w-xl text-base leading-relaxed text-gray-300">Primeiro, conte se sua oficina atende motos, carros ou os dois. Depois, crie seu acesso. Vamos organizar as telas para combinar com o seu trabalho. Não pedimos cartão nem pagamento antecipado.</p>
           <ul className="space-y-2 text-sm text-gray-300">
-            <li>- Todos os recursos do plano escolhido durante o teste.</li>
+            <li>- Sistema completo liberado durante os 14 dias.</li>
+            <li>- Você só escolhe Básico ou Completo no fim do teste.</li>
             <li>- Sem cobrança automática ou cartão cadastrado.</li>
             <li>- Seus dados continuam disponíveis para consulta após o teste.</li>
           </ul>
@@ -137,15 +135,9 @@ export default function CadastroOficina() {
                 <input className={campo} type="password" minLength={8} value={senha} onChange={e => setSenha(e.target.value)} autoComplete="new-password" required />
                 <span className="block text-xs font-normal text-gray-500">Mínimo de 8 caracteres.</span>
               </label>
-              <label className="block space-y-1 text-sm font-semibold">Plano para experimentar
-                <select className={campo} value={plano} onChange={e => setPlano(e.target.value as Plano)}>
-                  <option value="basico">Básico — R$ 49,90/mês</option>
-                  <option value="completo">Completo — R$ 79,90/mês</option>
-                </select>
-              </label>
               {erro && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
               <button disabled={enviando || !tipoAtendimento} className="w-full rounded-xl bg-orange-500 px-5 py-3.5 font-bold text-gray-950 transition hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60">
-                {enviando ? 'Enviando...' : 'Criar conta e começar 14 dias grátis'}
+                {enviando ? 'Enviando...' : 'Criar conta e testar tudo grátis por 14 dias'}
               </button>
               <p className="text-center text-xs leading-relaxed text-gray-500">Ao continuar, você confirma que os dados informados são verdadeiros e concorda com os <Link to="/termos" className="underline">Termos de Uso</Link> e a <Link to="/privacidade" className="underline">Política de Privacidade</Link>. O teste é limitado a um por e-mail e telefone.</p>
             </>

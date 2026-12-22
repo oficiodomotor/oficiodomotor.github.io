@@ -4,10 +4,11 @@ import CatalogoServicos from './CatalogoServicos'
 import CatalogoPecas from './CatalogoPecas'
 import { useAuth } from '../hooks/useAuth'
 import { nomeVeiculoPlural } from '../lib/veiculos'
+import { temAcessoCompleto } from '../lib/assinatura'
 
 export default function Catalogo() {
   const { perfil } = useAuth()
-  const completo = perfil?.oficina.plano === 'completo'
+  const completo = temAcessoCompleto(perfil?.oficina)
   const tipoAtendimento = perfil?.oficina.tipo_atendimento ?? 'moto'
   const [aba, setAba] = useState<'servicos' | 'pecas'>('servicos')
   const tab = (ativo: boolean) =>

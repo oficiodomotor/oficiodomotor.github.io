@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { calcularAssinatura, linkSuporte } from '../lib/assinatura'
+import { calcularAssinatura, linkSuporte, temAcessoCompleto } from '../lib/assinatura'
 import { Emblema } from './Cenario'
 import IdentidadeOficina from './IdentidadeOficina'
 
@@ -43,7 +43,7 @@ export default function Layout() {
   const assin = calcularAssinatura(perfil!.oficina.status_assinatura, perfil!.oficina.teste_ate, perfil!.oficina.vencimento_assinatura, perfil!.oficina.cancelamento_agendado)
   const suporte = linkSuporte(perfil!.oficina.nome)
   const faixa = assin.status === 'teste'
-    ? 'Teste grátis: faltam ' + assin.diasRestantes + ' dia(s). Aproveite os recursos do seu plano.'
+    ? 'Teste completo grátis: faltam ' + assin.diasRestantes + ' dia(s). Todos os recursos estão liberados. No fim, você escolhe o plano.'
     : assin.emTolerancia
       ? 'Pagamento vencido: restam ' + assin.diasRestantes + ' dia(s) de tolerância. Regularize para evitar o bloqueio de alterações.'
       : !assin.ativa
@@ -53,7 +53,7 @@ export default function Layout() {
       : assin.vencimentoPendente
         ? 'Acesso ativo sem vencimento cadastrado. Entre em contato com o suporte para regularizar a assinatura.'
         : ''
-  const planoCompleto = perfil!.oficina.plano === 'completo'
+  const planoCompleto = temAcessoCompleto(perfil!.oficina)
   const itens = perfil!.papel === 'funcionario'
     ? todos.filter((i) => ['/os', '/suporte'].includes(i.to))
     : todos.filter((i) => planoCompleto || !['/financeiro', '/lembretes'].includes(i.to))

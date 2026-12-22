@@ -513,11 +513,10 @@ async function createWorkshop(req, res) {
     }, 409);
   }
 
-  const plan = String(body.plano ?? "basico");
   const atendimento = String(body.tipoAtendimento ?? "moto");
-  if (!["basico", "completo"].includes(plan)) {
-    return json(res, req, { ok: false, error: "invalid_plan", message: "Selecione um plano válido." }, 422);
-  }
+  // O teste libera o sistema completo. A oficina escolhe Básico ou Completo
+  // só quando for pagar, sem precisar decidir antes de conhecer o sistema.
+  const plan = "completo";
   if (!["moto", "carro", "ambos"].includes(atendimento)) {
     return json(res, req, { ok: false, error: "invalid_service_type", message: "Escolha motos, carros ou ambos." }, 422);
   }
